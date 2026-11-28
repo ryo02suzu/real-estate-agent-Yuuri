@@ -105,9 +105,21 @@ export const PARCEL_MIN_ZOOM = 15;
 export const PARCEL_LABEL_ZOOM = 17;
 /** 地番を書く筆（道路・水路など地番の無い筆は書かない） */
 const CHIBAN_LABEL_FILTER: FilterSpecification = ["!", ["in", ["slice", ["to-string", ["get", "地番"]], 0, 1], ["literal", ["道", "水", "無", "長"]]]];
+const CHIBAN_RAW: ExpressionSpecification = ["to-string", ["get", "地番"]];
+/** mark の字が 2 字目より後ろにあれば、その手前まで */
+const cutAt = (mark: string): [ExpressionSpecification, ExpressionSpecification] => [
+  [">", ["index-of", mark, CHIBAN_RAW], 0],
+  ["slice", CHIBAN_RAW, 0, ["index-of", mark, CHIBAN_RAW]],
+];
+/**
+ * 地図に書く地番：登記の地番。地図データの地番の後ろの印（二重地番「51-3W2」・めがね地番「100V1」・分属管理地番「100X(1/2)」）は
+ * 登記の地番には付かないので外す（画面・コピーの registryChiban と同じ。前は地図の上だけ「51-3W2」と出ていた。
+ * 地図の式には正規表現が無いので、印の字の手前で切る）
+ */
+export const CHIBAN_LABEL: ExpressionSpecification = ["case", ...cutAt("W"), ...cutAt("V"), ...cutAt("X("), CHIBAN_RAW];
 const chibanLabelLayout = {
   visibility: "none" as const,
-  "text-field": ["get", "地番"],
+  "text-field": CHIBAN_LABEL,
   "text-font": ["NotoSansCJKjp-Regular"],
   "text-size": ["interpolate", ["linear"], ["zoom"], 17, 9.5, 19, 12.5],
   "text-padding": 1,
