@@ -63,3 +63,11 @@ export function areaText(m2: number): string {
   const f = (v: number) => v.toLocaleString("ja-JP", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `約${f(m2)}㎡（約${f(m2 / TSUBO_M2)}坪）`;
 }
+
+/**
+ * 図面上の面積の数字（㎡）。登記所備付地図の筆は1㎡単位（地図の座標と面積の測り方の誤差より細かい桁は出さない）。
+ * 公図から推定した筆・市の地番参考図の筆は10㎡単位の目安
+ */
+export function areaLabel(m2: number, rough: boolean): string {
+  return (rough ? Math.round(m2 / 10) * 10 : Math.round(m2)).toLocaleString("ja-JP");
+}

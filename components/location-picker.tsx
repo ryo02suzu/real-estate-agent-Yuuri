@@ -5,17 +5,24 @@
 // 開くときに作り、閉じたら外す。
 // 見た目はホームと同じ系統：地図の上に浮かぶガラスのバー（戻る・見出し）と、下のガラスの板（町名・地番・紺のボタン）。
 // 町名は地図を止めて少し待ってから入れ替わる。板の中の町名は、結果の画面の見出しへつながる（view-transition）
+// 選ぶ前に、印の下の筆が分かるようにする（数mずれると前の道路の筆に乗るので）：筆の線（「筆・地番」）を最初から出し、
+// 印の下の筆を地図で強調して、町名の下に「この地点の筆：39-7・約201㎡」の 1 行を出す（components/lot-under.ts。案内だけで、選ぶことは止めない）
 import { ArrowLeft, Crosshair, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
+import { LOADING } from "@/lib/app/load-state";
 import { muniName, reverseGeocode } from "@/lib/roadmap";
 import { GLASS, HEAD, LIGHT, TEXT } from "./app/r-ui";
 import { NAVY } from "./app/ui";
+import { lotUnderAt, lotUnderText, type LotUnder } from "./lot-under";
 import { MapPanel } from "./map-panel";
 
 /** 町名まで読める程度に拡大してから選んでもらう */
 const MIN_ZOOM = 14;
 
-type Center = { lat: number; lng: number; zoom: number; parcel?: string };
+type Center = { lat: number; lng: number; zoom: number };
+
+/** 最初から「筆・地番」を出す（描くたびに同じ値を渡す） */
+const WITH_PARCELS = { parcels: true } as const;
 
 export function LocationPicker({
   start,
@@ -56,6 +63,20 @@ export function LocationPicker({
     };
   }, [key]);
 
+  // 印の下の筆（地図を止めて少し待ってから読む。読んでいる間も、読めなくても、選べる）
+  const [lot, setLot] = useState<{ key: string; value: LotUnder }>();
+  useEffect(() => {
+    if (!key) return;
+    const [lat, lng] = key.split(",").map(Number);
+    let alive = true;
+    const t = setTimeout(() => void lotUnderAt(lat, lng).then((value) => alive && setLot({ key, value })), 350);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [key]);
+  const under: LotUnder | undefined = !key ? undefined : lot?.key === key ? lot.value : LOADING;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
@@ -70,7 +91,9 @@ export function LocationPicker({
           mode="crosshair"
           point={start}
           me={here}
-          onCenter={(lat, lng, zoom, parcel) => setCenter({ lat, lng, zoom, parcel })}
+          initial={WITH_PARCELS}
+          parcel={under?.status === "lot" ? under.parcel : undefined}
+          onCenter={(lat, lng, zoom) => setCenter({ lat, lng, zoom })}
           fallback={<p className="p-6 text-center text-sm text-muted">この端末では地図を表示できません。住所で検索してください。</p>}
         />
 
@@ -100,11 +123,10 @@ export function LocationPicker({
             </p>
             <p className="mt-[8px] flex h-[24px] items-center gap-[8px] font-semibold leading-none" style={{ fontSize: 16, color: TEXT, viewTransitionName: "place-title" }}>
               <span className="min-w-0 truncate">{zoomedIn ? place || "…" : "　"}</span>
-              {zoomedIn && center?.parcel && (
-                <span className="shrink-0 rounded-full px-[8px] py-[4px] font-semibold leading-none" style={{ fontSize: 12, color: NAVY, background: "rgba(19,54,100,0.1)" }}>
-                  {center.parcel}
-                </span>
-              )}
+            </p>
+            {/* 印の下の筆（道路らしい筆のときは、建物の上に合わせる案内）。高さはいつも取っておく（出たり消えたりで板が動かないように） */}
+            <p role="status" className="mt-[4px] h-[16px] truncate leading-[16px]" style={{ fontSize: 12, color: under?.status === "lot" ? TEXT : LIGHT, fontWeight: under?.status === "lot" ? 600 : 400 }}>
+              {under ? lotUnderText(under, { aim: "建物の上に合わせてください" }) : "　"}
             </p>
             <button
               disabled={!zoomedIn || busy}

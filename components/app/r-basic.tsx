@@ -7,7 +7,7 @@
 // 街の模型が出せない端末では、いちばん上に平らな地図を出す
 import { Check, ChevronRight, Copy, Eye, EyeOff, ListChecks, Map as MapIcon, SquareArrowOutUpRight, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { parcelAreaM2 } from "@/lib/app/area";
+import { areaLabel, parcelAreaM2 } from "@/lib/app/area";
 import { ratioHint, refLandPoint } from "@/lib/app/ratio-hint";
 import type { Triage } from "@/lib/app/triage";
 import { usageShort } from "@/lib/roadmap/building";
@@ -431,13 +431,8 @@ function NeighborsCard({ data, open, has3d, neighbors, setNeighbors, pick, motio
   );
 }
 
-/**
- * 図面上の面積の数字（㎡）。登記所備付地図の筆は1㎡単位（地図の座標と面積の測り方の誤差より細かい桁は出さない）。
- * 公図から推定した筆・市の地番参考図の筆は10㎡単位の目安
- */
-export function areaLabel(m2: number, rough: boolean): string {
-  return (rough ? Math.round(m2 / 10) * 10 : Math.round(m2)).toLocaleString("ja-JP");
-}
+// 図面上の面積の数字（㎡）は lib/app/area.ts（地図で場所を選ぶ画面でも同じ丸め方で出す）
+export { areaLabel };
 
 /** 用途地域の色の札（長い名前は短く。暗い地の上） */
 export function ZoneChip({ name, code, size = 14 }: { name: string; code: number; size?: number }) {

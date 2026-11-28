@@ -307,6 +307,8 @@ export function DesktopShell({
   const onFix = useCallback(() => {
     setMode("map");
     setOverlay(null);
+    // 選ぶ前にどの筆の上かが見えるよう、筆の線（「筆・地番」）を出しておく（数mずれると前の道路の筆に乗る。地図のボタンで外せる）
+    requestAnimationFrame(() => setMapOverlay("parcels", true));
     showToast("地図のピンを物件の場所へ動かすか、地図をクリックして「ここで調べる」を押してください");
   }, [setOverlay, showToast]);
 

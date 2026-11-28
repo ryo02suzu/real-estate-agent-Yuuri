@@ -47,6 +47,7 @@ import {
 } from "@/lib/map-style";
 import { buildingAt, buildingSummary, USAGE_GROUPS } from "@/lib/roadmap/building";
 import { BUILDING_DATA, hasBuildings } from "@/lib/roadmap/building-data";
+import { LOADING } from "@/lib/app/load-state";
 import { hasKozu } from "@/lib/roadmap/kozu-data";
 import { hasSanko } from "@/lib/roadmap/sanko-data";
 import { pmtilesBuildingSource } from "@/lib/roadmap/building-tiles";
@@ -58,6 +59,7 @@ import { readRoadShapes, type RoadRead } from "@/lib/roadmap/road-read";
 import { sheetName, type SheetHit } from "@/lib/roadmap/sheets";
 import { YOUTO_COLORS, youtoShort } from "@/lib/roadmap/zoning";
 import { BuildingIcon, ChevronRightIcon, FrameIcon, HazardIcon, InfoIcon, LandPriceIcon, LocateIcon, ParcelIcon, PinIcon, RoadIcon, TrainIcon, ZoningIcon } from "./icons";
+import { lotUnderAt, lotUnderText } from "./lot-under";
 import { MapLegend, type LegendItem } from "./map-legend";
 
 // 描画のワーカーは public/maplibre/<版>/ に置いてある（scripts/copy-maplibre-worker.mjs）
@@ -437,7 +439,8 @@ export default function LiveMap({
 
     /** 画面上の点にある筆の「地番 354（熊谷市下奈良）」（筆界を表示しているときだけ） */
     const parcelLabelAt = (pt: { x: number; y: number }) => {
-      if (!onRef.current.parcels || map.getZoom() < PARCEL_MIN_ZOOM) return undefined;
+      // 最初から「筆・地番」を出している地図（場所を選ぶ画面）では、地図の絵柄を読み終える前にも呼ばれる（まだ筆のレイヤが無い）
+      if (!onRef.current.parcels || map.getZoom() < PARCEL_MIN_ZOOM || !map.getLayer(PARCEL_PICK_LAYERS[0])) return undefined;
       const f = map.queryRenderedFeatures([pt.x, pt.y], { layers: PARCEL_PICK_LAYERS })[0];
       const p = f?.properties as { 地番?: string; 地番区域?: string } | undefined;
       const est =
@@ -553,7 +556,17 @@ export default function LiveMap({
         const note = document.createElement("p");
         note.className = "text-[11px] text-muted";
         note.textContent = "この地点の道路図を調べますか？";
-        for (const label of [parcelLabelAt(e.point), youtoLabelAt(e.point), roadLabelAt(e.point), landPriceLabelAt(e.point)]) {
+        // その地点の筆（「筆・地番」を出していなくても読む。数mずれると前の道路の筆に乗るので、選ぶ前に分かるように。
+        // タイルを読むので、あとから入れる。components/lot-under.ts）。筆を描かない引いた地図では出さない（地点が粗い）
+        if (map.getZoom() >= PARCEL_MIN_ZOOM) {
+          const aim = { aim: "建物の上を選んでください", kuiki: true };
+          const l = document.createElement("p");
+          l.className = "max-w-[17em] text-center text-[12px] font-semibold text-ink";
+          l.textContent = lotUnderText(LOADING, aim);
+          box.append(l);
+          void lotUnderAt(e.lngLat.lat, e.lngLat.lng).then((u) => (l.textContent = lotUnderText(u, aim)));
+        }
+        for (const label of [youtoLabelAt(e.point), roadLabelAt(e.point), landPriceLabelAt(e.point)]) {
           if (!label) continue;
           const l = document.createElement("p");
           l.className = "max-w-[17em] text-center text-[12px] font-semibold text-ink";
@@ -1054,14 +1067,20 @@ export default function LiveMap({
             : []),
         ]}
         compact={compact}
-        foot={[
-          hasSanko() && "緑の線は、市町村が公開している課税用の地番参考図の筆で、登記の地番・筆の形と違うことがあります。",
-          // 凡例はどの地域の筆か決めないので、測った地域のうち一番多い取り違えの割合で言う（lib/roadmap/parcel.ts）
-          hasKozu() && estimatedLegend(),
-          "謄本・公図で確かめてください",
-        ]
-          .filter(Boolean)
-          .join("")}
+        // 場所を選ぶ画面（crosshair）は最初から筆の線を出すので、凡例は線の色だけにする（長い注意書きが地図を広く隠すと、
+        // 印を合わせにくい。推定・地番参考図の筆かどうかは、板の「この地点の筆」の行に印で出し、注意書きは結果の画面に出る）
+        foot={
+          mode === "crosshair"
+            ? undefined
+            : [
+                hasSanko() && "緑の線は、市町村が公開している課税用の地番参考図の筆で、登記の地番・筆の形と違うことがあります。",
+                // 凡例はどの地域の筆か決めないので、測った地域のうち一番多い取り違えの割合で言う（lib/roadmap/parcel.ts）
+                hasKozu() && estimatedLegend(),
+                "謄本・公図で確かめてください",
+              ]
+                .filter(Boolean)
+                .join("")
+        }
       />
     ),
     on.zoning && legend.zoning && <MapLegend key="zoning" title="用途地域の色" items={legend.zoning} compact={compact} />,
@@ -1224,8 +1243,9 @@ export default function LiveMap({
         </div>
       )}
       {compact && (
-        // スマホでは、中央の印・ピンに重ならないよう地図の左上（右の道具の手前まで）に出す
-        <div className="pointer-events-none absolute left-3 right-44 top-3 flex flex-col items-start gap-2">
+        // スマホでは、中央の印・ピンに重ならないよう地図の左上（右の道具の手前まで）に出す。
+        // 場所を選ぶ画面（crosshair）は、上に見出しのバー（components/location-picker.tsx）が重なるので、その下から
+        <div className="pointer-events-none absolute left-3 right-44 top-3 flex flex-col items-start gap-2" style={mode === "crosshair" ? { top: "calc(max(10px, env(safe-area-inset-top)) + 54px)" } : undefined}>
           <div role="status" className="flex flex-col items-start gap-2">
             {overlayNotes}
           </div>
