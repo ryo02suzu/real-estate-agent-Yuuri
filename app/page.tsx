@@ -5,12 +5,12 @@ import { DesktopShell } from "@/components/desktop-shell";
 import { useDesktop } from "@/lib/use-desktop";
 import { MobileApp } from "@/components/app/mobile-app";
 import { loadFavorites, type FavoriteItem } from "@/lib/favorites";
-import { addHistory, clearHistory, loadHistory, removeHistory, restoreHistory, type HistoryItem } from "@/lib/history";
+import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory, restoreHistory, type HistoryItem } from "@/lib/history";
 import { propertyIdOf } from "@/lib/property-id";
 import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, type AddressFix, type LookupResult } from "@/lib/roadmap";
 import { buildHash, pageUrl, readUrlState } from "@/lib/app/url";
 import { clearLotOk } from "@/lib/app/lot-ok";
-import { clearPlaces, fixBaseOf, forgetPlace, placeFix, recallPlace, rememberPlace } from "@/lib/app/picked-places";
+import { clearPlaces, fixBaseOf, forgetPlace, placeFix, placeKey, placeOf, recallOrSeed, rememberPlace } from "@/lib/app/picked-places";
 
 /**
  * literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し。スマホで「直した住所で探す」に使う）。
@@ -19,6 +19,9 @@ import { clearPlaces, fixBaseOf, forgetPlace, placeFix, recallPlace, rememberPla
  *      端末に保存できなくても付く（place は保存できたときだけ）
  */
 type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: { q: string; at: number; kind: "saved" | "recalled" }; fix?: { q: string; address?: string } };
+
+/** 開いた行（履歴・お気に入り・比較）が持っている直した場所と、その行の日時 */
+type SeedPlace = NonNullable<HistoryItem["place"]> & { at: number };
 
 /** いまの画面が、ホームから何画面進んだところか（pushState で積んだ数） */
 function historyDepth(): number {
@@ -45,12 +48,13 @@ export default function Home() {
 
   /**
    * 住所（q）か、地図で選んだ地点（ll）で調べて結果を出す。literal は、書き間違いを直さずに入れたとおりに探す
-   * （スマホの「入れたとおりに探す」。履歴には残さない）。
+   * （スマホの「入れたとおりに探す」。履歴には残さない）。place は、開いた行（履歴・お気に入り・比較）が持っている直した場所
+   * （端末に覚えた場所が無いときに使う。lib/app/picked-places.ts の recallOrSeed）。
    * 地図で選んだ地点は、いま出している住所・地番の「場所の直し」なら、その住所・地番の場所として端末に覚える（lib/app/picked-places.ts。
    * PC・スマホ）。fix：場所を直す操作で選んだ（物件のピンを動かした・「場所を直す」から選んだ）。plain：直しとせず、別の地点として調べる
    * （履歴・お気に入り・URL から開いた地点、覚えた場所を取り消したあと。地図で選んだのではないので、いまの住所の場所として覚えない）
    */
-  const run = useCallback(async (target: { q: string; literal?: AddressFix } | { ll: [number, number]; fix?: boolean; plain?: boolean }, push: boolean) => {
+  const run = useCallback(async (target: { q: string; literal?: AddressFix; place?: SeedPlace } | { ll: [number, number]; fix?: boolean; plain?: boolean }, push: boolean) => {
     setLoading(true);
     setError(null);
     try {
@@ -58,7 +62,7 @@ export default function Home() {
       // 選んだときに出していた結果（調べている間に画面が変わっても、選んだときのもので決める）
       const cur = shownRef.current;
       // 前に地図で選んだ場所を覚えている住所・地番なら、その場所で調べる（住所検索はしない）
-      const saved = "q" in target && !literal ? recallPlace(target.q) : undefined;
+      const saved = "q" in target && !literal ? recallOrSeed(target.q, target.place) : undefined;
       const looked = saved ? await lookupPoint(saved.lat, saved.lng) : "q" in target ? await lookup(target.q, { exact: !!literal }) : await lookupPoint(...target.ll);
       const found = looked.status === "ok" || looked.status === "unsupported";
       // 地図で選んだ地点：いま出している住所・地番の場所の直しか（直しなら、その住所・地番 q と、物件の住所として残す住所）
@@ -94,6 +98,8 @@ export default function Home() {
             ...("ll" in target && !filed ? { ll: target.ll } : {}),
             // 同じ物件の見分け（信頼できる識別情報があるときだけ。lib/property-id.ts）
             ...(result.status === "ok" ? { pid: propertyIdOf(query, result) } : {}),
+            // 直した場所は行にも持たせる（覚えた場所が端末から消えても、行を開けば直した場所が出る）
+            ...(result.status === "ok" && placeOf(query, result) ? { place: placeOf(query, result) } : {}),
           }),
         );
       }
@@ -118,12 +124,12 @@ export default function Home() {
   }, []);
 
   const search = useCallback(
-    (address: string, push: boolean) => {
+    (address: string, push: boolean, place?: SeedPlace) => {
       // 貼り付けた住所の郵便番号・「日本、」・「住所：」などを外す（検索欄・履歴・URL にもこの形で残す）
       const q = pastedAddress(address);
       if (!q) return;
       setInput(q);
-      return run({ q }, push);
+      return run({ q, ...(place ? { place } : {}) }, push);
     },
     [run],
   );
@@ -136,12 +142,17 @@ export default function Home() {
       forgetPlace(place.q);
       const cur = shownRef.current;
       if (place.kind === "recalled") void run({ q: place.q }, false);
-      else if (cur?.place === place && (cur.result.status === "ok" || cur.result.status === "unsupported")) void run({ ll: [cur.result.lat, cur.result.lng], plain: true }, false);
+      else {
+        // 履歴の行に持たせた直した場所も外す（行は残る。開くと住所・地番で探す。「住所で探し直す」のほうは、探し直した結果で行が書き換わる）
+        setHistory(dropHistoryPlace(history, (a) => placeKey(a) === placeKey(place.q)));
+        if (cur?.place === place && (cur.result.status === "ok" || cur.result.status === "unsupported")) void run({ ll: [cur.result.lat, cur.result.lng], plain: true }, false);
+      }
     },
-    [run],
+    [run, history],
   );
-  // 履歴・お気に入りの地点は、地図で選び直したのではないので、いま出している住所の場所として覚えない（plain）
-  const pickHistory = (h: HistoryItem) => (h.ll ? run({ ll: h.ll, plain: true }, true) : search(h.address, true));
+  // 履歴・お気に入りの地点は、地図で選び直したのではないので、いま出している住所の場所として覚えない（plain）。
+  // 直した場所を持っている行は、入れた住所・地番で開く（覚えた場所が無ければ、行の場所で出す）
+  const pickHistory = (h: HistoryItem) => (h.ll ? run({ ll: h.ll, plain: true }, true) : search(h.address, true, h.place ? { ...h.place, at: h.at } : undefined));
 
   // 初回表示: 端末の履歴を読み、?q= / ?ll= 付きで開かれたらそのまま調べる
   useEffect(() => {

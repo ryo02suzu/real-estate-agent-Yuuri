@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addHistory, clearHistory, HISTORY_MAX, loadHistory, removeHistory, restoreHistory } from "./history";
+import { addHistory, clearHistory, dropHistoryPlace, HISTORY_MAX, loadHistory, mergeHistory, removeHistory, restoreHistory } from "./history";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -107,6 +107,27 @@ describe("history", () => {
     const r = removeHistory(list, [list[0]]);
     expect(r).toEqual({ items: [{ address: "A", at: 1 }], saved: false });
     expect(restoreHistory(r.items, [list[0]]).map((h) => h.address)).toEqual(["B", "A"]);
+  });
+
+  // 公の施設の辺り（渋谷区神南一丁目）
+  it("地図で直した場所は、入れた住所の行に持つ（行は 1 つのまま）。取り消したら場所だけ外す。書き出したファイルを読み込んでも付いてくる", () => {
+    const place = { ll: [35.6627, 139.6996] as [number, number], matched: "東京都渋谷区神南一丁目１９番１１号" };
+    addHistory({ address: "渋谷区神南1-19-11", at: 1 });
+    addHistory({ address: "東京都渋谷区神南一丁目", at: 2, ll: [35.6645, 139.7005] });
+    addHistory({ address: "渋谷区神南1-19-11", at: 3, place });
+    expect(loadHistory().map((h) => [h.address, !!h.place])).toEqual([["渋谷区神南1-19-11", true], ["東京都渋谷区神南一丁目", false]]);
+    const file = JSON.parse(JSON.stringify(loadHistory()));
+    // 取り消す：その住所の行から場所だけ外す（行・地図で選んだ地点の行は残る）
+    const dropped = dropHistoryPlace(loadHistory(), (a) => a === "渋谷区神南1-19-11");
+    expect(dropped.map((h) => [h.address, h.at, !!h.place])).toEqual([["渋谷区神南1-19-11", 3, false], ["東京都渋谷区神南一丁目", 2, false]]);
+    expect(loadHistory()).toEqual(dropped);
+    // 当てはまる行が無ければ、何も変えない（同じ一覧を返す）
+    const same = loadHistory();
+    expect(dropHistoryPlace(same, (a) => a === "別の住所")).toEqual(same);
+    // 別の端末で読み込む：直した場所が行に付いてくる
+    clearHistory();
+    mergeHistory(file);
+    expect(loadHistory()[0]).toEqual({ address: "渋谷区神南1-19-11", at: 3, place });
   });
 
   it("壊れたデータは無視する", () => {

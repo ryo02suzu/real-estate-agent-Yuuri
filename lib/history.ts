@@ -11,6 +11,12 @@ export type HistoryItem = {
   ll?: [number, number];
   /** 物件の鍵（lib/property-id.ts）。信頼できる識別情報があるときだけ同じ物件としてまとめる */
   pid?: string;
+  /**
+   * 入れた住所・地番（address）の物件の場所として、地図で直した地点（lib/app/picked-places.ts の placeOf）。行は address のまま 1 つ。
+   * 開くとき、端末に覚えた場所が無ければ（履歴を全部消した・書き出したファイルを別の端末で読み込んだ）、この場所で出す。
+   * matched：物件の住所として残している、住所検索で見つかった住所
+   */
+  place?: { ll: [number, number]; matched?: string };
 };
 
 /** 同じ検索かどうか（地図で選んだ地点は座標で比べる） */
@@ -95,6 +101,21 @@ export function removeHistory(list: readonly HistoryItem[], items: readonly Hist
   const drop = new Set(items.map(historyKey));
   const next = list.filter((h) => !drop.has(historyKey(h)));
   return { items: next, saved: save(next) };
+}
+
+/**
+ * 行が持っている、地図で直した場所を外して保存する（直した場所を「取り消す」で消したとき。行は残す。開くと住所・地番で探す）。
+ * same：その住所・地番の行か。外したあとの一覧を返す
+ */
+export function dropHistoryPlace(list: readonly HistoryItem[], same: (address: string) => boolean): HistoryItem[] {
+  const next = list.map((h) => {
+    if (!h.place || h.ll || !same(h.address)) return h;
+    const rest = { ...h };
+    delete rest.place;
+    return rest;
+  });
+  if (next.some((h, i) => h !== list[i])) save(next);
+  return next;
 }
 
 /**

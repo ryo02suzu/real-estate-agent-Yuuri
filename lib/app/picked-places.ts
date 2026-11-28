@@ -8,6 +8,7 @@
 // （前は、選び直すと住所が町名までになり、同じ住所を調べるたびに道路の筆に戻っていた）。PC とスマホで同じ
 import { matchedNumbers, placeSuffix } from "../roadmap/geocode";
 import type { LookupResult } from "../roadmap";
+import type { HistoryItem } from "../history";
 
 export type PickedPlace = {
   /** 入れた住所・地番（覚えたときの書き方。画面に出す） */
@@ -163,6 +164,30 @@ export function placeFix(base: FixBase | undefined, point: { lat: number; lng: n
  * （場所の直し・覚えた場所。query が入れた住所・地番のまま）は、その住所・地番で残す（開くと、覚えた場所で出る）
  */
 export const plainPoint = (query: string, r: { picked?: true; addressKept?: true; matchedAddress: string }): boolean => !!r.picked && !r.addressKept && query === r.matchedAddress;
+
+/**
+ * 履歴・お気に入り・比較の行に持たせる、直した場所（入れた住所・地番の場所として出している地点のときだけ。ふつうに地図で選んだ地点は
+ * 座標の行なので要らない）。覚えた場所が端末から消えても（履歴を全部消した・別の端末で読み込んだ）、行を開けば直した場所が出る
+ */
+export function placeOf(query: string, r: { picked?: true; addressKept?: true; matchedAddress: string; lat: number; lng: number }): HistoryItem["place"] {
+  if (!r.picked || plainPoint(query, r)) return undefined;
+  return { ll: [r.lat, r.lng], ...(r.addressKept ? { matched: r.matchedAddress } : {}) };
+}
+
+/**
+ * 住所・地番 q の覚えた場所。無ければ、開いた行（履歴・お気に入り・比較）が持っている直した場所（seed）を覚え直して返す
+ * （保存できない端末でも、その場所は返す）。覚えた場所があれば、そちらを使う（あとから直した場所が勝つ）。
+ * 行の場所が壊れていれば undefined（住所・地番で探す）
+ */
+export function recallOrSeed(q: string, seed?: { ll: [number, number]; matched?: string; at: number }): PickedPlace | undefined {
+  const saved = recallPlace(q);
+  if (saved || !seed) return saved;
+  const [lat, lng] = Array.isArray(seed.ll) ? seed.ll : [Number.NaN, Number.NaN];
+  if (!placeKey(q) || !Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+  const at = Number.isFinite(seed.at) ? seed.at : Date.now();
+  const address = typeof seed.matched === "string" && seed.matched ? seed.matched : undefined;
+  return rememberPlace(q, lat, lng, at, address) ?? { q, lat, lng, at, ...(address ? { address } : {}) };
+}
 
 /** 画面の短い日付（「11月21日」） */
 export const placeDate = (at: number) => {

@@ -75,7 +75,7 @@ import { buildReport, type ReportDetail } from "@/lib/app/report";
 import { docText } from "@/lib/app/doc";
 import { inquiryDeptOf, inquiryInputOf } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
-import { placeDate, plainPoint } from "@/lib/app/picked-places";
+import { placeDate, placeOf, plainPoint } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
 import { dataHints } from "@/lib/app/todo";
@@ -1324,6 +1324,8 @@ function itemOf(query: string, r: Ok): HistoryItem {
     coverage: r.municipality.coverage,
     at: Date.now(),
     ...(plainPoint(query, r) ? { ll: [r.lat, r.lng] as [number, number] } : {}),
+    // 直した場所は行にも持たせる（覚えた場所が端末から消えても、お気に入りから開けば直した場所が出る）
+    ...(placeOf(query, r) ? { place: placeOf(query, r) } : {}),
   };
 }
 

@@ -23,7 +23,7 @@ import { propertyIdOf } from "@/lib/property-id";
 import { loadRecords, RECORDS_EVENT, type PropertyRecords, type RecordTopic } from "@/lib/records";
 import { branchUnmatched, partialMatch, placeSuffix } from "@/lib/roadmap/geocode";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
-import { placeDate, plainPoint } from "@/lib/app/picked-places";
+import { placeDate, placeOf, plainPoint } from "@/lib/app/picked-places";
 import type { AddressFix } from "@/lib/roadmap";
 import { distanceText } from "@/lib/roadmap/land-price";
 import { chibanLabel, chibanQueryOf, estimatedBanner, isLotChiban, kuikiLabel, lotSearchOffer, registryChiban, type Neighbor } from "@/lib/roadmap/parcel";
@@ -60,7 +60,9 @@ export type Layers3D = { parcels: boolean; zoning: boolean; hazard: boolean; pla
 export function itemOf(query: string, r: Ok): HistoryItem {
   // 入れた住所・地番の場所として出している地点（場所の直し・覚えた場所）は、入れた住所・地番の行のまま（開くと、覚えた場所で出る）
   const point = plainPoint(query, r);
-  return { address: point ? r.matchedAddress : query, city: r.municipality.name, coverage: r.municipality.coverage, at: Date.now(), ...(point ? { ll: [r.lat, r.lng] as [number, number] } : {}) };
+  // 直した場所は行にも持たせる（覚えた場所が端末から消えても、お気に入り・比較から開けば直した場所が出る）
+  const place = placeOf(query, r);
+  return { address: point ? r.matchedAddress : query, city: r.municipality.name, coverage: r.municipality.coverage, at: Date.now(), ...(point ? { ll: [r.lat, r.lng] as [number, number] } : {}), ...(place ? { place } : {}) };
 }
 
 type Props = {

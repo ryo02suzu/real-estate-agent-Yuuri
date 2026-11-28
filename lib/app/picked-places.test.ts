@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LookupResult } from "../roadmap";
-import { FIX_RADIUS_M, fixBaseOf, forgetPlace, needsPick, PICKED_KEY, PICKED_MAX, placeDate, placeFix, placeKey, plainPoint, recallPlace, rememberPlace } from "./picked-places";
+import { clearPlaces, FIX_RADIUS_M, fixBaseOf, forgetPlace, needsPick, PICKED_KEY, PICKED_MAX, placeDate, placeFix, placeKey, placeOf, plainPoint, recallOrSeed, recallPlace, rememberPlace } from "./picked-places";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -166,6 +166,40 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
     expect(plainPoint("渋谷区神南1-19-11", { picked: true, addressKept: true, matchedAddress: "東京都渋谷区神南一丁目１９番１１号" })).toBe(false);
     expect(plainPoint("東京都渋谷区神南一丁目１９番１１号", { picked: true, addressKept: true, matchedAddress: "東京都渋谷区神南一丁目１９番１１号" })).toBe(false);
     expect(plainPoint("渋谷区神南1-19-11", { matchedAddress: "東京都渋谷区神南一丁目１９番１１号" })).toBe(false); // 住所で調べた
+  });
+
+  it("直した場所は、履歴・お気に入りの行にも持たせる（ふつうに地図で選んだ地点・住所で調べた結果には付けない）", () => {
+    const kept = { picked: true as const, addressKept: true as const, matchedAddress: "東京都渋谷区神南一丁目１９番１１号", ...NEAR };
+    expect(placeOf(Q, kept)).toEqual({ ll: [NEAR.lat, NEAR.lng], matched: "東京都渋谷区神南一丁目１９番１１号" });
+    // 覚えた場所（見出しは町名。住所は残していない）
+    expect(placeOf("千代田区丸の内1-9-1", { picked: true, matchedAddress: "東京都千代田区丸の内一丁目", lat: 35.68, lng: 139.76 })).toEqual({ ll: [35.68, 139.76] });
+    expect(placeOf("東京都渋谷区神南一丁目", { picked: true, matchedAddress: "東京都渋谷区神南一丁目", ...NEAR })).toBeUndefined();
+    expect(placeOf(Q, { matchedAddress: "東京都渋谷区神南一丁目１９番１１号", ...HERE })).toBeUndefined();
+  });
+
+  it("覚えた場所が端末から消えていたら（履歴を全部消した・別の端末で読み込んだ）、開いた行の場所を覚え直して出す。覚えた場所があれば、そちらが勝つ", () => {
+    const seed = { ll: [NEAR.lat, NEAR.lng] as [number, number], matched: "東京都渋谷区神南一丁目１９番１１号", at: 7 };
+    rememberPlace(Q, 35.6628, 139.7001, 9, "東京都渋谷区神南一丁目１９番１１号");
+    expect(recallOrSeed(Q, seed)).toMatchObject({ lat: 35.6628, at: 9 }); // あとから直した場所
+    clearPlaces();
+    expect(recallOrSeed(Q)).toBeUndefined(); // 入れて調べただけ（行の場所なし）
+    expect(recallOrSeed(Q, seed)).toEqual({ q: Q, lat: NEAR.lat, lng: NEAR.lng, at: 7, address: "東京都渋谷区神南一丁目１９番１１号" });
+    expect(recallPlace(Q)).toEqual({ q: Q, lat: NEAR.lat, lng: NEAR.lng, at: 7, address: "東京都渋谷区神南一丁目１９番１１号" }); // 覚え直した
+    // 壊れた行（読み込んだファイルなど）は使わない
+    clearPlaces();
+    expect(recallOrSeed(Q, { ll: ["x", 1] as never, at: 1 })).toBeUndefined();
+    expect(recallOrSeed(Q, { ll: undefined as never, at: 1 })).toBeUndefined();
+    expect(recallOrSeed(Q, { ll: [NEAR.lat, NEAR.lng], matched: 5 as never, at: Number.NaN })).toMatchObject({ q: Q, lat: NEAR.lat });
+    expect(recallPlace(Q)?.address).toBeUndefined();
+    // 保存できない端末でも、行の場所で出せる
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("いっぱい");
+      },
+      removeItem: () => {},
+    });
+    expect(recallOrSeed(Q, seed)).toEqual({ q: Q, lat: NEAR.lat, lng: NEAR.lng, at: 7, address: "東京都渋谷区神南一丁目１９番１１号" });
   });
 
   it("画面の日付", () => {
