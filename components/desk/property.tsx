@@ -722,7 +722,7 @@ function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral
   const lotOffer = !picked && !parcel && !approximate ? lotSearchOffer(query, result.matchedAddress, result.town, refLot) : undefined;
   const offerBody = lotOffer && (
     <>
-      {lotOffer.same && refLot ? `住所の地点の筆（${chibanLabel(refLot)}）は、入力の番地と同じ地番です（住居表示でない地域では、番地が地番のことが多い）。地番で探すと、土地（筆）として出ます。` : "番地が地番の地域なら、地番で探すと土地（筆）が出ます。"}
+      {lotOffer.same && refLot ? `住所の地点の筆（${chibanLabel(refLot)}）は、入力の番地と同じ地番です（住居表示でない地域では、番地が地番のことが多い）。` : "番地が地番の地域なら、地番で探すと土地（筆）が出ます。"}
       {mini(`「${lotOffer.query}」で探す`, () => onPick(lotOffer.query))}
     </>
   );
