@@ -152,6 +152,10 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(lot).toContain("・地番：千代田区三番町 2-1（参考）【要確認】\n　※地図で選んだ地点の筆。公図で地番と形を確認");
     expect(lot).not.toContain("住所の地点にある筆");
     expect(lot).toContain("・物件の筆：千代田区三番町 2-1");
+    // 住所で調べた物件の場所を地図で選び直したとき：物件の行は調べた住所のまま（位置を地図で選んだことを添える）
+    const kept = docText(buildReport({ ...result, parcel: undefined, picked: true, addressKept: true, matchedAddress: "東京都千代田区三番町６番" }, input, { detail: "full", date: day }));
+    expect(kept).toContain("物件：東京都千代田区三番町6番（位置は地図で選んだ地点）");
+    expect(kept).toContain("　※地図で選んだ地点の筆。公図で地番と形を確認");
     const address = docText(buildReport({ ...result, parcel: undefined }, { ...off, parcels: { ...off.parcels, reference: true } }, { detail: "full", date: day }));
     expect(address).toContain("　※住所の地点にある筆。道路など物件の外の土地の可能性があるので公図で確認");
     expect(address).toContain("・住所の地点の筆：千代田区三番町 2-1（参考）【要確認】");

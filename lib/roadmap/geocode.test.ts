@@ -329,7 +329,7 @@ describe("小字のあとに区分の字を書いた地番（subAreaForm・subAr
 });
 
 describe("placeSuffix（地番の筆を出さないときに住所の後ろに添える言葉）", () => {
-  const r = (matchedAddress: string, more: { approximate?: boolean; picked?: true; parcel?: unknown } = {}) => ({ approximate: false, matchedAddress, ...more });
+  const r = (matchedAddress: string, more: { approximate?: boolean; picked?: true; addressKept?: true; parcel?: unknown } = {}) => ({ approximate: false, matchedAddress, ...more });
   it("住所が号・番地まで見つかっていれば何も付けない（「付近」と書かない）", () => {
     expect(placeSuffix(r("東京都渋谷区神南一丁目１９番１１号"))).toBe("");
     expect(placeSuffix(r("東京都渋谷区神南一丁目１９番"))).toBe("");
@@ -348,5 +348,10 @@ describe("placeSuffix（地番の筆を出さないときに住所の後ろに�
   it("地図で選んだ地点はそう書き、地番で探した筆が見つかったときは何も付けない（場所はその筆）", () => {
     expect(placeSuffix(r("埼玉県熊谷市宮町二丁目", { picked: true }))).toBe("（地図で選んだ地点）");
     expect(placeSuffix(r("埼玉県熊谷市宮町二丁目", { parcel: {} }))).toBe("");
+  });
+  it("住所で調べた物件の場所を地図で選び直したときは、住所はそのままで「位置は」と添える（住所を地図で決めたように読ませない）", () => {
+    expect(placeSuffix(r("東京都渋谷区神南一丁目１９番１１号", { picked: true, addressKept: true }))).toBe("（位置は地図で選んだ地点）");
+    // 選んだ地点の筆が付いていても同じ（筆は「地図で選んだ地点の筆」として別の行に書く）
+    expect(placeSuffix(r("東京都渋谷区神南一丁目１９番１１号", { picked: true, addressKept: true, parcel: {} }))).toBe("（位置は地図で選んだ地点）");
   });
 });

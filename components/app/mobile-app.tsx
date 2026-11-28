@@ -74,6 +74,7 @@ import { buildReport, type ReportDetail } from "@/lib/app/report";
 import { docText } from "@/lib/app/doc";
 import { inquiryDeptOf, inquiryInputOf } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
+import { placeDate, plainPoint } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
 import { dataHints } from "@/lib/app/todo";
@@ -192,7 +193,9 @@ import { statusBarColor } from "@/lib/app/status-bar";
 import { applyAppZoom } from "./zoom";
 
 /** literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し） */
-type Shown = { query: string; result: LookupResult; literal?: AddressFix };
+/** 地図で選んだ場所を、入れた住所・地番 q の場所として覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
+type PlaceMemo = { q: string; at: number; kind: "saved" | "recalled" };
+type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: PlaceMemo };
 
 const noop = () => () => {};
 /** 下から出す画面は document.body に出す（拡大・縮小している枠の外に置く） */
@@ -220,7 +223,10 @@ export type MobileAppProps = {
   onPickAddress: (address: string) => void;
   /** 書き間違いを直して出した住所を、直さずに入れたとおりに探す */
   onLiteral?: (fix: AddressFix) => void;
-  onPickPoint: (lat: number, lng: number) => void;
+  /** fix：場所を直す操作で選んだ（「場所を直す」の地図・拡大した地図で物件のピンを動かした）。いまの住所の場所の直しとして覚える */
+  onPickPoint: (lat: number, lng: number, fix?: boolean) => void;
+  /** 覚えた物件の場所を消す（覚えた場所で出していたときは、住所・地番で探し直す） */
+  onForgetPlace: (place: PlaceMemo) => void;
   onPickHistory: (h: HistoryItem) => void;
   /** 履歴から消す（行・期間）。端末に保存できたかを返す */
   onRemoveHistory: (items: HistoryItem[]) => boolean;
@@ -1029,6 +1035,8 @@ export function MobileApp(props: MobileAppProps) {
                   named={!picker}
                   onPick={props.onPickAddress}
                   onPickPoint={onPickPoint}
+                  place={shown!.place}
+                  onForgetPlace={props.onForgetPlace}
                   onFix={openMap}
                   onBack={backHome}
                   backLabel={backLabel}
@@ -1257,7 +1265,8 @@ export function MobileApp(props: MobileAppProps) {
             onPick={(lat, lng) => {
               setPicker({ start: picker.start, here: picker.here, busy: true });
               setPage("home");
-              onPickPoint(lat, lng);
+              // 物件の画面の「場所を直す」から開いた地図で選んだら、その物件の場所の直し（現在地から開いたときは違う）
+              onPickPoint(lat, lng, !!picker.start && !picker.here);
             }}
           />
         )}
@@ -1305,11 +1314,12 @@ const HAZ_NAMES: Record<HazardPick, string> = { flood: "洪水", naisui: "内水
 
 function itemOf(query: string, r: Ok): HistoryItem {
   return {
-    address: r.picked ? r.matchedAddress : query,
+    // 入れた住所・地番の場所として出している地点（場所の直し・覚えた場所）は、入れた住所・地番の行のまま（開くと、覚えた場所で出る）
+    address: plainPoint(query, r) ? r.matchedAddress : query,
     city: r.municipality.name,
     coverage: r.municipality.coverage,
     at: Date.now(),
-    ...(r.picked ? { ll: [r.lat, r.lng] as [number, number] } : {}),
+    ...(plainPoint(query, r) ? { ll: [r.lat, r.lng] as [number, number] } : {}),
   };
 }
 
@@ -1417,6 +1427,8 @@ function PropertyView({
   named,
   onPick,
   onPickPoint,
+  place,
+  onForgetPlace,
   onFix,
   onBack,
   backLabel,
@@ -1446,7 +1458,9 @@ function PropertyView({
   /** 帯が地図の板からつながる名前を持つか（地図を開いている間は false） */
   named: boolean;
   onPick: (address: string) => void;
-  onPickPoint: (lat: number, lng: number) => void;
+  onPickPoint: (lat: number, lng: number, fix?: boolean) => void;
+  place?: PlaceMemo;
+  onForgetPlace: (place: PlaceMemo) => void;
   onFix: () => void;
   onBack: () => void;
   /** 戻るボタンの読み上げの名前（履歴から開いたときは「履歴に戻る」） */
@@ -1876,7 +1890,7 @@ function PropertyView({
   }, []);
   // 再開のために、開いているタブ・シートと止まったときのスクロール位置を残す（この物件の鍵があるときだけ）
   const detailKind = detail?.kind;
-  const ll = result.picked ? `${result.lat},${result.lng}` : "";
+  const ll = plainPoint(query, result) ? `${result.lat},${result.lng}` : "";
   useEffect(() => {
     if (!pid) return;
     saveResume({
@@ -2142,7 +2156,9 @@ function PropertyView({
   // 上の帯と見出しの「コピー」の名前：地番で調べた筆は地番まで写すので「住所と地番」（写すものと名前を合わせる）
   const copyName = copyHasLot(result) ? "住所と地番" : "住所";
   const lotAreaText = lotArea ? `約${areaLabel(lotArea, lotRough)}㎡（約${lotRough ? Math.round(lotArea / TSUBO_M2) : (lotArea / TSUBO_M2).toFixed(1)}坪）` : undefined;
-  const eyebrow = result.picked
+  const eyebrow = result.addressKept
+    ? "住所で調べて、地図で場所を直した"
+    : result.picked
     ? "地図で選んだ地点"
     : found
       ? "地番で調べた土地"
@@ -2457,6 +2473,8 @@ function PropertyView({
           onPickPoint={onPickPoint}
           onFix={onFix}
           onHowto={() => setParcelsDoc(true)}
+          place={place}
+          onForgetPlace={onForgetPlace}
         />
         <div
           key={tab}
@@ -2560,7 +2578,9 @@ function PropertyView({
                 : undefined
             }
             onClose={() => setFull(null)}
-            onPick={(lat, lng) => onPickPoint(lat, lng)}
+            // 物件のピンを動かした・住所の地点が道路らしい筆の上（建物の上を選ぶよう案内している）ときは、場所の直し
+            // （ほかの、タップした地点の「ここで調べる」は、その地点を調べるだけ）
+            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!result.picked && !result.parcel && !result.approximate && pointOffLot(data.parcels) !== undefined))}
           />
         )}
       </Portal>
@@ -2706,6 +2726,8 @@ function PlaceNote({
   onPickPoint,
   onFix,
   onHowto,
+  place,
+  onForgetPlace,
 }: {
   query: string;
   result: Ok;
@@ -2715,6 +2737,9 @@ function PlaceNote({
   onFix: () => void;
   /** 地番の確かめ方（「謄本・公図用の地番」の書類を開く。地番が確定しないときの公式の手段を並べている） */
   onHowto: () => void;
+  /** 地図で選んだ場所を覚えた・覚えた場所で出した（この端末の中だけ。PC のカルテの一言と同じ） */
+  place?: PlaceMemo;
+  onForgetPlace: (place: PlaceMemo) => void;
 }) {
   const { approximate, picked, parcel, parcelMiss } = result;
   let text: ReactNode = null;
@@ -2884,14 +2909,30 @@ function PlaceNote({
     text = `選んだ地点の筆（${label}）は隣地が${registryNeighbors(pickedLot).length}筆ありますが、物件の筆として進めています（この端末に覚えました）。`;
     lotOk = false;
   } else if (picked && !parcel) {
-    short = "地図で選んだ地点です（町名まで）";
-    text = "地図で選んだ地点です（番地は分からないので町名まで）。";
+    // 住所で調べた物件の場所を選び直したとき（addressKept）は、住所は調べたもののまま
+    short = result.addressKept ? "場所を地図で選び直した地点です" : "地図で選んだ地点です（町名まで）";
+    text = result.addressKept ? "住所で調べた物件の場所を、地図で選び直した地点です。" : "地図で選んだ地点です（番地は分からないので町名まで）。";
   }
-  if (!text) return null;
+  // 地図で選んだ場所を覚えた・覚えた場所で出している（右のボタンで消せる。PC のカルテと同じ言葉）
+  const memo = place && (
+    <PlaceBanner
+      warn={false}
+      // 閉じた帯は 1 行で切れるので、言いたいことを先に書く
+      short={place.kind === "saved" ? `この場所を覚えました（「${place.q}」）` : `前に地図で選んだ場所です（「${place.q}」）`}
+      onFix={() => onForgetPlace(place)}
+      fixLabel={place.kind === "saved" ? "取り消す" : "住所で探し直す"}
+    >
+      {place.kind === "saved"
+        ? `「${place.q}」の場所として、この端末に覚えました。次からすぐこの場所を出します。`
+        : `「${place.q}」は、前に地図で選んだ場所（${placeDate(place.at)}）で出しています。`}
+    </PlaceBanner>
+  );
+  if (!text) return memo || null;
   // 地番が見つからない・地番の地図データが無いときは、帯の下に「地番の確かめ方」（帯は開け閉めのボタンなので、その中には入れない）
   const howto = !!parcelMiss && !parcelMiss.away && parcelMiss.reason !== "error";
   return (
     <>
+      {memo}
       <PlaceBanner warn={warn} short={short} onFix={onFix} open={!!parcelMiss || !!result.parcelUnsure}>
         {text}
       </PlaceBanner>

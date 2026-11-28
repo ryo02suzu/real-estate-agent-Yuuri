@@ -44,6 +44,11 @@ export type LookupResult =
       miss?: AddressMiss;
       /** 住所ではなく、地図で選んだ地点（matchedAddress は町・大字まで） */
       picked?: true;
+      /**
+       * 住所で調べた物件の場所を、地図で選び直した（picked と一緒に付く。app/page.tsx・lib/app/picked-places.ts）。
+       * matchedAddress は住所検索で見つかった住所のまま（番地・号まで）で、lat・lng・town・parcel は選んだ地点のもの
+       */
+      addressKept?: true;
       /** 地番で探して見つかった筆（場所はこの筆の中。matchedAddress は町・大字まで）。地図で選んだ地点では、その地点の筆 */
       parcel?: Parcel;
       /** 同じ町に同じ地番の筆がほかにもあった数（小字違いなど） */

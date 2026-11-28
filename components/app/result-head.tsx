@@ -237,7 +237,7 @@ export function TabSegments({ tab, onTab }: { tab: TabKey; onTab: (t: TabKey) =>
  * 場所の注意（番地まで一致しない・地番が見つからない・地図で選んだ地点）と「場所を直す」。
  * ふだんは1行（short）で、押すと全文（children）。open で最初から全文（地番の候補のボタンがあるとき）
  */
-export function PlaceBanner({ warn, short, children, onFix, open: openFirst = false }: { warn: boolean; short: ReactNode; children: ReactNode; onFix: () => void; open?: boolean }) {
+export function PlaceBanner({ warn, short, children, onFix, fixLabel = "場所を直す", open: openFirst = false }: { warn: boolean; short: ReactNode; children: ReactNode; onFix: () => void; /** 右のボタンの名前（覚えた場所の一言では「取り消す」「住所で探し直す」） */ fixLabel?: string; open?: boolean }) {
   const [open, setOpen] = useState(openFirst);
   return (
     <div className="mx-[14px] mt-[10px] flex items-start gap-[8px] rounded-[16px] px-[12px] py-[8px]" style={{ background: warn ? "rgba(255,183,94,0.12)" : "rgba(116,187,255,0.12)", border: `1px solid ${warn ? "rgba(255,183,94,0.3)" : "rgba(116,187,255,0.28)"}`, color: warn ? "#ffd3a0" : "#cfe5ff" }}>
@@ -253,7 +253,7 @@ export function PlaceBanner({ warn, short, children, onFix, open: openFirst = fa
         )}
       </button>
       <button onClick={onFix} className="press mt-[0px] shrink-0 rounded-full border border-current px-[10px] py-[6px] font-semibold leading-none" style={{ fontSize: 12 }}>
-        場所を直す
+        {fixLabel}
       </button>
     </div>
   );

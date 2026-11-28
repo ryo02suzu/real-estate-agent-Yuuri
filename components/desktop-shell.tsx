@@ -149,7 +149,8 @@ export function DesktopShell({
   onSearch: () => void;
   onPickAddress: (address: string) => void;
   onLiteral?: (fix: AddressFix) => void;
-  onPickPoint: (lat: number, lng: number) => void;
+  /** fix：場所を直す操作で選んだ（物件のピンを動かした・「場所を直す」を押してから選んだ）。いまの住所の場所の直しとして覚える */
+  onPickPoint: (lat: number, lng: number, fix?: boolean) => void;
   onPickHistory: (item: HistoryItem) => void;
   onRemoveHistory: (items: HistoryItem[]) => void;
   onClearHistory: () => void;
@@ -207,7 +208,7 @@ export function DesktopShell({
   const [docKind, setDocKind] = useState<DocKind>("draft");
 
   // 物件から届くもの（左の列の札・地図の駅と学校・いま出している 3D・案内図を開いているか）
-  const [info, setInfo] = useState<{ lot?: string; town: string } | null>(null);
+  const [info, setInfo] = useState<{ lot?: string; town: string; off?: boolean } | null>(null);
   const [places, setPlaces] = useState<MapPlace[]>([]);
   // 同じ札の並びが届いたときは前のまま（新しい配列で描き直しを起こさない。描き直しのたびに届くと更新が止まらなくなる）
   const onPlaces = useCallback((next: MapPlace[]) => setPlaces((cur) => (samePlaces(cur, next) ? cur : next)), []);
@@ -304,13 +305,16 @@ export function DesktopShell({
       else setMapOverlay(layer, true);
     });
   }, []);
+  // 「場所を直す」を押したときの物件。次に地図で選んだ地点は、この物件の場所の直しとして渡す（別の物件を出したら終わり）
+  const fixFor = useRef<Shown | null>(null);
   const onFix = useCallback(() => {
+    fixFor.current = shown;
     setMode("map");
     setOverlay(null);
     // 選ぶ前にどの筆の上かが見えるよう、筆の線（「筆・地番」）を出しておく（数mずれると前の道路の筆に乗る。地図のボタンで外せる）
     requestAnimationFrame(() => setMapOverlay("parcels", true));
     showToast("地図のピンを物件の場所へ動かすか、地図をクリックして「ここで調べる」を押してください");
-  }, [setOverlay, showToast]);
+  }, [shown, setOverlay, showToast]);
 
   const onRail = (k: RailKey) => {
     if (k === "home") {
@@ -364,7 +368,9 @@ export function DesktopShell({
               return l?.read ? { read: l.read, city: ok.municipality.name } : undefined;
             })() : undefined}
             focusKey={focus + recenter}
-            onPick={onPickPoint}
+            // 物件のピンを動かした・「場所を直す」を押してから選んだ・住所の地点が道路らしい筆の上（建物の上を選ぶよう案内している）ときは、
+            // 場所の直し（ほかは、その地点を調べるだけ）
+            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!!shown && fixFor.current === shown) || (!!ok && !!info?.off))}
             padding={{ left: frame.left + 8, top: frame.top + 8, right: frame.right + 8, bottom: frame.bottom + 8 }}
             toolsClassName="desk-map-tools"
             skin="desk"

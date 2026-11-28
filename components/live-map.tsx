@@ -215,8 +215,8 @@ export type LiveMapProps = {
   /** 地番で見つけた筆・地図で選んだ地点の筆（強調する） */
   parcel?: { kuiki: string; chibanRaw: string; chibanRaws?: string[] };
   mode?: "pin" | "crosshair";
-  /** pin: ピンを動かした・クリックした地点で調べる */
-  onPick?: (lat: number, lng: number) => void;
+  /** pin: ピンを動かした（drag：物件の場所を直す操作）・クリックした地点の「ここで調べる」（click）で調べる */
+  onPick?: (lat: number, lng: number, how: "drag" | "click") => void;
   /** crosshair: 地図を動かし終えたときの中央の地点とズーム（「筆・地番」を表示していれば、中央の筆の地番も） */
   onCenter?: (lat: number, lng: number, zoom: number, parcel?: string) => void;
   /** 地図の上に重なるパネルの分だけ、中心をずらす */
@@ -623,7 +623,7 @@ export default function LiveMap({
         btn.textContent = "ここで調べる";
         btn.onclick = () => {
           popup.remove();
-          cb.current.onPick?.(e.lngLat.lat, e.lngLat.lng);
+          cb.current.onPick?.(e.lngLat.lat, e.lngLat.lng, "click");
         };
         box.append(note, btn);
         popup.setLngLat(e.lngLat).setDOMContent(box).addTo(map);
@@ -667,7 +667,7 @@ export default function LiveMap({
       const pin = new Marker({ element: el, anchor: "bottom", draggable: true }).setLngLat([lng, lat]).addTo(map);
       pin.on("dragend", () => {
         const p = pin.getLngLat();
-        cb.current.onPick?.(p.lat, p.lng);
+        cb.current.onPick?.(p.lat, p.lng, "drag");
       });
       pinRef.current = pin;
     } else pinRef.current.setLngLat([lng, lat]);

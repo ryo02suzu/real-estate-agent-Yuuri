@@ -10,13 +10,15 @@ import { propertyIdOf } from "@/lib/property-id";
 import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, type AddressFix, type LookupResult } from "@/lib/roadmap";
 import { buildHash, pageUrl, readUrlState } from "@/lib/app/url";
 import { clearLotOk } from "@/lib/app/lot-ok";
-import { clearPlaces, forgetPlace, needsPick, recallPlace, rememberPlace } from "@/lib/app/picked-places";
+import { clearPlaces, fixBaseOf, forgetPlace, placeFix, recallPlace, rememberPlace } from "@/lib/app/picked-places";
 
 /**
  * literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し。スマホで「直した住所で探す」に使う）。
- * place：地図で選んだ場所を覚えた（saved。入れた住所・地番 q の場所として）か、覚えた場所で出した（recalled）。PC だけ
+ * place：地図で選んだ場所を覚えた（saved。入れた住所・地番 q の場所として）か、覚えた場所で出した（recalled）。画面の一言に使う。
+ * fix：入れた住所・地番 q の場所を、地図で選び直して出している（address は、物件の住所として残している、見つかった住所）。
+ *      端末に保存できなくても付く（place は保存できたときだけ）
  */
-type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: { q: string; at: number; kind: "saved" | "recalled" } };
+type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: { q: string; at: number; kind: "saved" | "recalled" }; fix?: { q: string; address?: string } };
 
 /** いまの画面が、ホームから何画面進んだところか（pushState で積んだ数） */
 function historyDepth(): number {
@@ -35,41 +37,46 @@ export default function Home() {
   // 住所で調べた回数。変わると PC の地図が物件の場所へ戻る（同じ住所で調べ直したときも）
   const [focus, setFocus] = useState(0);
   const desktop = useDesktop();
-  // PC だけ：調べた物件の場所を端末に覚える（lib/app/picked-places.ts）。スマホの画面はまだ変えない
-  const desktopRef = useRef(desktop);
+  // いま出している結果（地図で選んだ地点が、この住所・地番の「場所の直し」かを決めるのに使う。ホームに戻ると無くなる）
+  const shownRef = useRef<Shown | null>(null);
   useEffect(() => {
-    desktopRef.current = desktop;
-  }, [desktop]);
-  // 場所が確かでない結果（町の中心・代表点・見つからない）を出しているときの、入れた住所・地番。この画面から地図で選んだら覚える
-  const pendingPick = useRef<string | null>(null);
+    shownRef.current = shown;
+  }, [shown]);
 
   /**
    * 住所（q）か、地図で選んだ地点（ll）で調べて結果を出す。literal は、書き間違いを直さずに入れたとおりに探す
-   * （スマホの「入れたとおりに探す」。履歴には残さない）
+   * （スマホの「入れたとおりに探す」。履歴には残さない）。
+   * 地図で選んだ地点は、いま出している住所・地番の「場所の直し」なら、その住所・地番の場所として端末に覚える（lib/app/picked-places.ts。
+   * PC・スマホ）。fix：場所を直す操作で選んだ（物件のピンを動かした・「場所を直す」から選んだ）。plain：直しとせず、別の地点として調べる
    */
-  const run = useCallback(async (target: { q: string; literal?: AddressFix } | { ll: [number, number] }, push: boolean) => {
+  const run = useCallback(async (target: { q: string; literal?: AddressFix } | { ll: [number, number]; fix?: boolean; plain?: boolean }, push: boolean) => {
     setLoading(true);
     setError(null);
     try {
       const literal = "q" in target ? target.literal : undefined;
-      const pc = desktopRef.current;
-      // PC：前に地図で選んだ場所を覚えている住所・地番なら、その場所で調べる（住所検索はしない）
-      const saved = pc && "q" in target && !literal ? recallPlace(target.q) : undefined;
-      const result = saved ? await lookupPoint(saved.lat, saved.lng) : "q" in target ? await lookup(target.q, { exact: !!literal }) : await lookupPoint(...target.ll);
+      // 前に地図で選んだ場所を覚えている住所・地番なら、その場所で調べる（住所検索はしない）
+      const saved = "q" in target && !literal ? recallPlace(target.q) : undefined;
+      const looked = saved ? await lookupPoint(saved.lat, saved.lng) : "q" in target ? await lookup(target.q, { exact: !!literal }) : await lookupPoint(...target.ll);
+      const found = looked.status === "ok" || looked.status === "unsupported";
+      // 地図で選んだ地点：いま出している住所・地番の場所の直しか（直しなら、その住所・地番 q と、物件の住所として残す住所）
+      const cur = shownRef.current;
+      const base = "ll" in target && !target.plain && cur ? fixBaseOf(cur.query, cur.result, cur.fix) : undefined;
+      const fix = "ll" in target && found ? placeFix(base, { lat: target.ll[0], lng: target.ll[1], town: looked.status === "ok" ? looked.town : "" }, !!target.fix) : undefined;
+      const kept = saved && found ? { q: saved.q, ...(saved.address ? { address: saved.address } : {}) } : fix;
+      // 住所で調べた物件の場所を選び直したときは、見つかった住所を物件の住所として残す（地点・町・筆は選んだ地点のもの）
+      const result: LookupResult = kept?.address && looked.status === "ok" ? { ...looked, matchedAddress: kept.address, addressKept: true } : looked;
       // 書き間違いを直して見つけたら、履歴・URL には直した住所を残す（次に開くと直さずに一度で見つかる）
       const fixed = result.status === "ok" ? result.fix?.query : undefined;
-      const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
-      // 場所が確かでない結果の画面から、地図で選んだら覚える（その1回だけ）
+      const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : fix ? fix.q : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
+      // 画面の一言：覚えた場所で出した・この場所を覚えた（端末に保存できたときだけ）
       let place: Shown["place"];
-      const found = result.status === "ok" || result.status === "unsupported";
       if (saved && found) place = { q: saved.q, at: saved.at, kind: "recalled" };
-      else if (pc && "ll" in target && pendingPick.current && found) {
-        const item = rememberPlace(pendingPick.current, target.ll[0], target.ll[1]);
+      else if ("ll" in target && fix) {
+        const item = rememberPlace(fix.q, target.ll[0], target.ll[1], Date.now(), fix.address);
         if (item) place = { q: item.q, at: item.at, kind: "saved" };
       }
-      pendingPick.current = pc && "q" in target && !saved && !literal && needsPick(result, target.q) ? target.q : null;
       setInput("q" in target ? target.q : query);
-      setShown({ query, result, ...(literal ? { literal } : {}), ...(place ? { place } : {}) });
+      setShown({ query, result, ...(literal ? { literal } : {}), ...(place ? { place } : {}), ...(kept ? { fix: kept } : {}) });
       if ("q" in target) setFocus((n) => n + 1);
       if (!literal && (result.status === "ok" || result.status === "unsupported")) {
         setHistory(
@@ -78,7 +85,8 @@ export default function Home() {
             city: result.status === "ok" ? result.municipality.name : undefined,
             coverage: result.status === "ok" ? result.municipality.coverage : undefined,
             at: Date.now(),
-            ...("ll" in target ? { ll: target.ll } : {}),
+            // 場所の直しは、入れた住所・地番の行のまま（地点の行を足さない。開き直すと、覚えた場所で出る）
+            ...("ll" in target && !fix ? { ll: target.ll } : {}),
             // 同じ物件の見分け（信頼できる識別情報があるときだけ。lib/property-id.ts）
             ...(result.status === "ok" ? { pid: propertyIdOf(query, result) } : {}),
           }),
@@ -86,9 +94,11 @@ export default function Home() {
       }
       // 端末の「戻る」でひとつ前の画面に戻れるよう、結果画面を履歴に積む。物件は URL の「#」の後ろに入れる
       // （「#」以降はサーバーに送られないので、リロード・共有リンクでも住所が外に出ない。lib/app/url.ts）
-      const url = pageUrl(window.location, buildHash("q" in target ? { q: query } : { ll: target.ll }, window.location.hash));
+      const url = pageUrl(window.location, buildHash("q" in target || fix ? { q: query } : { ll: target.ll }, window.location.hash));
       // depth: ホームから何画面進んだか（ロゴで一度にホームへ戻るのに使う）
       if (push) window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
+      // 覚えた場所を取り消して別の地点として出し直したとき：いまの画面の URL を、その地点に書き換える（読み込み直しても同じ地点が出る）
+      else if ("ll" in target && target.plain) window.history.replaceState(window.history.state, "", url);
       window.scrollTo(0, 0);
     } catch (e) {
       setError(
@@ -111,12 +121,15 @@ export default function Home() {
     },
     [run],
   );
-  const searchPoint = useCallback((lat: number, lng: number, push = true) => run({ ll: [lat, lng] }, push), [run]);
-  // PC：覚えた場所を消す。覚えた場所で出していたときは、住所・地番で探し直す
+  const searchPoint = useCallback((lat: number, lng: number, push = true, fix = false) => run({ ll: [lat, lng], fix }, push), [run]);
+  // 覚えた場所を消す。覚えた場所で出していたときは、住所・地番で探し直す。いま覚えたばかりのときは、住所を残して出しているなら
+  // 別の地点として出し直す（近くの別の物件を選んだときに、前の住所が付いたままにならないように）。そうでなければ一言を外すだけ
   const forgetPicked = useCallback(
     (place: NonNullable<Shown["place"]>) => {
       forgetPlace(place.q);
+      const cur = shownRef.current;
       if (place.kind === "recalled") void run({ q: place.q }, false);
+      else if (cur?.place === place && cur.result.status === "ok" && cur.result.addressKept) void run({ ll: [cur.result.lat, cur.result.lng], plain: true }, false);
       else setShown((s) => (s?.place === place ? { query: s.query, result: s.result, ...(s.literal ? { literal: s.literal } : {}) } : s));
     },
     [run],
@@ -171,7 +184,7 @@ export default function Home() {
         onSearch={() => search(input, true)}
         onPickAddress={(a) => search(a, false)}
         onLiteral={(fix) => void run({ q: fix.input, literal: fix }, false)}
-        onPickPoint={(lat, lng) => searchPoint(lat, lng)}
+        onPickPoint={(lat, lng, fix) => searchPoint(lat, lng, true, fix)}
         onPickHistory={pickHistory}
         onRemoveHistory={(items) => setHistory(removeHistory(history, items).items)}
         onClearHistory={() => {
@@ -200,11 +213,17 @@ export default function Home() {
       onSearch={() => search(input, true)}
       onPickAddress={(a) => search(a, false)}
       onLiteral={(fix) => void run({ q: fix.input, literal: fix }, false)}
-      onPickPoint={(lat, lng) => void searchPoint(lat, lng)}
+      onPickPoint={(lat, lng, fix) => void searchPoint(lat, lng, true, fix)}
+      onForgetPlace={forgetPicked}
       onPickHistory={(h) => void pickHistory(h)}
       onRemoveHistory={(items) => {
         const r = removeHistory(history, items);
         setHistory(r.items);
+        // 履歴を全部消したら、調べた住所から覚えた場所・「この筆で進める」を押した筆も消す（PC の「履歴を全部消す」と同じ。元に戻しても戻らない）
+        if (r.saved && !r.items.length) {
+          clearPlaces();
+          clearLotOk();
+        }
         return r.saved;
       }}
       onRestoreHistory={(items) => setHistory(restoreHistory(history, items))}

@@ -220,6 +220,11 @@ describe("住所の地点の筆", () => {
     expect(rows[0].rows.find((r) => r.label === "所在（地番）")?.lot).toBe("off");
     expect(buildDraft(picked, { parcels: { target: "渋谷区神南1丁目 39-7", neighbors: [], reference: false } })[0].rows.find((r) => r.label === "所在（地番）")?.lot).toBe("picked");
     expect(buildDraft(base, { parcels: { target: "渋谷区神南1丁目 39-7", neighbors: [], reference: true } })[0].rows.find((r) => r.label === "所在（地番）")?.lot).toBe("address");
+    // 住所で調べた物件の場所を地図で選び直したとき：所在（住所）は調べた住所のまま、位置を地図で選んだことを注に書く
+    const kept = draftText(buildDraft({ ...picked, addressKept: true as const }, { parcels: { target: "渋谷区神南1丁目 39-7", neighbors: [], reference: false } }));
+    expect(kept).toContain(`所在（住所）：${base.matchedAddress.normalize("NFKC")}（位置は地図で選んだ地点）`);
+    expect(kept).toContain("所在（地番）：渋谷区神南1丁目 39-7（地図で選んだ地点の筆。公図で地番と形を確認）");
+    expect(draftText(buildDraft(picked, {}))).toContain("（地図で選んだ地点）");
     // ふつうの筆を選んだとき：要確認のわけを書く（住所の地点の筆とは書かない）
     expect(draftText(buildDraft(picked, { parcels: { target: "渋谷区神南1丁目 39-7", neighbors: [], reference: false } }))).toContain("所在（地番）：渋谷区神南1丁目 39-7（地図で選んだ地点の筆。公図で地番と形を確認）【要確認】");
     // 道路（地番なし）の筆の上：地番は要確認、隣地は省略

@@ -42,7 +42,8 @@ export function FullMap({
   /** 物件の画面で選んだ地番（地図をタップして選ぶ・外す）。base は物件の筆の地番区域 */
   pick?: ParcelPick & { base: string };
   onClose: () => void;
-  onPick: (lat: number, lng: number) => void;
+  /** how：ピンを動かした（drag：物件の場所を直す操作）か、タップした地点の「ここで調べる」（click） */
+  onPick: (lat: number, lng: number, how: "drag" | "click") => void;
 }) {
   // 凡例は地図の下に出す（地図とピンを隠さない）
   const [legendSlot, setLegendSlot] = useState<HTMLDivElement | null>(null);
@@ -78,9 +79,9 @@ export function FullMap({
               toggle: (kuiki, chiban) => pick.toggle({ kuiki, chiban }),
             }
           }
-          onPick={(lat, lng) => {
+          onPick={(lat, lng, how) => {
             onClose();
-            onPick(lat, lng);
+            onPick(lat, lng, how);
           }}
           // WebGL が使えない端末：静的な地図と、地理院地図への入口
           fallback={<MapPreview lat={result.lat} lng={result.lng} className="h-full rounded-none border-0" parcel={result.parcel} />}

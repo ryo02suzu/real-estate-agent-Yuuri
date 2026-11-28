@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LookupResult } from "../roadmap";
-import { forgetPlace, needsPick, PICKED_KEY, PICKED_MAX, placeDate, placeKey, recallPlace, rememberPlace } from "./picked-places";
+import { FIX_RADIUS_M, fixBaseOf, forgetPlace, needsPick, PICKED_KEY, PICKED_MAX, placeDate, placeFix, placeKey, plainPoint, recallPlace, rememberPlace } from "./picked-places";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -75,6 +75,78 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
     expect(needsPick(ok({ parcelMiss: { near: [] } as never }), "桐生市織姫町1番1")).toBe(true);
     expect(needsPick(ok({ picked: true }), "")).toBe(false); // 地図で選んだ地点そのもの
     expect(needsPick({ status: "choose", candidates: [] }, "新宿3-1-1")).toBe(false); // 候補から選ぶ
+  });
+
+  it("見つかった住所も一緒に覚える（その場所を、この住所の物件として出し続ける）。前の版で覚えたものは住所なしのまま", () => {
+    rememberPlace("渋谷区神南1-19-11", 35.6625, 139.7005, 5, "東京都渋谷区神南一丁目１９番１１号");
+    expect(recallPlace("渋谷区神南１−１９−１１")).toEqual({ q: "渋谷区神南1-19-11", lat: 35.6625, lng: 139.7005, at: 5, address: "東京都渋谷区神南一丁目１９番１１号" });
+    localStorage.setItem(PICKED_KEY, JSON.stringify([{ q: "千代田区丸の内1-9-1", lat: 35.68, lng: 139.76, at: 1 }, { q: "桐生市織姫町1-1", lat: 36.4, lng: 139.3, at: 2, address: 123 }]));
+    expect(recallPlace("千代田区丸の内1-9-1")).toEqual({ q: "千代田区丸の内1-9-1", lat: 35.68, lng: 139.76, at: 1 });
+    expect(recallPlace("桐生市織姫町1-1")).toEqual({ q: "桐生市織姫町1-1", lat: 36.4, lng: 139.3, at: 2 }); // 文字でない住所は捨てる
+  });
+
+  it("端末に保存できなかったときは、覚えたと言わない（undefined）", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("いっぱい");
+      },
+      removeItem: () => {},
+    });
+    expect(rememberPlace("千代田区丸の内1-9-1", 35.68, 139.76, 1)).toBeUndefined();
+  });
+
+  // 公の施設の辺り（渋谷区神南一丁目）。住所の地点から北へ約 55m・約 440m の点
+  const HERE = { lat: 35.6625, lng: 139.7005, town: "神南一丁目" };
+  const NEAR = { lat: 35.663, lng: 139.7005, town: "神南一丁目" };
+  const FAR = { lat: 35.6665, lng: 139.7005, town: "神南一丁目" };
+  const full = ok({ ...HERE, matchedAddress: "東京都渋谷区神南一丁目１９番１１号" });
+  const Q = "渋谷区神南1-19-11";
+
+  it("場所の直しの元：住所で調べた結果は元になる。地番で見つけた筆・ふつうに地図で選んだ地点・候補を選ぶ画面は元にならない", () => {
+    expect(fixBaseOf(Q, full)).toEqual({ q: Q, loose: false, address: "東京都渋谷区神南一丁目１９番１１号", at: HERE });
+    expect(fixBaseOf(Q, { status: "not_found" })).toEqual({ q: Q, loose: true });
+    expect(fixBaseOf("地番 渋谷区神南1丁目34-1", ok({ parcel: { chibanRaw: "34-1" } as never }))).toBeUndefined();
+    expect(fixBaseOf("東京都渋谷区神南一丁目", ok({ picked: true }))).toBeUndefined();
+    expect(fixBaseOf("新宿3-1-1", { status: "choose", candidates: [] })).toBeUndefined();
+    expect(fixBaseOf(" ", { status: "not_found" })).toBeUndefined();
+    // 街区の代表点（号が無い）：場所は確かでないが、見つかった「9番」までは住所として残せる
+    expect(fixBaseOf("千代田区丸の内1-9-1", ok({}))).toMatchObject({ loose: true, address: "東京都千代田区丸の内一丁目9番" });
+    // 町の中心・入れた町が見つからず別の町を出しているときは、住所として残さない
+    expect(fixBaseOf("千代田区丸の内1-9-1", ok({ approximate: true, matchedAddress: "東京都千代田区丸の内一丁目" }))?.address).toBeUndefined();
+    expect(fixBaseOf(Q, ok({ ...HERE, matchedAddress: "東京都渋谷区神南一丁目１９番１１号", miss: { kind: "town", typed: "神何", found: "神南一丁目" } as never }))?.address).toBeUndefined();
+    // 覚えた場所で出しているとき（地図で選んだ地点＋覚えた住所・地番）：もう一度直せる
+    expect(fixBaseOf(Q, ok({ ...NEAR, picked: true }), { q: Q, address: "東京都渋谷区神南一丁目１９番１１号" })).toEqual({ q: Q, loose: false, address: "東京都渋谷区神南一丁目１９番１１号", at: NEAR });
+  });
+
+  it(`場所の確かな住所は、場所を直す操作で、同じ町の ${FIX_RADIUS_M}m 以内を選んだときだけ直しとし、住所を残す`, () => {
+    const base = fixBaseOf(Q, full);
+    expect(placeFix(base, NEAR, true)).toEqual({ q: Q, address: "東京都渋谷区神南一丁目１９番１１号" });
+    // 地図のほかの所をクリックして調べただけ（直す操作でない）：隣の物件のことがあるので、前の住所を付けない
+    expect(placeFix(base, NEAR, false)).toBeUndefined();
+    // 遠い・町が違う：別の場所
+    expect(placeFix(base, FAR, true)).toBeUndefined();
+    expect(placeFix(base, { ...NEAR, town: "宇田川町" }, true)).toBeUndefined();
+    expect(placeFix(undefined, NEAR, true)).toBeUndefined();
+  });
+
+  it("場所が確かでない結果からは、どこを選んでも覚える（今までどおり）。住所を残すのは、場所を直す操作で同じ町の近くを選んだときだけ", () => {
+    const block = fixBaseOf("千代田区丸の内1-9-1", ok({ lat: 35.68, lng: 139.76 }));
+    expect(placeFix(block, { lat: 35.6805, lng: 139.76, town: "丸の内一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1", address: "東京都千代田区丸の内一丁目9番" });
+    // 直す操作でなく地図をクリックして選んだ：覚えるが、見出しは選んだ地点の町名のまま（別の街区を「9番」と書かない）
+    expect(placeFix(block, { lat: 35.6805, lng: 139.76, town: "丸の内一丁目" }, false)).toEqual({ q: "千代田区丸の内1-9-1" });
+    expect(placeFix(block, { lat: 35.69, lng: 139.76, town: "丸の内一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1" });
+    expect(placeFix(block, { lat: 35.6805, lng: 139.76, town: "大手町一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1" });
+    // 住所が見つからなかった：地点が無いので住所は残さない
+    expect(placeFix(fixBaseOf(Q, { status: "not_found" }), NEAR, false)).toEqual({ q: Q });
+  });
+
+  it("履歴・お気に入りに座標で残すのは、ふつうに地図で選んだ地点だけ（入れた住所の場所として出している地点は、その住所で残す）", () => {
+    expect(plainPoint("東京都渋谷区神南一丁目", { picked: true, matchedAddress: "東京都渋谷区神南一丁目" })).toBe(true);
+    expect(plainPoint("渋谷区神南1-19-11", { picked: true, matchedAddress: "東京都渋谷区神南一丁目" })).toBe(false); // 覚えた場所（見出しは町名）
+    expect(plainPoint("渋谷区神南1-19-11", { picked: true, addressKept: true, matchedAddress: "東京都渋谷区神南一丁目１９番１１号" })).toBe(false);
+    expect(plainPoint("東京都渋谷区神南一丁目１９番１１号", { picked: true, addressKept: true, matchedAddress: "東京都渋谷区神南一丁目１９番１１号" })).toBe(false);
+    expect(plainPoint("渋谷区神南1-19-11", { matchedAddress: "東京都渋谷区神南一丁目１９番１１号" })).toBe(false); // 住所で調べた
   });
 
   it("画面の日付", () => {

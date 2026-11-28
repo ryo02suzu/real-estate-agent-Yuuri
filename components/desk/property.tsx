@@ -23,7 +23,7 @@ import { propertyIdOf } from "@/lib/property-id";
 import { loadRecords, RECORDS_EVENT, type PropertyRecords, type RecordTopic } from "@/lib/records";
 import { branchUnmatched, partialMatch, placeSuffix } from "@/lib/roadmap/geocode";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
-import { placeDate } from "@/lib/app/picked-places";
+import { placeDate, plainPoint } from "@/lib/app/picked-places";
 import type { AddressFix } from "@/lib/roadmap";
 import { distanceText } from "@/lib/roadmap/land-price";
 import { chibanLabel, chibanQueryOf, estimatedBanner, isLotChiban, kuikiLabel, registryChiban, type Neighbor } from "@/lib/roadmap/parcel";
@@ -58,7 +58,9 @@ export type Layers3D = { parcels: boolean; zoning: boolean; hazard: boolean; pla
 
 /** お気に入り・比較に残す形（検索履歴と同じ。地図で選んだ地点は座標で調べ直す） */
 export function itemOf(query: string, r: Ok): HistoryItem {
-  return { address: r.picked ? r.matchedAddress : query, city: r.municipality.name, coverage: r.municipality.coverage, at: Date.now(), ...(r.picked ? { ll: [r.lat, r.lng] as [number, number] } : {}) };
+  // 入れた住所・地番の場所として出している地点（場所の直し・覚えた場所）は、入れた住所・地番の行のまま（開くと、覚えた場所で出る）
+  const point = plainPoint(query, r);
+  return { address: point ? r.matchedAddress : query, city: r.municipality.name, coverage: r.municipality.coverage, at: Date.now(), ...(point ? { ll: [r.lat, r.lng] as [number, number] } : {}) };
 }
 
 type Props = {
@@ -98,7 +100,8 @@ type Props = {
   onFix: () => void;
   onPlaces: (p: MapPlace[]) => void;
   onEngine: (e: Engine, note?: string) => void;
-  onInfo: (info: { lot?: string; town: string }) => void;
+  /** off：住所の地点が、道路など物件の外の土地らしい筆の上（地図で近くを選んだら、場所の直しとして覚える） */
+  onInfo: (info: { lot?: string; town: string; off?: boolean }) => void;
   /** 地理院の地図のある画面（案内図）を開いた・閉じた */
   onGsiPane: (on: boolean) => void;
   controlsRef: React.MutableRefObject<StageControls | null>;
@@ -184,7 +187,8 @@ export function DeskProperty(props: Props) {
 
   // 左の列の「いまの物件」
   const { onInfo } = props;
-  useEffect(() => onInfo({ lot: lotNumber, town }), [onInfo, lotNumber, town]);
+  const addressOff = !result.picked && !result.parcel && !result.approximate && pointOffLot(data.parcels) !== undefined;
+  useEffect(() => onInfo({ lot: lotNumber, town, off: addressOff }), [onInfo, lotNumber, town, addressOff]);
 
   // 隣の土地：選んだ筆（謄本・公図の請求に貼る）と配置図（方角・接する長さ）
   const plan = useNeighborPlan(result.lat, result.lng, data.parcels);
@@ -396,13 +400,13 @@ export function DeskProperty(props: Props) {
       <div className="desk-scroll" ref={scrollRef}>
         <div className="head">
           <div className="town">
-            <span title={result.matchedAddress}>
-              {m.name} {town}
-            </span>
+            {/* 住所で調べた物件の場所を地図で選び直したとき（addressKept）は、見出しが地番になっても、調べた住所をここに出す（見出しが住所のときは今までどおり） */}
+            <span title={result.matchedAddress}>{result.addressKept && lotNumber ? where : `${m.name} ${town}`}</span>
             {shownParcel && <span className="chip">{shownParcel.sanko ? "市の地番参考図" : shownParcel.estimated ? "公図から推定した位置" : "登記所備付地図データを加工"}</span>}
           </div>
           {props.place && (
-            // 地図で選んだ場所を覚えた・覚えた場所で出した（この端末の中だけ）。見出しは選んだ地点の住所のまま（正確な住所のように見せない）
+            // 地図で選んだ場所を覚えた・覚えた場所で出した（この端末の中だけ）。見出しは選んだ地点の町名のまま（確かめられていない住所を
+            // 正確な住所のように見せない）。住所が番地・号まで見つかっていて、近くを選び直したときだけ、その住所を上の行に出す（addressKept）
             <p className="picked-note">
               <span>
                 {props.place.kind === "saved"
@@ -459,6 +463,7 @@ export function DeskProperty(props: Props) {
               </span>
             )}
             {refLot && <span className="chip gold">住所の地点の筆 {refLot}（参考）</span>}
+            {result.addressKept && lotNumber && <span className="chip gold">地図で選んだ筆</span>}
             {data.parcels.status === "loading" && <span>筆を確認しています…</span>}
           </div>
           <PlaceNoteList notes={notes} />
@@ -782,7 +787,8 @@ function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral
       ),
     });
   } else if (picked && !parcel) {
-    notes.push({ body: "地図で選んだ地点です（番地は分からないので町名まで）。" });
+    // 住所で調べた物件の場所を選び直したとき（addressKept）は、住所は調べたもののまま
+    notes.push({ body: result.addressKept ? "住所で調べた物件の場所を、地図で選び直した地点です。" : "地図で選んだ地点です（番地は分からないので町名まで）。" });
   }
   const sp = data.parcels.status === "ok" ? data.parcels.parcel : undefined;
   if (sp?.estimated) notes.push({ warn: true, body: estimatedBanner(sp.estimated, result.municipality.codes) });
