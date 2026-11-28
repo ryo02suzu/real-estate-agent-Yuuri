@@ -149,8 +149,11 @@ export function DesktopShell({
   onSearch: () => void;
   onPickAddress: (address: string) => void;
   onLiteral?: (fix: AddressFix) => void;
-  /** fix：場所を直す操作で選んだ（物件のピンを動かした・「場所を直す」を押してから選んだ）。いまの住所の場所の直しとして覚える */
-  onPickPoint: (lat: number, lng: number, fix?: boolean) => void;
+  /**
+   * how：fix は場所を直す操作で地図から選んだ（物件のピンを動かした・「場所を直す」を押してから選んだ。いまの住所の場所の直しとして覚える）。
+   * plain は地図で選んだのではない地点（カルテの「その筆を見る」など。覚えない）。無しは、地図をクリックして選んだだけ
+   */
+  onPickPoint: (lat: number, lng: number, how?: "fix" | "plain") => void;
   onPickHistory: (item: HistoryItem) => void;
   onRemoveHistory: (items: HistoryItem[]) => void;
   onClearHistory: () => void;
@@ -370,7 +373,7 @@ export function DesktopShell({
             focusKey={focus + recenter}
             // 物件のピンを動かした・「場所を直す」を押してから選んだ・住所の地点が道路らしい筆の上（建物の上を選ぶよう案内している）ときは、
             // 場所の直し（ほかは、その地点を調べるだけ）
-            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!!shown && fixFor.current === shown) || (!!ok && !!info?.off))}
+            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!!shown && fixFor.current === shown) || (!!ok && !!info?.off) ? "fix" : undefined)}
             padding={{ left: frame.left + 8, top: frame.top + 8, right: frame.right + 8, bottom: frame.bottom + 8 }}
             toolsClassName="desk-map-tools"
             skin="desk"
@@ -626,7 +629,8 @@ export function DesktopShell({
             onFavorite={toggleFav}
             onCompare={addToCompare}
             onPick={onPickAddress}
-            onPickPoint={onPickPoint}
+            // カルテのボタン（「その筆を見る」「もう一方を見る」）で開く地点は、地図で選んだ場所ではないので覚えない
+            onPickPoint={(lat, lng) => onPickPoint(lat, lng, "plain")}
             onLiteral={onLiteral}
             onMap={toMap}
             onFix={onFix}

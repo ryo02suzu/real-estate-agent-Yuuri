@@ -224,8 +224,11 @@ export type MobileAppProps = {
   onPickAddress: (address: string) => void;
   /** 書き間違いを直して出した住所を、直さずに入れたとおりに探す */
   onLiteral?: (fix: AddressFix) => void;
-  /** fix：場所を直す操作で選んだ（「場所を直す」の地図・拡大した地図で物件のピンを動かした）。いまの住所の場所の直しとして覚える */
-  onPickPoint: (lat: number, lng: number, fix?: boolean) => void;
+  /**
+   * how：fix は場所を直す操作で地図から選んだ（「場所を直す」の地図・拡大した地図で物件のピンを動かした。いまの住所の場所の直しとして覚える）。
+   * plain は地図で選んだのではない地点（「その筆を見る」など。覚えない）。無しは、地図をタップして選んだだけ
+   */
+  onPickPoint: (lat: number, lng: number, how?: "fix" | "plain") => void;
   /** 覚えた物件の場所を消す（覚えた場所で出していたときは、住所・地番で探し直す） */
   onForgetPlace: (place: PlaceMemo) => void;
   onPickHistory: (h: HistoryItem) => void;
@@ -1267,7 +1270,7 @@ export function MobileApp(props: MobileAppProps) {
               setPicker({ start: picker.start, here: picker.here, busy: true });
               setPage("home");
               // 物件の画面の「場所を直す」から開いた地図で選んだら、その物件の場所の直し（現在地から開いたときは違う）
-              onPickPoint(lat, lng, !!picker.start && !picker.here);
+              onPickPoint(lat, lng, picker.start && !picker.here ? "fix" : undefined);
             }}
           />
         )}
@@ -1459,7 +1462,7 @@ function PropertyView({
   /** 帯が地図の板からつながる名前を持つか（地図を開いている間は false） */
   named: boolean;
   onPick: (address: string) => void;
-  onPickPoint: (lat: number, lng: number, fix?: boolean) => void;
+  onPickPoint: (lat: number, lng: number, how?: "fix" | "plain") => void;
   place?: PlaceMemo;
   onForgetPlace: (place: PlaceMemo) => void;
   onFix: () => void;
@@ -2471,7 +2474,8 @@ function PropertyView({
           result={result}
           data={data}
           onPick={onPick}
-          onPickPoint={onPickPoint}
+          // 帯のボタン（「その筆を見る」「もう一方を見る」）で開く地点は、地図で選んだ場所ではないので覚えない
+          onPickPoint={(lat, lng) => onPickPoint(lat, lng, "plain")}
           onFix={onFix}
           onHowto={() => setParcelsDoc(true)}
           place={place}
@@ -2581,7 +2585,7 @@ function PropertyView({
             onClose={() => setFull(null)}
             // 物件のピンを動かした・住所の地点が道路らしい筆の上（建物の上を選ぶよう案内している）ときは、場所の直し
             // （ほかの、タップした地点の「ここで調べる」は、その地点を調べるだけ）
-            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!result.picked && !result.parcel && !result.approximate && pointOffLot(data.parcels) !== undefined))}
+            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!result.picked && !result.parcel && !result.approximate && pointOffLot(data.parcels) !== undefined) ? "fix" : undefined)}
           />
         )}
       </Portal>
