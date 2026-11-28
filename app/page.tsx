@@ -106,8 +106,13 @@ export default function Home() {
       // 端末の「戻る」でひとつ前の画面に戻れるよう、結果画面を履歴に積む。物件は URL の「#」の後ろに入れる
       // （「#」以降はサーバーに送られないので、リロード・共有リンクでも住所が外に出ない。lib/app/url.ts）
       const url = pageUrl(window.location, buildHash("q" in target || filed ? { q: query } : { ll: target.ll }, window.location.hash));
+      // いまの画面の URL と同じなら積まない（場所を直したあとは入れた住所の URL のままなので、積むと、端末の「戻る」を 1 回押しても
+      // 同じ結果が出るだけだった。同じ住所を調べ直したときも同じ）
+      const here = pageUrl(window.location, buildHash(readUrlState(window.location), window.location.hash));
       // depth: ホームから何画面進んだか（ロゴで一度にホームへ戻るのに使う）
-      if (push) window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
+      if (push) {
+        if (url !== here) window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
+      }
       // 覚えた場所を取り消して別の地点として出し直したとき：いまの画面の URL を、その地点に書き換える（読み込み直しても同じ地点が出る。
       // URL・戻る操作から開いた地点は、もうその URL なので変わらない）
       else if ("ll" in target && target.plain) window.history.replaceState(window.history.state, "", url);
