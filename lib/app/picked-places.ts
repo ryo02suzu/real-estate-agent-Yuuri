@@ -112,6 +112,8 @@ export type FixBase = {
   address?: string;
   /** 結果の地点と町（近さと、同じ町かを見る）。住所が見つからなかったときは無い */
   at?: { lat: number; lng: number; town: string };
+  /** 結果の地点が、物件の場所の手がかりにならない（町の中心・入れた町が見つからず別の町を出している）。遠くを選んでも q の物件として出す */
+  vague?: true;
 };
 
 /**
@@ -127,7 +129,7 @@ export function fixBaseOf(query: string, result: LookupResult, place?: { q: stri
   if (result.parcel || !placeKey(query)) return undefined;
   // 入れた町が見つからず別の町を出しているとき・町の中心のときは、住所として残さない
   const address = !result.miss && !result.approximate && matchedNumbers(result.matchedAddress).length > 0 ? result.matchedAddress : undefined;
-  return { q: query, loose: needsPick(result, query), ...(address ? { address } : {}), at };
+  return { q: query, loose: needsPick(result, query), ...(address ? { address } : {}), at, ...(result.miss || result.approximate ? { vague: true as const } : {}) };
 }
 
 /** 2 地点の距離（m。近い 2 点なので平面で足りる） */
@@ -143,13 +145,17 @@ function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: n
  * なってしまうため）。
  * 住所を残すのは、この操作で、同じ町の FIX_RADIUS_M 以内を選んだときだけ（地図のほかの所をクリックして調べるのは、隣の物件など
  * 別の土地のことがある。その土地に前の住所を付けない）。場所の確かな結果は、そのときだけ直しとする。
- * 場所が確かでない結果からは、どこを選んでも覚える（181 のとおり。住所は、上の条件のときだけ残す）
+ * 場所が確かでない結果からは、どこを選んでも覚える（181 のとおり。住所は、上の条件のときだけ残す）。
+ * apart：覚えるだけで、q の物件としては出さない（検索欄・履歴・URL は選んだ地点のもの）。街区・番地の代表点は、物件のおおよその
+ * 場所は分かっているので、別の町や FIX_RADIUS_M より遠くを選んだら別の土地のことがある（900m 先の家が、入れた住所の行になっていた）。
+ * 住所が見つからない・町の中心（手がかりが無い）から選んだ地点は、どこでも q の物件として出す
  */
-export function placeFix(base: FixBase | undefined, point: { lat: number; lng: number; town: string }, gesture: boolean): { q: string; address?: string } | undefined {
+export function placeFix(base: FixBase | undefined, point: { lat: number; lng: number; town: string }, gesture: boolean): { q: string; address?: string; apart?: true } | undefined {
   if (!base) return undefined;
   const near = !!base.at && base.at.town === point.town && metersBetween(base.at, point) <= FIX_RADIUS_M;
   if (!base.loose && !(gesture && near)) return undefined;
-  return { q: base.q, ...(base.address && near && gesture ? { address: base.address } : {}) };
+  const apart = !!base.at && !base.vague && !near;
+  return { q: base.q, ...(base.address && near && gesture ? { address: base.address } : {}), ...(apart ? { apart: true as const } : {}) };
 }
 
 /**

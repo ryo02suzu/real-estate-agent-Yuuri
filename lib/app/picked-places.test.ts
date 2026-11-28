@@ -135,10 +135,29 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
     expect(placeFix(block, { lat: 35.6805, lng: 139.76, town: "丸の内一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1", address: "東京都千代田区丸の内一丁目9番" });
     // 直す操作でなく地図をクリックして選んだ：覚えるが、見出しは選んだ地点の町名のまま（別の街区を「9番」と書かない）
     expect(placeFix(block, { lat: 35.6805, lng: 139.76, town: "丸の内一丁目" }, false)).toEqual({ q: "千代田区丸の内1-9-1" });
-    expect(placeFix(block, { lat: 35.69, lng: 139.76, town: "丸の内一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1" });
-    expect(placeFix(block, { lat: 35.6805, lng: 139.76, town: "大手町一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1" });
+    // 代表点から遠い（約 1.1km）・町が違う：覚えるだけ（apart。入れた住所の物件としては出さない。検索欄・履歴・URL は選んだ地点のもの）
+    expect(placeFix(block, { lat: 35.69, lng: 139.76, town: "丸の内一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1", apart: true });
+    expect(placeFix(block, { lat: 35.6805, lng: 139.76, town: "大手町一丁目" }, true)).toEqual({ q: "千代田区丸の内1-9-1", apart: true });
+    expect(placeFix(block, { lat: 35.69, lng: 139.76, town: "丸の内一丁目" }, false)).toEqual({ q: "千代田区丸の内1-9-1", apart: true });
     // 住所が見つからなかった：地点が無いので住所は残さない
     expect(placeFix(fixBaseOf(Q, { status: "not_found" }), NEAR, false)).toEqual({ q: Q });
+  });
+
+  it("手がかりの無い結果（見つからない・町の中心・別の町を出している・町の中心を出した地番）からは、遠くを選んでも入れた住所・地番の物件として出す", () => {
+    const far = { lat: 35.7, lng: 139.8, town: "大手町一丁目" };
+    expect(placeFix(fixBaseOf(Q, { status: "not_found" }), far, false)).toEqual({ q: Q });
+    const centre = fixBaseOf("千代田区丸の内1-9-1", ok({ approximate: true, matchedAddress: "東京都千代田区丸の内一丁目" }));
+    expect(centre).toMatchObject({ loose: true, vague: true });
+    expect(placeFix(centre, far, false)).toEqual({ q: "千代田区丸の内1-9-1" });
+    const wrongTown = fixBaseOf(Q, ok({ ...HERE, approximate: true, matchedAddress: "東京都渋谷区神南一丁目", miss: { kind: "town", typed: "神何", found: "神南一丁目" } as never }));
+    expect(placeFix(wrongTown, far, false)).toEqual({ q: Q });
+    const lotMiss = fixBaseOf("桐生市織姫町1番1", ok({ approximate: true, parcelMiss: { near: [] } as never }));
+    expect(placeFix(lotMiss, far, true)).toEqual({ q: "桐生市織姫町1番1" });
+    // 番地の点が出ている地番（筆は見つからない）は代表点と同じ：遠くは覚えるだけ
+    expect(placeFix(fixBaseOf("桐生市織姫町1番1", ok({ parcelMiss: { near: [] } as never })), far, true)).toEqual({ q: "桐生市織姫町1番1", apart: true });
+    // 場所の確かな住所（号まで）は、今までどおり：遠くは直しでも覚えもしない
+    expect(fixBaseOf(Q, full)?.vague).toBeUndefined();
+    expect(placeFix(fixBaseOf(Q, full), far, true)).toBeUndefined();
   });
 
   it("履歴・お気に入りに座標で残すのは、ふつうに地図で選んだ地点だけ（入れた住所の場所として出している地点は、その住所で残す）", () => {

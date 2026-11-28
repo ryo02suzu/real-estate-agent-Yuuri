@@ -64,12 +64,15 @@ export default function Home() {
       // 地図で選んだ地点：いま出している住所・地番の場所の直しか（直しなら、その住所・地番 q と、物件の住所として残す住所）
       const base = "ll" in target && !target.plain && cur ? fixBaseOf(cur.query, cur.result, cur.fix) : undefined;
       const fix = "ll" in target && found ? placeFix(base, { lat: target.ll[0], lng: target.ll[1], town: looked.status === "ok" ? looked.town : "" }, !!target.fix) : undefined;
-      const kept = saved && found ? { q: saved.q, ...(saved.address ? { address: saved.address } : {}) } : fix;
+      // 入れた住所・地番の物件として出す直し。代表点から別の町・遠くを選んだ地点（apart）は、覚えるだけで、別の地点として出す
+      // （検索欄・履歴・URL を、入れた住所のままにしない。別の物件のことがある）
+      const filed = fix && !fix.apart ? { q: fix.q, ...(fix.address ? { address: fix.address } : {}) } : undefined;
+      const kept = saved && found ? { q: saved.q, ...(saved.address ? { address: saved.address } : {}) } : filed;
       // 住所で調べた物件の場所を選び直したときは、見つかった住所を物件の住所として残す（地点・町・筆は選んだ地点のもの）
       const result: LookupResult = kept?.address && looked.status === "ok" ? { ...looked, matchedAddress: kept.address, addressKept: true } : looked;
       // 書き間違いを直して見つけたら、履歴・URL には直した住所を残す（次に開くと直さずに一度で見つかる）
       const fixed = result.status === "ok" ? result.fix?.query : undefined;
-      const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : fix ? fix.q : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
+      const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : filed ? filed.q : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
       // 画面の一言：覚えた場所で出した・この場所を覚えた（端末に保存できたときだけ）
       let place: Shown["place"];
       if (saved && found) place = { q: saved.q, at: saved.at, kind: "recalled" };
@@ -88,7 +91,7 @@ export default function Home() {
             coverage: result.status === "ok" ? result.municipality.coverage : undefined,
             at: Date.now(),
             // 場所の直しは、入れた住所・地番の行のまま（地点の行を足さない。開き直すと、覚えた場所で出る）
-            ...("ll" in target && !fix ? { ll: target.ll } : {}),
+            ...("ll" in target && !filed ? { ll: target.ll } : {}),
             // 同じ物件の見分け（信頼できる識別情報があるときだけ。lib/property-id.ts）
             ...(result.status === "ok" ? { pid: propertyIdOf(query, result) } : {}),
           }),
@@ -96,7 +99,7 @@ export default function Home() {
       }
       // 端末の「戻る」でひとつ前の画面に戻れるよう、結果画面を履歴に積む。物件は URL の「#」の後ろに入れる
       // （「#」以降はサーバーに送られないので、リロード・共有リンクでも住所が外に出ない。lib/app/url.ts）
-      const url = pageUrl(window.location, buildHash("q" in target || fix ? { q: query } : { ll: target.ll }, window.location.hash));
+      const url = pageUrl(window.location, buildHash("q" in target || filed ? { q: query } : { ll: target.ll }, window.location.hash));
       // depth: ホームから何画面進んだか（ロゴで一度にホームへ戻るのに使う）
       if (push) window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
       // 覚えた場所を取り消して別の地点として出し直したとき：いまの画面の URL を、その地点に書き換える（読み込み直しても同じ地点が出る。
