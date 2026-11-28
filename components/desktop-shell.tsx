@@ -211,7 +211,7 @@ export function DesktopShell({
   const [docKind, setDocKind] = useState<DocKind>("draft");
 
   // 物件から届くもの（左の列の札・地図の駅と学校・いま出している 3D・案内図を開いているか）
-  const [info, setInfo] = useState<{ lot?: string; town: string; off?: boolean } | null>(null);
+  const [info, setInfo] = useState<{ lot?: string; town: string } | null>(null);
   const [places, setPlaces] = useState<MapPlace[]>([]);
   // 同じ札の並びが届いたときは前のまま（新しい配列で描き直しを起こさない。描き直しのたびに届くと更新が止まらなくなる）
   const onPlaces = useCallback((next: MapPlace[]) => setPlaces((cur) => (samePlaces(cur, next) ? cur : next)), []);
@@ -371,9 +371,9 @@ export function DesktopShell({
               return l?.read ? { read: l.read, city: ok.municipality.name } : undefined;
             })() : undefined}
             focusKey={focus + recenter}
-            // 物件のピンを動かした・「場所を直す」を押してから選んだ・住所の地点が道路らしい筆の上（建物の上を選ぶよう案内している）ときは、
-            // 場所の直し（ほかは、その地点を調べるだけ）
-            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!!shown && fixFor.current === shown) || (!!ok && !!info?.off) ? "fix" : undefined)}
+            // 物件のピンを動かした・「場所を直す」を押してから選んだときだけ、場所の直し。ほかのクリックは、その地点を調べるだけ
+            // （住所の地点が道路らしい筆の上でも、近くの別の建物を見ているだけのことがある。その建物に、いまの住所を付けない）
+            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!!shown && fixFor.current === shown) ? "fix" : undefined)}
             padding={{ left: frame.left + 8, top: frame.top + 8, right: frame.right + 8, bottom: frame.bottom + 8 }}
             toolsClassName="desk-map-tools"
             skin="desk"

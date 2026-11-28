@@ -2583,9 +2583,9 @@ function PropertyView({
                 : undefined
             }
             onClose={() => setFull(null)}
-            // 物件のピンを動かした・住所の地点が道路らしい筆の上（建物の上を選ぶよう案内している）ときは、場所の直し
-            // （ほかの、タップした地点の「ここで調べる」は、その地点を調べるだけ）
-            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!result.picked && !result.parcel && !result.approximate && pointOffLot(data.parcels) !== undefined) ? "fix" : undefined)}
+            // 物件のピンを動かしたときだけ、場所の直し。タップした地点の「ここで調べる」は、その地点を調べるだけ
+            // （住所の地点が道路らしい筆の上でも、近くの別の建物を見ているだけのことがある。直すときは「場所を直す」の地図で選ぶ）
+            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" ? "fix" : undefined)}
           />
         )}
       </Portal>

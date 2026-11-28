@@ -100,8 +100,7 @@ type Props = {
   onFix: () => void;
   onPlaces: (p: MapPlace[]) => void;
   onEngine: (e: Engine, note?: string) => void;
-  /** off：住所の地点が、道路など物件の外の土地らしい筆の上（地図で近くを選んだら、場所の直しとして覚える） */
-  onInfo: (info: { lot?: string; town: string; off?: boolean }) => void;
+  onInfo: (info: { lot?: string; town: string }) => void;
   /** 地理院の地図のある画面（案内図）を開いた・閉じた */
   onGsiPane: (on: boolean) => void;
   controlsRef: React.MutableRefObject<StageControls | null>;
@@ -187,8 +186,7 @@ export function DeskProperty(props: Props) {
 
   // 左の列の「いまの物件」
   const { onInfo } = props;
-  const addressOff = !result.picked && !result.parcel && !result.approximate && pointOffLot(data.parcels) !== undefined;
-  useEffect(() => onInfo({ lot: lotNumber, town, off: addressOff }), [onInfo, lotNumber, town, addressOff]);
+  useEffect(() => onInfo({ lot: lotNumber, town }), [onInfo, lotNumber, town]);
 
   // 隣の土地：選んだ筆（謄本・公図の請求に貼る）と配置図（方角・接する長さ）
   const plan = useNeighborPlan(result.lat, result.lng, data.parcels);
