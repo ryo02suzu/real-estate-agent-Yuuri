@@ -62,16 +62,23 @@ export default function Home() {
       // 選んだときに出していた結果（調べている間に画面が変わっても、選んだときのもので決める）
       const cur = shownRef.current;
       // 前に地図で選んだ場所を覚えている住所・地番なら、その場所で調べる（住所検索はしない）
-      const saved = "q" in target && !literal ? recallOrSeed(target.q, target.place) : undefined;
-      const looked = saved ? await lookupPoint(saved.lat, saved.lng) : "q" in target ? await lookup(target.q, { exact: !!literal }) : await lookupPoint(...target.ll);
-      const found = looked.status === "ok" || looked.status === "unsupported";
+      let saved = "q" in target && !literal ? recallOrSeed(target.q, target.place) : undefined;
+      let looked = saved ? await lookupPoint(saved.lat, saved.lng) : "q" in target ? await lookup(target.q, { exact: !!literal }) : await lookupPoint(...target.ll);
+      // 覚えた場所が物件の画面にならない地点（海の上など、市区町村が分からない）だったら、忘れて住所・地番で探す
+      // （その画面には「住所で探し直す」を出せないので、履歴を全部消すまで、この住所・地番が調べられなくなっていた）
+      if ("q" in target && saved && looked.status !== "ok") {
+        forgetPlace(saved.q);
+        saved = undefined;
+        looked = await lookup(target.q, { exact: false });
+      }
       // 地図で選んだ地点：いま出している住所・地番の場所の直しか（直しなら、その住所・地番 q と、物件の住所として残す住所）
       const base = "ll" in target && !target.plain && cur ? fixBaseOf(cur.query, cur.result, cur.fix) : undefined;
-      const fix = "ll" in target && found ? placeFix(base, { lat: target.ll[0], lng: target.ll[1], town: looked.status === "ok" ? looked.town : "" }, !!target.fix) : undefined;
+      // 直しとするのは、物件の画面になる地点だけ（未対応の地点を、この住所・地番の場所として覚えない）
+      const fix = "ll" in target && looked.status === "ok" ? placeFix(base, { lat: target.ll[0], lng: target.ll[1], town: looked.town }, !!target.fix) : undefined;
       // 入れた住所・地番の物件として出す直し。代表点から別の町・遠くを選んだ地点（apart）は、覚えるだけで、別の地点として出す
       // （検索欄・履歴・URL を、入れた住所のままにしない。別の物件のことがある）
       const filed = fix && !fix.apart ? { q: fix.q, ...(fix.address ? { address: fix.address } : {}) } : undefined;
-      const kept = saved && found ? { q: saved.q, ...(saved.address ? { address: saved.address } : {}) } : filed;
+      const kept = saved ? { q: saved.q, ...(saved.address ? { address: saved.address } : {}) } : filed;
       // 住所で調べた物件の場所を選び直したときは、見つかった住所を物件の住所として残す（地点・町・筆は選んだ地点のもの）
       const result: LookupResult = kept?.address && looked.status === "ok" ? { ...looked, matchedAddress: kept.address, addressKept: true } : looked;
       // 書き間違いを直して見つけたら、履歴・URL には直した住所を残す（次に開くと直さずに一度で見つかる）
@@ -79,7 +86,7 @@ export default function Home() {
       const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : filed ? filed.q : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
       // 画面の一言：覚えた場所で出した・この場所を覚えた（端末に保存できたときだけ）
       let place: Shown["place"];
-      if (saved && found) place = { q: saved.q, at: saved.at, kind: "recalled" };
+      if (saved) place = { q: saved.q, at: saved.at, kind: "recalled" };
       else if ("ll" in target && fix) {
         const item = rememberPlace(fix.q, target.ll[0], target.ll[1], Date.now(), fix.address);
         if (item) place = { q: item.q, at: item.at, kind: "saved" };
