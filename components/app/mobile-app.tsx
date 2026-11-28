@@ -63,6 +63,7 @@ import {
   isLotChiban,
   chibanLabel,
   chibanQueryOf,
+  lotSearchOffer,
   estimatedBanner,
   pointName,
   registryChiban,
@@ -2761,6 +2762,18 @@ function PlaceNote({
   const asChiban = chibanArea
     ? chibanQueryOf(query, /丁目/.test(result.town))
     : undefined;
+  // 住居表示のように読める入力（「元町1-3-1」）で、「号」まで見つかっていないとき：番地が地番の地域なら、同じ番号を地番で探すと
+  // 筆が出る。勝手には探さず、押して探すボタンを帯のすぐ下に出す（住所の地点の筆が入力と同じ地番なら、そのことも言う。PC と同じ）
+  const refLot = !picked && !parcel && data.parcels.status === "ok" ? data.parcels.parcel.chibanRaw : undefined;
+  const lotOffer = !picked && !parcel && !approximate ? lotSearchOffer(query, result.matchedAddress, result.town, refLot) : undefined;
+  const offerText = !lotOffer
+    ? ""
+    : lotOffer.same && refLot
+      ? `住所の地点の筆（${chibanLabel(refLot)}）は、入力の番地と同じ地番です（住居表示でない地域では、番地が地番のことが多い）。下のボタンで地番として探すと、土地（筆）として出ます。`
+      : "番地が地番の地域なら、下のボタンで地番として探すと、土地（筆）が出ます。";
+  const sameShort = "入力の番地と同じ地番の筆があります（地番で探せます）";
+  // 帯の下に「地番 … で探す」を出すか
+  let offerRow = false;
   if (parcel && result.parcelAlts?.length) {
     // 同じ地番の筆がほかにもある（小字ちがいなど）。入れた小字を地図データで確かめられないときは、はっきり知らせる
     const alts = result.parcelAlts;
@@ -2887,11 +2900,17 @@ function PlaceNote({
       // 地番の枝番が合っていない：同じ番地でも枝番の違う土地は離れていることがあるので、はっきり知らせる
       warn = true;
       short = `枝番は合っていません（「${matched}」までの一致）`;
-      text = `入力した地番の枝番は国土地理院の住所のデータに無いため、「${matched}」の代表の地点を出しています。同じ番地でも、枝番の違う土地は離れた所にあることがあります。公図などで場所を確かめ、違うときは「場所を直す」で直してください。`;
+      text = `入力した地番の枝番は国土地理院の住所のデータに無いため、「${matched}」の代表の地点を出しています。同じ番地でも、枝番の違う土地は離れた所にあることがあります。公図などで場所を確かめ、違うときは「場所を直す」で直してください。${offerText}`;
     } else {
-      short = `住所は「${matched}」までの一致です`;
-      text = `入力した住所の最後の番号（号など）は国土地理院の住所のデータに無いため、「${matched}」の代表の地点を出しています。建物の位置と違うときは「場所を直す」で直してください。`;
+      short = lotOffer?.same ? sameShort : `住所は「${matched}」までの一致です`;
+      text = `入力した住所の最後の番号（号など）は国土地理院の住所のデータに無いため、「${matched}」の代表の地点を出しています。建物の位置と違うときは「場所を直す」で直してください。${offerText}`;
     }
+    offerRow = !!lotOffer;
+  } else if (lotOffer?.same) {
+    // 番地まで見つかっていて、住所の地点の筆が入力と同じ地番（番地が地番の地域らしい）：地番で探すと、物件の筆として面積・隣地も出る
+    short = sameShort;
+    text = offerText;
+    offerRow = true;
   } else if (pickedLot && pickedOff) {
     // 面積・隣地・地番の見出しは出していない（住所の地点の筆と同じ扱い）。本当に大きな土地のときは「この筆で進める」（この端末に覚える）
     const label = chibanLabel(pickedLot.parcel.chibanRaw);
@@ -2939,6 +2958,11 @@ function PlaceNote({
       {howto && (
         <div className="mx-[14px] mt-[6px] flex justify-end">
           <MiniButton onClick={onHowto}>地番の確かめ方</MiniButton>
+        </div>
+      )}
+      {offerRow && lotOffer && (
+        <div className="mx-[14px] mt-[6px] flex justify-end">
+          <MiniButton onClick={() => onPick(lotOffer.query)}>「{lotOffer.query}」で探す</MiniButton>
         </div>
       )}
       {/* 帯は開け閉めのボタンなので、その下に置く */}

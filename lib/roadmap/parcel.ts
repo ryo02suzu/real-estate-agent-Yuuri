@@ -159,6 +159,29 @@ export function chibanQueryOf(query: string, chome: boolean): string | undefined
   return splitChiban(out) ? out : undefined;
 }
 
+/**
+ * 住居表示のように読める入力（「元町1-3-1」。地番としては探していない）を、同じ番号の地番で探し直す入口。
+ * 番地が地番の地域（住居表示の「号」が無い所）では、「1-3-1」は「一丁目3番地1」で、地番 3-1 を探すとすぐ筆が見つかる。
+ * 勝手には探さない（画面にボタンを出し、利用者が押したら探す）。住居表示の地域（東京駅の「丸の内1-9-1」は 9番の街区）で同じ番号の
+ * 地番を探すと別の土地に当たるので、番地が地番の地域らしいときだけ出す：国土地理院の住所が「◯番地」まで（地番の書き方）か、
+ * 住所の地点の筆（refChiban。地図データのまま）の地番の頭の番号が、入力の番地と同じ。
+ * 住所の地点に筆が無い（その辺りに地番の地図データが無いことが多い。探しても「地図データがありません」になる）ときは出さない。
+ * query：地番で探す文字。same：住所の地点の筆が、入力の番地・枝番と同じ地番。
+ * 「号」まで見つかった住所・もう地番として探した入力（「下奈良391-3」「地番 …」）・地番の形にできない入力は undefined
+ */
+export function lotSearchOffer(query: string, matchedAddress: string, town: string, refChiban?: string): { query: string; same: boolean } | undefined {
+  const matched = matchedAddress.normalize("NFKC");
+  if (!refChiban || /号$/.test(matched) || splitChiban(query)) return undefined;
+  const q = chibanQueryOf(query, /丁目/.test(town));
+  const lot = q ? splitChiban(q) : null;
+  if (!q || !lot) return undefined;
+  const typed = normalizeChiban(lot.chiban);
+  const ref = isLotChiban(refChiban) ? registryChiban(refChiban) : undefined;
+  const head = (c: string) => c.split("-")[0];
+  if (!/番地$/.test(matched) && !(ref && head(ref) === head(typed))) return undefined;
+  return { query: q, same: ref === typed };
+}
+
 /** 地番をそろえる（「391番3」「391の3」「３９１－３」→「391-3」） */
 export function normalizeChiban(s: string): string {
   return s

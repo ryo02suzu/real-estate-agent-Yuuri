@@ -26,7 +26,7 @@ import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { placeDate, plainPoint } from "@/lib/app/picked-places";
 import type { AddressFix } from "@/lib/roadmap";
 import { distanceText } from "@/lib/roadmap/land-price";
-import { chibanLabel, chibanQueryOf, estimatedBanner, isLotChiban, kuikiLabel, registryChiban, type Neighbor } from "@/lib/roadmap/parcel";
+import { chibanLabel, chibanQueryOf, estimatedBanner, isLotChiban, kuikiLabel, lotSearchOffer, registryChiban, type Neighbor } from "@/lib/roadmap/parcel";
 import { PARCEL_DATA } from "@/lib/roadmap/parcel-data";
 import { altsNote, awayLabel, awayNote, elsewhereNote } from "@/lib/roadmap/parcel-sub";
 import { roadShort } from "@/lib/roadmap/road-read";
@@ -716,6 +716,16 @@ function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral
   const pickedOff = pickedLot ? pointOffLot(pickedLot) : undefined;
   const chibanArea = !/号$/.test(result.matchedAddress);
   const asChiban = chibanArea ? chibanQueryOf(query, /丁目/.test(result.town)) : undefined;
+  // 住居表示のように読める入力（「元町1-3-1」）で、「号」まで見つかっていないとき：番地が地番の地域なら、同じ番号を地番で探すと
+  // 筆が出る。勝手には探さず、押して探す入口を「場所を直す」より先に出す（住所の地点の筆が入力と同じ地番なら、そのことも言う）
+  const refLot = !picked && !parcel && data.parcels.status === "ok" ? data.parcels.parcel.chibanRaw : undefined;
+  const lotOffer = !picked && !parcel && !approximate ? lotSearchOffer(query, result.matchedAddress, result.town, refLot) : undefined;
+  const offerBody = lotOffer && (
+    <>
+      {lotOffer.same && refLot ? `住所の地点の筆（${chibanLabel(refLot)}）は、入力の番地と同じ地番です（住居表示でない地域では、番地が地番のことが多い）。地番で探すと、土地（筆）として出ます。` : "番地が地番の地域なら、地番で探すと土地（筆）が出ます。"}
+      {mini(`「${lotOffer.query}」で探す`, () => onPick(lotOffer.query))}
+    </>
+  );
   if (parcel && result.jukyoAlt) {
     const alt = displayAddress(result.jukyoAlt);
     notes.push({ body: <>入力の番地を登記の地番として探しました。住居表示の「{alt}」とは別の場所のことがあります。{mini(`住居表示「${alt}」で探す`, () => onPick(result.jukyoAlt!))}</> });
@@ -761,8 +771,11 @@ function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral
   } else if (!picked && !parcel && partialMatch(query, result.matchedAddress)) {
     // 地番の枝番が合っていないとき（同じ番地でも枝番の違う土地は離れていることがある）は、はっきり知らせる
     if (branchUnmatched(query, result.matchedAddress))
-      notes.push({ warn: true, body: <>入力の地番の枝番は国土地理院の住所のデータに無いため、「{displayAddress(result.matchedAddress)}」の代表の地点を出しています。同じ番地でも、枝番の違う土地は離れた所にあることがあります。公図などで場所を確かめてください。{mini("場所を直す", onFix)}</> });
-    else notes.push({ body: <>入力の最後の番号（号など）は国土地理院の住所のデータに無いため、「{displayAddress(result.matchedAddress)}」の代表の地点を出しています。{mini("場所を直す", onFix)}</> });
+      notes.push({ warn: true, body: <>入力の地番の枝番は国土地理院の住所のデータに無いため、「{displayAddress(result.matchedAddress)}」の代表の地点を出しています。同じ番地でも、枝番の違う土地は離れた所にあることがあります。公図などで場所を確かめてください。{offerBody}{mini("場所を直す", onFix)}</> });
+    else notes.push({ body: <>入力の最後の番号（号など）は国土地理院の住所のデータに無いため、「{displayAddress(result.matchedAddress)}」の代表の地点を出しています。{offerBody}{mini("場所を直す", onFix)}</> });
+  } else if (lotOffer?.same) {
+    // 番地まで見つかっていて、住所の地点の筆が入力と同じ地番（番地が地番の地域らしい）：地番で探すと、物件の筆として面積・隣地も出る
+    notes.push({ body: offerBody });
   } else if (pickedLot && pickedOff) {
     // 面積・隣地・地番の見出しは出していない（住所の地点の筆と同じ扱い）。本当に大きな土地のときは「この筆で進める」（この端末に覚える）
     notes.push({
