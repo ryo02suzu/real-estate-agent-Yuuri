@@ -144,6 +144,17 @@ describe("建物の文字", () => {
     // ちょうど 1/20 は出す
     expect(plausibleArea(bldg(0, 0, [-5, -5, 5, 5], { area: 5 }))).toBe(true);
   });
+  it("2 階以上で 10m² 未満の建築面積も出さない（笹塚の「地上13階・約3m²」。1/20 の決まりを通った値。見直しの 7）", () => {
+    const tower = bldg(0, 0, [-2, -6, 2, 6], { usage: "共同住宅", above: 13, area: 3 });
+    expect(plausibleArea(tower)).toBe(false);
+    expect(buildingRows(tower).find((r) => r.label === "建築面積の目安")?.value).toBe("不明（データの値が建物の形と合いません）");
+    // 四角の無い建物でも、2 階以上で 10m² 未満は出さない
+    expect(plausibleArea(bldg(0, 0, [0, 0, 0, 0], { above: 2, area: 9.5 }))).toBe(false);
+    // 平屋の小屋・階数の無い建物・10m² ちょうどは今までどおり出す
+    expect(plausibleArea(bldg(0, 0, [-1.5, -1.5, 1.5, 1.5], { above: 1, area: 6 }))).toBe(true);
+    expect(plausibleArea(bldg(0, 0, [-1.5, -1.5, 1.5, 1.5], { area: 6 }))).toBe(true);
+    expect(plausibleArea(bldg(0, 0, [-2, -2, 2, 2], { above: 3, area: 10 }))).toBe(true);
+  });
 });
 
 describe("建物のデータの置き場所（data/building-source.json）", () => {
