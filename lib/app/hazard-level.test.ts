@@ -122,10 +122,13 @@ describe("読み込めなかった種類があるとき（「区域外」「国�
     expect(t.needle).toBeUndefined();
     expect(t.comment).toContain("洪水は国のデータを読み込めませんでした");
     expect(t.comment).not.toContain("国のデータが無いため");
-    // 内水のデータが無いときも、区域外とは言わない
+    // 内水のデータが無いときも、区域外とは言わない。内水のデータが無いことも落とさない（見出し・一言。前は「出せず（洪水は読み込めず）」だけ）
     const n = hazardTotal({ ...r, naisui: noNaisui })!;
     expect(n.level).toBe("出せず");
     expect(`${n.headline}${n.comment}`).not.toContain("区域外");
+    expect(n.headline).toBe("出せず（洪水は読み込めず）・内水はデータなし");
+    expect(n.comment).toBe("洪水は国のデータを読み込めませんでした（読み直すか、市区町村のハザードマップで確認してください）。内水は国のデータがありません。");
+    expect(n.brief).toBe(n.comment);
   });
   it("区域にかかる種類があれば「区域内」に、読み込めなかった種類を書き添える", () => {
     const t = hazardTotal({ ...allOut, flood: fail, dosha: at("dosha", "警戒区域") })!;
@@ -141,13 +144,18 @@ describe("読み込めなかった種類があるとき（「区域外」「国�
     expect(t.brief).toBe("国のデータでは、洪水の想定区域（3〜5m）の中です。土砂災害は国のデータを読み込めませんでした。");
     // 内水のデータも無いとき：読めなかった種類・データの無い種類・近くの区域の順
     const u = hazardTotal({ flood: at("flood", "3〜5m"), naisui: noNaisui, takashio: near("takashio", "0.3m未満", 4), tsunami: out("tsunami"), dosha: fail })!;
-    expect(u.headline).toBe("洪水3〜5m・内水はデータなし（土砂災害は読み込めず）");
+    // 見出しは読めなかった種類を先に（幅の狭い所で終わりが切れても、読めなかったことは見える）
+    expect(u.headline).toBe("洪水3〜5m（土砂災害は読み込めず）・内水はデータなし");
     expect(u.brief).toBe("国のデータでは、洪水の想定区域（3〜5m）の中です。土砂災害は国のデータを読み込めませんでした。内水は国のデータがありません。高潮の想定区域が約4m先にあります。");
   });
   it("近くに区域があるだけでも、読み込めなかった種類を書き添える", () => {
     const t = hazardTotal({ ...allOut, tsunami: fail, flood: near("flood", "0.5m未満", 9) })!;
     expect(t).toMatchObject({ level: "区域の近く", needle: 0.42, headline: "洪水 約9m先（津波は読み込めず）" });
     expect(t.comment).toBe("洪水の想定区域が約9m先にあります（地点は区域の外）。津波は国のデータを読み込めませんでした。読み直すか、市区町村のハザードマップで確かめてください。");
+    // 地番 神南1丁目34-1 で土砂災害を読めなかったとき：読めなかった種類が内水のデータなしより先（前は「…・内水はデータなし（土砂災害は読み込めず）」で、
+    // 1024px の見出しの幅（242px）で読めなかったことが切れて見えなかった）
+    const lot = hazardTotal({ ...allOut, naisui: noNaisui, dosha: fail, flood: near("flood", "0.5m未満", 9) })!;
+    expect(lot.headline).toBe("洪水 約9m先（土砂災害は読み込めず）・内水はデータなし");
   });
   it("洪水の区域で読む家屋倒壊等・浸水継続時間を読み込めなかったときも書き添える（カードは無い。2 種類以上は見出しでは数）", () => {
     const t = hazardTotal({ ...allOut, flood: at("flood", "3〜5m"), kaoku: fail, keizoku: fail })!;

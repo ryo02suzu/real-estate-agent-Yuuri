@@ -113,7 +113,8 @@ export type HazardTotal = {
   needle: number | undefined;
   /**
    * 1行の事実（PC のハザードの節の見出し・比較の表）：「洪水0.5〜3m・高潮0.3m未満」「洪水3〜5m（土砂災害は読み込めず）」
-   * 「洪水0.5〜3m ほか・内水はデータなし」「洪水 約9m先・内水はデータなし」「区域外・内水はデータなし」
+   * 「洪水0.5〜3m ほか・内水はデータなし」「洪水 約9m先・内水はデータなし」「洪水 約9m先（土砂災害は読み込めず）・内水はデータなし」
+   * 「区域外・内水はデータなし」「出せず（洪水は読み込めず）・内水はデータなし」
    */
   headline: string;
   /** 一言（区域にかかる種類・読めなかった種類・データの無い種類・近くの区域と、確かめる先） */
@@ -126,12 +127,14 @@ export type HazardTotal = {
 const firstOf = (list: string[], n: number) => `${list.slice(0, n).join("・")}${list.length > n ? " ほか" : ""}`;
 
 /**
- * 見出し（1行）に添える、分からない種類（「・内水はデータなし」「（土砂災害は読み込めず）」。2 種類以上読めなければ「（3種は読み込めず）」）。
+ * 見出し（1行）に添える、分からない種類（「（土砂災害は読み込めず）」「・内水はデータなし」。2 種類以上読めなければ「（3種は読み込めず）」）。
  * 区域の中・近くの種類があるときも、読めなかった種類とデータの無い種類を見出しから落とさない（前は「洪水3〜5m」だけで、
- * 読めなかった土砂災害も、内水のデータが無いことも、PC の見出しと比較の表に出なかった）
+ * 読めなかった土砂災害も、内水のデータが無いことも、PC の見出しと比較の表に出なかった）。読めなかった種類を先に書く（幅の狭い所で
+ * 終わりが切れても、読めなかったことは見える。前は「洪水 約9m先・内水はデータなし（土砂災害は読み込めず）」が 1024px の幅で切れて、
+ * 読めなかったことが隠れた）
  */
 function unknownTail(none: string[], failed: string[]): string {
-  return `${none.length ? `・${none.join("・")}はデータなし` : ""}${failed.length ? `（${failed.length === 1 ? failed[0] : `${failed.length}種`}は読み込めず）` : ""}`;
+  return `${failed.length ? `（${failed.length === 1 ? failed[0] : `${failed.length}種`}は読み込めず）` : ""}${none.length ? `・${none.join("・")}はデータなし` : ""}`;
 }
 
 /** 一言の中の区域の呼び方（「洪水の想定区域（0.5〜3m）」「土砂災害の特別警戒区域」「家屋倒壊等氾濫想定区域」） */
@@ -198,8 +201,17 @@ export function hazardTotal(report: HazardReport): HazardTotal | null {
   // 地点は区域の外で、近くに区域がある
   if (near.length) return { level: "区域の近く", tone: "caution", needle: 0.42, headline: `${firstOf(nearShort, 1)}${tail}`, ...say(`${near.join("、")}にあります（地点は区域の外）。${failedFact}${noneNote}`) };
 
-  // 「確認」は人がすることなので、まとめを出せないときは「出せず」（読めなかった種類と確かめる先は comment に）
-  if (failed.length) return { level: "出せず", tone: "none", needle: undefined, headline: `出せず（${failed.join("・")}は読み込めず）`, comment: failedNote, brief: failedNote };
+  // 「確認」は人がすることなので、まとめを出せないときは「出せず」（読めなかった種類と確かめる先は comment に）。データの無い種類
+  // （内水）も落とさない（前は「出せず（洪水は読み込めず）」だけで、内水のデータが無いことが消えていた）
+  if (failed.length)
+    return {
+      level: "出せず",
+      tone: "none",
+      needle: undefined,
+      headline: `出せず（${failed.join("・")}は読み込めず）${none.length ? `・${none.join("・")}はデータなし` : ""}`,
+      comment: `${failedNote}${noneNote}`,
+      brief: `${failedNote}${noneNote}`,
+    };
 
   const out = cards.filter((c) => c.state === "out").map((c) => c.title);
   const outFact = `国のデータでは、${out.join("・")}の想定区域の外です。`;
