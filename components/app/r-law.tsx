@@ -23,7 +23,7 @@ import { WAIT } from "@/lib/app/load-words";
 import type { TabProps } from "./types";
 
 export function LawTab({ result, data, open }: TabProps) {
-  const { zoning, roads, building } = data;
+  const { zoning, building } = data;
   const m = result.municipality;
   const z = zoning.status === "ok" ? zoning.zoning : undefined;
   const y = z?.youto[0];
@@ -31,7 +31,6 @@ export function LawTab({ result, data, open }: TabProps) {
   // 新しい版が出た・ログインが切れたと分かったら（lib/diag.ts の checkBuild）、データの時点の「読み直す」を「ページを読み込み直す」に
   const problem = useSiteProblem();
   const pend = <GFaint>{pendingText(zoning, undefined, offline)}</GFaint>;
-  const roadList = roads.status === "ok" ? roads.roads : [];
   const hit = building.status === "ok" ? building.result.hit : undefined;
   const hint = y && (!y.bcr || !y.far) && data.landPrice.status === "ok" ? ratioHint(y.name, data.landPrice.hits) : undefined;
   const notes = z
@@ -42,7 +41,6 @@ export function LawTab({ result, data, open }: TabProps) {
         morido: zoning.status === "ok" ? zoning.morido : undefined,
         hourei: zoning.status === "ok" ? zoning.hourei : undefined,
         tochi: zoning.status === "ok" ? zoning.tochi : undefined,
-        roads: roadList,
         buildingYear: hit?.building.year,
       })
     : [];

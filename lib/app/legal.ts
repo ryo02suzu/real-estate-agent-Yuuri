@@ -3,7 +3,6 @@
 // 「役所・建築士で確認」を添える）。数値（日影の時間・高度地区の高さなど）は条例・都市計画で決まるので、確認先を書く
 import { houreiGroups, type Hourei } from "../roadmap/hourei";
 import type { Morido } from "../roadmap/morido";
-import type { NearbyRoad } from "../roadmap/road-read";
 import type { Tochi } from "../roadmap/tochi";
 import { youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 
@@ -24,7 +23,7 @@ export function zoneGroup(name?: string): ZoneGroup {
   return "none";
 }
 
-/** 住居系（前面道路による容積率の係数が 0.4） */
+/** 住居系（前面道路による容積率の係数が原則 0.4。建築基準法52条2項1号・2号） */
 const RESIDENTIAL: ZoneGroup[] = ["low", "midHigh", "res"];
 
 export type Rule = { value: string; sub: string };
@@ -81,7 +80,6 @@ export type NoteInput = {
   morido?: Morido;
   hourei?: Hourei;
   tochi?: Tochi;
-  roads?: NearbyRoad[];
   /** 建物の建築年（PLATEAU に入っている市区町村だけ） */
   buildingYear?: number;
 };
@@ -92,7 +90,7 @@ const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
  * 建築時の注意点。区域の指定・計画道路などの注意を先に、防火・容積率・高さのルールをあとに並べる。warn（要注意の数に入る）は、
  * 要注意点（lib/app/triage.ts）と同じ分け方：計画道路・用途地域の境目（近いだけ）と盛土規制法の区域（広く一律の指定）は入れない
  */
-export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, roads, buildingYear }: NoteInput): Note[] {
+export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, buildingYear }: NoteInput): Note[] {
   const y = z.youto[0];
   const g = zoneGroup(y?.name);
   const warn: Note[] = [];
@@ -129,15 +127,16 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, r
   // 指定が無いときの題は「指定あり」と読まれないように、確かめることを題にする
   else if (z.tokei || z.jyuntoshi) base.push({ icon: "fire", title: "法22条区域かの確認", body: "防火地域・準防火地域の指定はありません（都市計画のデータ）。屋根の不燃化などが要る法22条区域かは市で確認してください。" });
 
-  // 容積率（前面道路の幅による上限。建築基準法52条2項）と建ぺい率の緩和（53条）
+  // 容積率の前面道路の幅による上限（建築基準法52条2項。e-Gov で確認）：前面道路（2 つ以上あれば幅の最大のもの）の幅が 12m 未満なら、
+  // 幅（m）× 係数との小さい方。係数は 1号（低層住居専用・田園住居）0.4、2号（中高層住居専用・住居・準住居）0.4（特定行政庁が指定した
+  // 区域では 0.6）、3号（そのほか）0.6（指定した区域では 0.4 か 0.8）。どの道路が前面道路か・その幅は分からないので、計算の例は出さない
+  // （前は近くの道路の幅の区分の下限で計算した例を出していた）。建ぺい率の緩和は 53条
   if (y?.far) {
-    const k = RESIDENTIAL.includes(g) ? 0.4 : 0.6;
-    const w = roads?.map((r) => roadWidthOf(r.width)).filter((v): v is number => v !== undefined).sort((a, b) => b - a)[0];
-    const example = w !== undefined && w < 12 ? `近くの道路の幅${w}mなら${Math.round(w * k * 100)}%と${y.far}%の小さい方が上限の目安です。` : "";
+    const k = g === "low" ? "原則は幅（m）×0.4" : RESIDENTIAL.includes(g) ? "原則は幅（m）×0.4（特定行政庁が指定した区域では0.6）" : "原則は幅（m）×0.6（特定行政庁が指定した区域では0.4か0.8）";
     base.push({
       icon: "volume",
       title: "容積率の上限",
-      body: `指定容積率は${y.far}%。前面道路の幅が12m未満なら、幅×${k}（${RESIDENTIAL.includes(g) ? "住居系" : "住居系以外"}）との小さい方が上限です（建築基準法52条）。${example}`,
+      body: `指定容積率は${y.far}%。前面道路の幅が12m未満なら、${k}との小さい方が上限です（建築基準法52条2項）。この土地の数値は窓口で確認してください。`,
     });
   }
   if (y?.bcr) {

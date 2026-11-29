@@ -310,7 +310,6 @@ function NotesSheet({ data, outside }: { data: PropertyData; outside: boolean })
     morido: z.morido,
     hourei: z.hourei,
     tochi: z.tochi,
-    roads: data.roads.status === "ok" ? data.roads.roads : undefined,
     buildingYear: data.building.status === "ok" ? data.building.result.hit?.building.year : undefined,
   });
   return (
