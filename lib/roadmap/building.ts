@@ -89,7 +89,19 @@ export function tilesNear(lat: number, lng: number, marginM = 60): [number, numb
  * 筆が分かれば、同じ筆の中のほかの建物も返す。PLATEAU の無い市区町村は null
  */
 export async function buildingAt(lat: number, lng: number, source: BuildingSource, parcel?: Polygon[]): Promise<BuildingResult | null> {
-  const tiles = await Promise.all(tilesNear(lat, lng).map(([x, y]) => source.tile(x, y)));
+  return buildingPick(lat, lng, await buildingTiles(lat, lng, source), parcel);
+}
+
+/**
+ * 地点のまわりの建物のタイル（地点だけで決まるので、筆が分かる前から読める。components/building-card.tsx は筆の読み込みと同時に読み、
+ * 筆が分かってから buildingPick で選ぶ）
+ */
+export function buildingTiles(lat: number, lng: number, source: BuildingSource): Promise<(Building[] | null)[]> {
+  return Promise.all(tilesNear(lat, lng).map(([x, y]) => source.tile(x, y)));
+}
+
+/** 読んだタイル（buildingTiles）から、地点の建物を選ぶ（buildingAt の決まり）。PLATEAU の無い所は null */
+export function buildingPick(lat: number, lng: number, tiles: readonly (Building[] | null)[], parcel?: Polygon[]): BuildingResult | null {
   if (tiles.every((t) => t === null)) return null;
   const p: LngLat = [lng, lat];
   const seen = new Set<string>();

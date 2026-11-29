@@ -6,6 +6,8 @@ import {
   BUILDING_ZOOM,
   buildingAt,
   buildingLabel,
+  buildingPick,
+  buildingTiles,
   buildingRows,
   plausibleArea,
   buildingSummary,
@@ -87,6 +89,18 @@ describe("地点の建物", () => {
     const far = move(LAT, LNG, 40, 0);
     expect(await buildingAt(LAT, LNG, oneTile([bldg(far[0], far[1], [-5, -5, 5, 5])]))).toEqual({ hit: undefined, others: [] });
     expect(await buildingAt(LAT, LNG, { tile: async () => null })).toBeNull();
+  });
+
+  it("タイルは地点だけで読み（筆を待たずに読める）、筆が分かってから選ぶ。結果は buildingAt と同じ（L2）", async () => {
+    const sq = [move(LAT, LNG, -10, -10), move(LAT, LNG, 10, -10), move(LAT, LNG, 10, 10), move(LAT, LNG, -10, 10), move(LAT, LNG, -10, -10)];
+    const lot = move(LAT, LNG, 6, 0);
+    const near = move(LAT, LNG, -12, 0);
+    const src = oneTile([bldg(near[0], near[1], [-14, -5, 14, 5], { usage: "住宅" }), bldg(lot[0], lot[1], [-8, -5, 8, 5], { usage: "共同住宅" })]);
+    const tiles = await buildingTiles(LAT, LNG, src);
+    expect(buildingPick(LAT, LNG, tiles, [[sq]])).toEqual(await buildingAt(LAT, LNG, src, [[sq]]));
+    expect(buildingPick(LAT, LNG, tiles)).toEqual(await buildingAt(LAT, LNG, src));
+    // 読めなかったタイルは、筆を待たずに失敗として返る
+    await expect(buildingTiles(LAT, LNG, { tile: async () => Promise.reject(new Error("no answer")) })).rejects.toThrow("no answer");
   });
 });
 

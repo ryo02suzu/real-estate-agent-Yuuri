@@ -3,9 +3,9 @@
 // 物件の地点の建物（国土交通省 PLATEAU の3D都市モデル）。用途・階数・構造（防火上の区分）・高さ・面積など。
 // 建物ごとの代表点と範囲のタイル（lib/roadmap/building.ts）から、物件の筆の中にある建物・地点を範囲に含む建物を選ぶ。
 // 形は持たないので「推定」とし、登記・建築確認の内容とは異なることがある旨を添える
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LookupResult } from "@/lib/roadmap";
-import { buildingAt, buildingRows, buildingSummary, type BuildingHit, type BuildingResult } from "@/lib/roadmap/building";
+import { buildingPick, buildingRows, buildingSummary, buildingTiles, type Building, type BuildingHit, type BuildingResult } from "@/lib/roadmap/building";
 import { BUILDING_DATA, buildingsCover } from "@/lib/roadmap/building-data";
 import { pmtilesBuildingSource } from "@/lib/roadmap/building-tiles";
 import { BuildingIcon } from "./icons";
@@ -21,28 +21,40 @@ type Ok = Extract<LookupResult, { status: "ok" }>;
 
 export type BuildingState = { status: "none" } | { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; result: BuildingResult; onParcel: boolean };
 
-/** 地点の建物を読む。筆（地番）が分かるのを待ち、筆の中にある建物を先に選ぶ。PLATEAU の無い市区町村は none */
+/**
+ * 地点の建物を読む。建物のタイルは地点だけで決まるので、筆（地番）の読み込みと同時に読み、筆が分かったら筆の中にある建物を先に
+ * 選ぶ（前は筆が分かってから読み始めたので、データ置き場が応答しないと、筆の約 30 秒のあとに建物でもう約 30 秒待ってから
+ * 「読み込めず」になっていた）。PLATEAU の無い市区町村は none
+ */
 export function useBuilding(result: Ok, parcels: ParcelInfo): BuildingState {
   // 番地まで見つからず町の中心を出しているときは、そこにある建物は物件と関係ないので読まない
   const covered = buildingsCover(result.municipality.codes) && !(result.approximate && !result.picked && !result.parcel);
   const parcel = parcels.status === "ok" ? parcels.parcel : undefined;
   const ready = parcels.status !== "loading";
-  const key = useReadKey("building", `${result.lat},${result.lng},${parcel ? `${parcel.kuiki}|${parcel.chibanRaw}` : ""}`);
-  const [state, setState] = useState<{ key: string; value: BuildingState }>();
+  const key = useReadKey("building", `${result.lat},${result.lng}`);
+  const [tiles, setTiles] = useState<{ key: string; value: (Building[] | null)[] } | { key: string; error?: NetError }>();
   useEffect(() => {
-    if (!covered || !ready) return;
+    if (!covered) return;
     let alive = true;
-    const polygons = parcel?.pieces.flatMap((p) => p.polygons);
-    buildingAt(result.lat, result.lng, pmtilesBuildingSource, polygons)
-      .then((r) => alive && setState({ key, value: r ? { status: "ok", result: r, onParcel: !!polygons } : { status: "none" } }))
-      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
+    buildingTiles(result.lat, result.lng, pmtilesBuildingSource)
+      .then((value) => alive && setTiles({ key, value }))
+      .catch((e) => alive && setTiles({ key, error: netErrorOf(e) }));
     return () => {
       alive = false;
     };
-    // key に地点と筆が入っている
+    // key に地点と読み直しの回数が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, covered, ready]);
-  const value = state?.key === key ? state.value : LOADING;
+  }, [key, covered]);
+  const got = tiles?.key === key ? tiles : undefined;
+  // 読めなかったら筆を待たずに「読み込めず」。読めたら、筆が分かってから選ぶ（筆を読めなかった・無いときは地点だけで）
+  const value = useMemo((): BuildingState => {
+    if (!got) return LOADING;
+    if (!("value" in got)) return { status: "error", error: got.error };
+    if (!ready) return LOADING;
+    const polygons = parcel?.pieces.flatMap((p) => p.polygons);
+    const r = buildingPick(result.lat, result.lng, got.value, polygons);
+    return r ? { status: "ok", result: r, onParcel: !!polygons } : NONE;
+  }, [got, ready, parcel, result.lat, result.lng]);
   const read = useReadState("building", key, covered ? value : NONE);
   if (!covered) return NONE;
   return read;
