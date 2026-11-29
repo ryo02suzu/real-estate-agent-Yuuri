@@ -6,7 +6,7 @@
 import { Check, ChevronDown, ExternalLink, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
-import { actionToTick, answerPatch, fieldsOf, fieldValue, type ResultField } from "@/lib/app/todo";
+import { actionToTick, answerPatch, fieldsOf, fieldValue, sideValue, type ResultField } from "@/lib/app/todo";
 import type { Action } from "@/lib/app/triage";
 import { parsePhones } from "@/lib/phone";
 import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
@@ -53,6 +53,7 @@ export function RecordSheet({
   hints,
   actions,
   checklist,
+  sides,
   onClose,
   onChange,
 }: {
@@ -73,6 +74,8 @@ export function RecordSheet({
   actions?: Action[];
   /** 次にやることの済んだ印（道路種別と幅員がそろったら「前面道路の種別と幅員を確かめる」を済みにする。R4） */
   checklist?: { done: Set<string>; toggle: (id: string) => void };
+  /** 物件が接する道路の方角（「北側」など。lib/app/todo.ts の roadSides）。2 つ以上なら、道路種別・幅員を方角ごとに書ける（R6） */
+  sides?: string[];
   onClose: () => void;
   onChange: (records: PropertyRecords) => void;
 }) {
@@ -100,8 +103,8 @@ export function RecordSheet({
     }
   };
   // 答えの札を押した（数字を書いて「記録」を押した）：答えをメモに入れて確認済みにする。方法・出典は黙って決めない（R5）
-  const answer = (sub: string, action: string, f: ResultField, value: string) =>
-    write(sub, answerPatch(recs[sub], f, value, { action, visit, where: actions?.find((a) => a.id === action)?.where, city: road?.city }));
+  const answer = (sub: string, action: string, f: ResultField, value: string, side: string | null) =>
+    write(sub, answerPatch(recs[sub], f, value, { action, visit, where: actions?.find((a) => a.id === action)?.where, city: road?.city, side }));
   const close = () => {
     setTicked(null);
     onClose();
@@ -161,7 +164,7 @@ export function RecordSheet({
               <div className="expand" data-open={isOpen ? "1" : "0"} aria-hidden={!isOpen}>
                 <div>
                   <div className="pb-3 pl-[48px] pr-1">
-                    <Answers sub={s.id} topic={topic} note={r?.note} hints={hints} onAnswer={answer} />
+                    <Answers sub={s.id} topic={topic} note={r?.note} hints={hints} sides={topic === "road" && (s.id === "kind" || s.id === "width") && (sides?.length ?? 0) >= 2 ? sides : undefined} onAnswer={answer} />
                     <div className="flex flex-wrap gap-1.5">
                       {METHODS.map((m) => {
                         const sel = r?.method === m;
@@ -258,16 +261,30 @@ function RoadMapLink({ link, road, pid }: { link: ResolvedLink; road: RoadRecord
  * データで読んだ値（「データ 42条2項」）。押すと記録して確認済みにする（もう一度押すと、その答えを消す）。幅員・接道の長さは数字を書いて「記録」。
  * 答えは窓口・図で確かめた言葉を写すためのもの（MICHILU の判定ではない）
  */
-function Answers({ sub, topic, note, hints, onAnswer }: { sub: string; topic: RecordTopic; note?: string; hints?: Record<string, string>; onAnswer: (sub: string, action: string, f: ResultField, value: string) => void }) {
+function Answers({ sub, topic, note, hints, sides, onAnswer }: { sub: string; topic: RecordTopic; note?: string; hints?: Record<string, string>; sides?: string[]; onAnswer: (sub: string, action: string, f: ResultField, value: string, side: string | null) => void }) {
+  // 道路が 2 本以上のとき、どの道路の答えか（R6。「北側 42条2項／東側 42条1項1号」と書く。どれが前面道路かは判断しない）
+  const [side, setSide] = useState<string | null>(null);
   const fields = fieldsOf(topic, sub);
   if (!fields.length) return null;
   return (
     <div className="mb-2.5">
+      {sides && (
+        <div className="mb-2">
+          <p className="text-[12px] font-semibold text-[#41506a]">どの道路か</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {[null, ...sides].map((x) => (
+              <Answer key={x ?? "one"} on={side === x} onClick={() => setSide(x)}>
+                {x ?? "1本だけ"}
+              </Answer>
+            ))}
+          </div>
+        </div>
+      )}
       <p className="text-[12px] font-semibold text-[#41506a]">確かめた答え（押すと記録して確認済みに）</p>
       {fields.map(({ action, field: f }) => {
-        const cur = fieldValue(note, f);
+        const cur = sides ? sideValue(note, side) : fieldValue(note, f);
         const hint = hints?.[`${f.topic}.${f.sub}`];
-        const put = (v: string) => onAnswer(sub, action, f, cur === v ? "" : v);
+        const put = (v: string) => onAnswer(sub, action, f, cur === v ? "" : v, sides ? side : null);
         return (
           <div key={action} className="mt-1.5">
             {fields.length > 1 && <p className="mb-1 text-[11.5px] text-muted">{f.label}</p>}
@@ -286,7 +303,7 @@ function Answers({ sub, topic, note, hints, onAnswer }: { sub: string; topic: Re
                 ))}
               </div>
             )}
-            {f.unit && <UnitAnswer key={cur} field={f} value={cur} onSave={(v) => onAnswer(sub, action, f, v)} />}
+            {f.unit && <UnitAnswer key={`${side}|${cur}`} field={f} value={cur} onSave={(v) => onAnswer(sub, action, f, v, sides ? side : null)} />}
           </div>
         );
       })}

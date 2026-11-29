@@ -39,7 +39,7 @@ import { NeighborPlanSkeleton, NeighborPlanView, useNeighborPlan } from "../app/
 import type { SceneTab } from "../app/property-3d";
 import { loadTown } from "../app/property-scene";
 import { RecordSheet } from "../app/record-sheet";
-import { dataHints } from "@/lib/app/todo";
+import { dataHints, roadSides } from "@/lib/app/todo";
 import { loadDeskPlace, saveDeskPlace } from "@/lib/app/desk-resume";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
@@ -774,6 +774,7 @@ export function DeskProperty(props: Props) {
           hints={dataHints(data.zoning.status === "ok" ? data.zoning.zoning : undefined, data.roads.status === "ok" ? data.roads.roads : undefined)}
           actions={data.triage.actions}
           checklist={checklist}
+          sides={roadSides(front, plan.status === "ok" ? plan.roads : [])}
           onClose={() => setRecordTopic(null)}
           onChange={setRecords}
         />

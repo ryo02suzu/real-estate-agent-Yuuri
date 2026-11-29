@@ -161,6 +161,39 @@ export function mergeNote(note: string | undefined, f: ResultField, value: strin
   return next || undefined;
 }
 
+/** 方角（北から時計回り。lib/app/neighbor-plan.ts の DIRS と同じ並び） */
+const SIDE_ORDER = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
+/** 方角の付いた答えの頭（「北側 」） */
+const SIDE_HEAD = /^(北東|北西|南東|南西|北|南|東|西)側 /;
+
+/**
+ * 物件が接する道路の方角（R6）：地理院の地図で土地に接する道路（front）と、地番の地図で接する道路の筆の向き（水路は入れない）。
+ * 重ならないよう北から時計回りに並べ、「北側」のように書く。道路が 2 本以上かを見て、方角ごとに答えを書く札を出すのに使う
+ * （地図のデータからの候補で、どれが法の前面道路かは判断しない。選ぶのは利用者）
+ */
+export function roadSides(front: readonly { direction: string }[] | null | undefined, plan: readonly { kind: string; side: { dir: string } | null }[] = []): string[] {
+  const dirs = new Set([...(front ?? []).map((f) => f.direction), ...plan.filter((r) => r.kind === "road" && r.side).map((r) => r.side!.dir)]);
+  return SIDE_ORDER.filter((d) => dirs.has(d)).map((d) => `${d}側`);
+}
+
+/**
+ * 道路が 2 本以上のとき、方角ごとの答え（R6）：「北側 42条1項1号／東側 42条2項」。side の所だけ入れ替える（無ければ足す。value が
+ * 空なら消す）。方角の無い答え（前からの「42条2項」）はそのまま残す。書き方は文字のまま（書類にはそのまま載る。82）
+ */
+export function sideNote(note: string | undefined, side: string, value: string): string | undefined {
+  const head = `${side} `;
+  const v = value.trim();
+  const next = [...(note ?? "").split(SEP).filter((x) => x && !x.startsWith(head)), ...(v ? [head + v] : [])].join(SEP);
+  return next || undefined;
+}
+
+/** 方角の答え（無ければ空）。side が無ければ、方角の付いていない答え */
+export function sideValue(note: string | undefined, side: string | null): string {
+  const parts = (note ?? "").split(SEP).filter(Boolean);
+  if (side) return parts.find((x) => x.startsWith(`${side} `))?.slice(side.length + 1) ?? "";
+  return parts.some((x) => SIDE_HEAD.test(x)) ? (parts.find((x) => !SIDE_HEAD.test(x)) ?? "") : (note ?? "");
+}
+
 /** 書いた値に単位を足す（数字だけ書いたとき：「4.5」→「4.5m」） */
 export function withUnit(f: ResultField, value: string): string {
   const v = value.trim().normalize("NFKC");
@@ -241,10 +274,10 @@ export function answerPatch(
   prev: { done?: boolean; method?: Method; source?: string; note?: string } | undefined,
   f: ResultField,
   value: string,
-  o: { action: string; visit?: { label: string }; where?: string; city?: string },
+  o: { action: string; visit?: { label: string }; where?: string; city?: string; /** 方角（道路が 2 本以上のとき。R6） */ side?: string | null },
 ): { done: boolean; method?: Method; source?: string; note?: string } {
   const v = withUnit(f, value);
-  const note = mergeNote(prev?.note, f, v);
+  const note = o.side ? sideNote(prev?.note, o.side, v) : mergeNote(prev?.note, f, v);
   if (!v) return { done: !!prev?.done, method: prev?.method, source: prev?.source, note };
   const method = prev?.method ?? defaultMethod(o.action, !!o.visit);
   return { done: true, method, source: prev?.source || sourceFor(method, o.where, o.visit, o.city), note };

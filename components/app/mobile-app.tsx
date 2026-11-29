@@ -89,7 +89,7 @@ import { LiveRegion } from "../live-region";
 import { placeDate, placeOf, plainPoint, unmovedPlace } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
-import { dataHints } from "@/lib/app/todo";
+import { dataHints, roadSides } from "@/lib/app/todo";
 import { confirmedItems } from "@/lib/app/confirmed";
 import { useSender } from "@/lib/sender";
 import { buildDraft } from "@/lib/draft";
@@ -2615,6 +2615,7 @@ function PropertyView({
           hints={dataHints(data.zoning.status === "ok" ? data.zoning.zoning : undefined, data.roads.status === "ok" ? data.roads.roads : undefined)}
           actions={data.triage.actions}
           checklist={checklist}
+          sides={roadSides(front, plan.status === "ok" ? plan.roads : [])}
           onClose={() => setRecordTopic(null)}
           onChange={setRecords}
         />

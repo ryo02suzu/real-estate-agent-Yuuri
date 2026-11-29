@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, actionToTick, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, sourceFor, withUnit } from "./todo";
+import { actionOfIssue, actionToTick, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideNote, sideValue, sourceFor, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
@@ -173,5 +173,35 @@ describe("確かめた結果の欄", () => {
     ];
     expect(dataHints(zoning, roads)).toEqual({ "zoning.youto": "第一種住居地域", "zoning.ratio": "60%・200%", "zoning.koudo": "準防火地域・高度地区", "road.kind": "42条2項", "road.width": "2.7〜4.0m" });
     expect(dataHints(undefined, [])).toEqual({});
+  });
+});
+
+describe("道路が 2 本以上のときの方角ごとの答え（R6）", () => {
+  it("接する道路の方角：地理院の地図の道路と地番の地図の道路の筆（水路は入れない）。重ならず北から時計回り", () => {
+    expect(roadSides([{ direction: "東" }, { direction: "北" }], [{ kind: "road", side: { dir: "東" } }, { kind: "water", side: { dir: "南" } }, { kind: "road", side: { dir: "西" } }])).toEqual(["北側", "東側", "西側"]);
+    expect(roadSides(null)).toEqual([]);
+  });
+
+  it("方角の所だけ入れ替え・足し・消す。方角の無い前からの答えは残る", () => {
+    expect(sideNote(undefined, "北側", "42条1項1号")).toBe("北側 42条1項1号");
+    expect(sideNote("北側 42条1項1号", "東側", "42条2項")).toBe("北側 42条1項1号／東側 42条2項");
+    expect(sideNote("北側 42条1項1号／東側 42条2項", "北側", "42条1項5号（位置指定）")).toBe("東側 42条2項／北側 42条1項5号（位置指定）");
+    expect(sideNote("北側 42条1項1号／東側 42条2項", "東側", "")).toBe("北側 42条1項1号");
+    expect(sideNote("北側 42条1項1号", "北側", "")).toBeUndefined();
+    expect(sideNote("42条2項", "北側", "42条1項1号")).toBe("42条2項／北側 42条1項1号");
+  });
+
+  it("方角の答えを読む。方角を選んでいないとき（1本だけ）は方角の付いていない答え", () => {
+    const n = "42条2項／北側 42条1項1号";
+    expect(sideValue(n, "北側")).toBe("42条1項1号");
+    expect(sideValue(n, "東側")).toBe("");
+    expect(sideValue(n, null)).toBe("42条2項");
+    expect(sideValue("42条2項", null)).toBe("42条2項");
+    expect(sideValue("北側 4m", null)).toBe("");
+  });
+
+  it("方角を選んで札を押すと「北側 3.6m」のように書く（単位も）", () => {
+    const width = RESULT_FIELDS.road.find((f) => f.sub === "width")!;
+    expect(answerPatch({ note: "北側 6m" }, width, "3.6", { action: "road", side: "東側" }).note).toBe("北側 6m／東側 3.6m");
   });
 });
