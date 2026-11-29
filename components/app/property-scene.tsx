@@ -450,7 +450,10 @@ export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, p
 
   // 駅・地価の地点・施設の印と札
   const { stations, landPrice, around, evac, schools, zoning } = data;
-  const marksKey = JSON.stringify([stations.status, landPrice.status, around.status, evac.status, schools.status, zoning.status, data.roads.status, data.hazard.status, base?.center, base?.front, hazard, depthLabel, nbLabels.length, parcelKey]);
+  // 選んだ種類の札の字（「読み込み中」→「読み込めず」・区分など）が変わったときも作り直す。ハザードは 8 秒たつと読めた種類から
+  // 出す（状態は ok のまま）ので、状態だけを見ていると「洪水　読み込み中」が残り、マスが「読み込めず」でも直らなかった
+  const hazText = hazReport ? cardText(hazardCards(hazReport).find((x) => x.kind === hazard), classAt(hazReport, hazard)) : null;
+  const marksKey = JSON.stringify([stations.status, landPrice.status, around.status, evac.status, schools.status, zoning.status, data.roads.status, data.hazard.status, hazText, base?.center, base?.front, hazard, depthLabel, nbLabels.length, parcelKey]);
   useEffect(() => {
     if (!api || !base) return;
     const toLocal = localOf({ lat: result.lat, lng: result.lng });
