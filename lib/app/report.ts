@@ -44,7 +44,8 @@ export type ReportInput = {
   zoning?: { zoning: Zoning; st?: ZoningStatus; morido?: Morido; hourei?: Hourei; tochi?: Tochi };
   parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string };
   roads?: NearbyRoad[];
-  hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string };
+  /** mapsUnread：市区町村のハザードマップのページの一覧を読み込めなかった */
+  hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string; mapsUnread?: true };
   building?: BuildingResult;
   landPrice?: LandPriceHit[];
   schools?: Schools;
@@ -217,7 +218,13 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     const maps = groupHazardMaps(hazard.maps);
     if (full) {
       for (const g of maps) items.push({ text: `${m.name}の${g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}のハザードマップ（重要事項説明で所在地を示す地図）`, link: { label: `${m.name}のハザードマップ（${g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}）`, url: g.url } });
-      if (!maps.length) items.push({ text: `${m.name}のハザードマップ`, link: { label: "わがまちハザードマップ", url: wagamachiUrl(hazard.muniCd) } });
+      // 一覧を読めなかったときは、市のページが無いようには書かず、読めなかったことと国の一覧から開くことを書く
+      if (!maps.length)
+        items.push(
+          hazard.mapsUnread
+            ? { text: `${m.name}のハザードマップ（ページの一覧を読み込めませんでした。国の一覧から開いてください）`, link: { label: "わがまちハザードマップ", url: wagamachiUrl(hazard.muniCd) }, tone: "check" }
+            : { text: `${m.name}のハザードマップ`, link: { label: "わがまちハザードマップ", url: wagamachiUrl(hazard.muniCd) } },
+        );
       for (const g of groundMaps(result.lat, result.lng)) items.push({ text: `${g.label}（国の重ねるハザードマップ）`, link: { label: g.label, url: g.url } });
     }
     sections.push({ title: "災害リスク（国のデータ・参考）", items, lead: full ? `重要事項説明は${m.name}のハザードマップで所在地を示してください。` : undefined });

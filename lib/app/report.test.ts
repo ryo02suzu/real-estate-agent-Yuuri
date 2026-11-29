@@ -146,6 +146,14 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(full).toContain("　・隣地の地番：千代田区三番町 2-2・3");
     expect(full.length).toBeGreaterThan(short.length);
   });
+  it("市区町村のハザードマップのページの一覧を読めなかったときは、市のページが無いようには書かず、読めなかったと書いて国の一覧へ", () => {
+    const unread = docText(buildReport(result, { ...input, hazard: { ...input.hazard, maps: {}, mapsUnread: true } }, { detail: "full", date: day }));
+    expect(unread).toContain("・千代田区のハザードマップ（ページの一覧を読み込めませんでした。国の一覧から開いてください）【要確認】");
+    // 読めて、登録が無いだけのときは今までどおり
+    const none = docText(buildReport(result, { ...input, hazard: { ...input.hazard, maps: {} } }, { detail: "full", date: day }));
+    expect(none).toContain("・千代田区のハザードマップ → ");
+    expect(none).not.toContain("ページの一覧を読み込めませんでした");
+  });
   it("道路など物件の外の土地らしい筆は「物件の筆」と書かず、どの地点の筆かを書く。隣の筆は省く（2026-11-28）", () => {
     const off = { ...input, parcels: { ...input.parcels, offLot: true } };
     const picked = docText(buildReport({ ...result, parcel: undefined, picked: true }, off, { detail: "full", date: day }));

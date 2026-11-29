@@ -47,7 +47,8 @@ export type DraftInput = {
    */
   parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string };
   roads?: NearbyRoad[];
-  hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string };
+  /** mapsUnread：市区町村のハザードマップのページの一覧を読み込めなかった */
+  hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string; mapsUnread?: true };
   building?: BuildingResult;
   landPrice?: LandPriceHit[];
   schools?: Schools;
@@ -284,7 +285,13 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
   if (hazard) {
     const groups = groupHazardMaps(hazard.maps);
     for (const g of groups) maps.push({ label: g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・"), value: `${m.name}のハザードマップ`, note: g.url });
-    if (!groups.length) maps.push({ label: "ハザードマップ", value: `${m.name}（わがまちハザードマップ）`, note: wagamachiUrl(hazard.muniCd) });
+    // 一覧を読めなかったときは、市のページが無いようには書かない（要確認にして、読めなかったと添える）
+    if (!groups.length)
+      maps.push(
+        hazard.mapsUnread
+          ? { label: "ハザードマップ", value: `${m.name}（ページの一覧を読み込めませんでした。わがまちハザードマップから開く）`, note: wagamachiUrl(hazard.muniCd), check: true }
+          : { label: "ハザードマップ", value: `${m.name}（わがまちハザードマップ）`, note: wagamachiUrl(hazard.muniCd) },
+      );
   } else maps.push({ label: "ハザードマップ", value: CHECK, note: "市区町村のハザードマップで確認", check: true });
   sections.push({ title: "ハザードマップ（重要事項説明で所在地を示す市区町村の地図）", rows: maps });
   // 大規模盛土造成地・液状化の発生傾向は読み取らず、国の重ねるハザードマップを物件の場所で開く URL を添える。

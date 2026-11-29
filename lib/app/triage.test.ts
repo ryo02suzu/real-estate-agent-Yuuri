@@ -171,6 +171,14 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(triageLines(t)[0]).toContain("要注意 —");
   });
 
+  it("市区町村のハザードマップのページの一覧を読めなかったときも、読めなかったデータに入れる（コピー・書類で黙って国の一覧にしない）", () => {
+    const t = triageOf(loaded({ hazard: { status: "ok", report, maps: {}, muniCd: "13113", mapsUnread: true } }));
+    expect(t.failed).toEqual(["市区町村のハザードマップのページの一覧"]);
+    expect(triageLines(t)[1]).toBe("・読めなかったデータ：市区町村のハザードマップのページの一覧（読み直してから、作り直してください）");
+    // 種類も読めなかったときは両方
+    expect(triageOf(loaded({ hazard: { status: "ok", report: { ...report, dosha: { status: "error" } }, maps: {}, muniCd: "13113", mapsUnread: true } })).failed).toEqual(["ハザード（土砂災害）", "市区町村のハザードマップのページの一覧"]);
+  });
+
   it("一部だけ読めなかったハザードの種類を読み直している間は、読み込み中に入れ、読めなかったとは言わない", () => {
     const rest: HazardReport = { ...report, flood: undefined, kaoku: undefined, keizoku: undefined };
     const t = triageOf(loaded({ hazard: { status: "ok", report: rest, maps: {}, muniCd: "13113", reading: ["flood"] } }));

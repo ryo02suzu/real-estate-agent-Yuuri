@@ -35,6 +35,12 @@ import { LAW_PARTS, unreadLines } from "./load-words";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
+/**
+ * 市区町村のハザードマップのページの一覧を読めなかったとき、読めなかったデータの一覧に入れる名前（前はコピー・書類で、市の洪水・
+ * 内水などのページが黙って国の一覧の 1 つにまとまり、読めなかったことも書かれていなかった）
+ */
+export const HAZARD_MAPS_UNREAD = "市区町村のハザードマップのページの一覧";
+
 /** 読み込めなかった区域のデータ（都市計画は読めたとき） */
 const lawUnread = (input: TriageInput): string[] => (input.zoning.status === "ok" ? (input.zoning.failed ?? []) : []);
 
@@ -54,8 +60,11 @@ export type TriageInput = {
    */
   parcels: { status: "loading" } | { status: "error" } | { status: "none"; approximate?: boolean } | { status: "ok"; parcel: Parcel; kind: "chiban" | "picked" | "address"; neighbors: string[]; accepted?: boolean };
   roads: State<{ roads: NearbyRoad[] }>;
-  /** reading：一部だけ読めなかった種類を読み直している（読み込み中の一覧に入れる） */
-  hazard: State<{ report: HazardReport; maps: HazardMaps; muniCd: string; reading?: HazardKind[] }>;
+  /**
+   * reading：一部だけ読めなかった種類を読み直している（読み込み中の一覧に入れる）。mapsUnread：市区町村のハザードマップのページの一覧
+   * （data/hazard-maps.json）を読み込めなかった（読めなかったデータの一覧に入れる）
+   */
+  hazard: State<{ report: HazardReport; maps: HazardMaps; muniCd: string; reading?: HazardKind[]; mapsUnread?: true }>;
   building: State<{ result: BuildingResult }>;
   liq?: State<{ value: Liquefaction | null }>;
   zousei?: State<{ value: Zousei }>;
@@ -747,8 +756,8 @@ export function triageOf(input: TriageInput): Triage {
   const failed = PENDING_LABELS.flatMap(([k, l]) =>
     (input[k] as { status?: string } | undefined)?.status === "error"
       ? [l]
-      : k === "hazard" && hazardFailed.length
-        ? [`ハザード（${hazardFailed.join("・")}）`]
+      : k === "hazard" && input.hazard.status === "ok"
+        ? [...(hazardFailed.length ? [`ハザード（${hazardFailed.join("・")}）`] : []), ...(input.hazard.mapsUnread ? [HAZARD_MAPS_UNREAD] : [])]
         : k === "zoning" && input.zoning.status === "ok"
           ? [...(input.zoning.stUnread ? ["都市計画（データの時点）"] : []), ...(lawFailed.length ? [`法令（${lawFailed.join("、")}）`] : [])]
           : [],

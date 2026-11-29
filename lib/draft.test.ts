@@ -199,6 +199,15 @@ describe("重説・物件概要の下書き", () => {
     expect(buildDraft(base).some((s) => s.title === "読めなかったデータ")).toBe(false);
   });
 
+  it("市区町村のハザードマップのページの一覧を読めなかったときは、市のページが無いようには書かず要確認にする", () => {
+    const hazard = { report: { flood: { status: "ok" as const, hits: [] } }, elevation: null, maps: {}, muniCd: "13101" };
+    const unread = draftText(buildDraft(base, { hazard: { ...hazard, mapsUnread: true } }));
+    expect(unread).toContain("ハザードマップ：千代田区（ページの一覧を読み込めませんでした。わがまちハザードマップから開く）");
+    expect(unread).toMatch(/ページの一覧を読み込めませんでした。わがまちハザードマップから開く）（https:\/\/disaportal\.gsi\.go\.jp\/hazardmap\/index\.html\?citycode=13101）【要確認】/);
+    // 読めて、登録が無いだけのときは今までどおり
+    expect(draftText(buildDraft(base, { hazard }))).toContain("ハザードマップ：千代田区（わがまちハザードマップ）");
+  });
+
   it("公図から推定した筆は、推定の印とずれの目安を添える", () => {
     const text = draftText(
       buildDraft({
