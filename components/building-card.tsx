@@ -11,11 +11,14 @@ import { pmtilesBuildingSource } from "@/lib/roadmap/building-tiles";
 import { BuildingIcon } from "./icons";
 import { Notes } from "./notes";
 import type { ParcelInfo } from "./parcel-card";
+import { FailNote } from "./retry-button";
 import { LOADING, NONE } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
-export type BuildingState = { status: "none" } | { status: "loading" } | { status: "error" } | { status: "ok"; result: BuildingResult; onParcel: boolean };
+export type BuildingState = { status: "none" } | { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; result: BuildingResult; onParcel: boolean };
 
 /** 地点の建物を読む。筆（地番）が分かるのを待ち、筆の中にある建物を先に選ぶ。PLATEAU の無い市区町村は none */
 export function useBuilding(result: Ok, parcels: ParcelInfo): BuildingState {
@@ -23,7 +26,7 @@ export function useBuilding(result: Ok, parcels: ParcelInfo): BuildingState {
   const covered = buildingsCover(result.municipality.codes) && !(result.approximate && !result.picked && !result.parcel);
   const parcel = parcels.status === "ok" ? parcels.parcel : undefined;
   const ready = parcels.status !== "loading";
-  const key = `${result.lat},${result.lng},${parcel ? `${parcel.kuiki}|${parcel.chibanRaw}` : ""}`;
+  const key = useReadKey("building", `${result.lat},${result.lng},${parcel ? `${parcel.kuiki}|${parcel.chibanRaw}` : ""}`);
   const [state, setState] = useState<{ key: string; value: BuildingState }>();
   useEffect(() => {
     if (!covered || !ready) return;
@@ -31,15 +34,17 @@ export function useBuilding(result: Ok, parcels: ParcelInfo): BuildingState {
     const polygons = parcel?.pieces.flatMap((p) => p.polygons);
     buildingAt(result.lat, result.lng, pmtilesBuildingSource, polygons)
       .then((r) => alive && setState({ key, value: r ? { status: "ok", result: r, onParcel: !!polygons } : { status: "none" } }))
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点と筆が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, covered, ready]);
+  const value = state?.key === key ? state.value : LOADING;
+  const read = useReadState("building", key, covered ? value : NONE);
   if (!covered) return NONE;
-  return state?.key === key ? state.value : LOADING;
+  return read;
 }
 
 /** 建物の行（名称・用途・階数・構造・高さ・面積・調査年） */
@@ -59,7 +64,7 @@ function Rows({ hit }: { hit: BuildingHit }) {
 /** 地点の建物の中身（PC のカード・スマホの地番の一覧の中） */
 export function BuildingDetail({ state }: { state: Exclude<BuildingState, { status: "none" }> }) {
   if (state.status === "loading") return <p className="text-[12px] text-muted">建物を確認しています…</p>;
-  if (state.status === "error") return <p className="text-[12px] text-muted">建物のデータを読み込めませんでした。時間をおいて調べ直してください。</p>;
+  if (state.status === "error") return <FailNote what="建物のデータ" source="building" />;
   const { hit, others } = state.result;
   return (
     <div>

@@ -12,7 +12,9 @@ import {
   HAZARD_ZOOM,
   HAZARDS,
   hazardAt,
+  failedHazardKinds,
   hazardChips,
+  hazardNames,
   hazardMapsFor,
   hazardRows,
   metersPerPixel,
@@ -224,6 +226,20 @@ describe("地点の災害リスク", () => {
     expect(hazardRows(r).filter((x) => x.kind !== "flood").map((x) => x.value)).toEqual(["区域外", "区域外", "区域外", "区域外"]);
     // 内水の名前は短く、浸水継続時間・家屋倒壊は名前で
     expect(failedHazardNames({ naisui: { status: "error" }, kaoku: { status: "error" }, keizoku: { status: "error" }, dosha: { status: "ok", hits: [] } })).toEqual(["浸水継続時間", "家屋倒壊等", "内水"]);
+  });
+
+  it("一部だけ読めなかった種類を読み直している間：その種類は「読み込み中」で、区域外とは言わない", async () => {
+    const f = fakeFetcher({ "01_flood_l2_shinsuishin_data": "error", "02_naisui_data/10/": tile(() => undefined) });
+    const r = await hazardAt(LAT, LNG, f);
+    expect(failedHazardKinds(r)).toEqual(["flood"]);
+    // 読み直している間の報告（読めなかった種類を外したもの）
+    const rest = { ...r, flood: undefined };
+    expect(hazardChips(rest, ["flood"])).toEqual([{ text: "洪水 読み込み中", warn: false }]);
+    expect(hazardRows(rest, null, ["flood"]).find((x) => x.kind === "flood")).toMatchObject({ value: "読み込み中…" });
+    expect(hazardRows(rest, null, ["flood"]).filter((x) => x.kind !== "flood").map((x) => x.value)).toEqual(["区域外", "区域外", "区域外", "区域外"]);
+    // 読み直していなければ今までどおり（読んでいない種類の行は出さない）
+    expect(hazardRows(rest).some((x) => x.kind === "flood")).toBe(false);
+    expect(hazardNames(["naisui", "dosha"])).toEqual(["内水", "土砂災害"]);
   });
 
   it("選んだ種類だけ読む（地図をクリックした地点）", async () => {

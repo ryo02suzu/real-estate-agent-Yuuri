@@ -11,6 +11,7 @@ import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, ReverseGeocode
 import { netErrorOf } from "@/lib/net";
 import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
+import { retryFailed } from "@/lib/app/reload";
 import { clearLotOk } from "@/lib/app/lot-ok";
 import { clearPlaces, forgetPlace, keepablePoint, pickFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
 
@@ -169,6 +170,9 @@ export default function Home() {
       // 貼り付けた住所の郵便番号・「日本、」・「住所：」などを外す（検索欄・履歴・URL にもこの形で残す）
       const q = pastedAddress(address);
       if (!q) return;
+      // 表示中の住所でもう一度「調べる」を押したら、読めなかったデータだけを読み直す（読めたものは読み直さない。lib/app/reload.ts）
+      const cur = shownRef.current;
+      if (cur && cur.query === q && cur.result.status === "ok") retryFailed();
       setInput(q);
       return run({ q, ...(place ? { place } : {}) }, push);
     },

@@ -3,7 +3,8 @@ import { buildLinks, findMunicipality, resolveContact } from "@/lib/roadmap";
 import type { Neighbor, Parcel } from "@/lib/roadmap/parcel";
 import { pointOffLot, type ParcelInfo } from "../parcel-card";
 import { copyHasLot, copyText } from "../result-view";
-import { parcelStatus } from "./status";
+import { parcelStatus, topicStatuses } from "./status";
+import type { PropertyData } from "./use-property";
 
 type OkParcel = Extract<ParcelInfo, { status: "ok" }>;
 
@@ -101,5 +102,24 @@ describe("住所のコピー（2026-11-28）", () => {
     expect(copyHasLot(picked)).toBe(false);
     expect(copyText(picked)).toBe("東京都渋谷区神南一丁目");
     expect(copyHasLot({ ...base, parcel: parcel("道-5") })).toBe(false);
+  });
+});
+
+describe("調査の状況の、読めなかった行の「読み直す」（2026-11-29）", () => {
+  const m = findMunicipality("13113")!;
+  const result = { status: "ok", lat: 35.6629, lng: 139.6994, matchedAddress: "東京都渋谷区神南一丁目１９番１１号", town: "神南一丁目", approximate: false, municipality: m, links: buildLinks(m, 35.6629, 139.6994), contact: resolveContact(m, "13113") } as Parameters<typeof topicStatuses>[0];
+  const failedAll = { roads: { status: "error" }, zoning: { status: "error" }, hazard: { status: "error" }, around: { status: "ok", nearest: [], all: [] }, stations: { status: "error" }, parcels: { status: "error" }, triage: { issues: [], actions: [], pending: [], failed: [], headline: "" } } as unknown as PropertyData;
+
+  it("読めなかった行は、読み直すデータの種類を持つ（行の横・確認の記録の「読み直す」）", () => {
+    const s = topicStatuses(result, failedAll, undefined);
+    expect(Object.fromEntries(s.map((x) => [x.topic, x.retry]))).toEqual({ road: ["roads"], zoning: ["zoning"], law: ["zoning"], hazard: ["hazard"], around: ["stations"], parcel: ["parcels"] });
+    expect(s.every((x) => x.status === "failed")).toBe(true);
+  });
+
+  it("駅だけ読めなかったときも「近くに駅なし」と言わず、読めなかったと出す", () => {
+    const s = topicStatuses(result, failedAll, undefined).find((x) => x.topic === "around")!;
+    expect(s.chip).toBe("読み込めず");
+    expect(s.value).not.toContain("近くに駅なし");
+    expect(s.value).toContain("駅");
   });
 });

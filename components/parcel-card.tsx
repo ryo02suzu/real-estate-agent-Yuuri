@@ -18,11 +18,14 @@ import { SANKO_CITIES, sankoSource } from "@/lib/roadmap/sanko-data";
 import { Fact } from "./fact";
 import { ChevronRightIcon, CopyIcon, ExternalIcon, ParcelIcon } from "./icons";
 import { Notes } from "./notes";
+import { FailNote, RetryButton } from "./retry-button";
 import { Sheet } from "./sheet";
 import { Tabs } from "./tabs";
 import { useCopy } from "./use-copy";
 import type { NeighborPlan } from "./app/neighbor-plan";
 import { LOADING } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -36,8 +39,8 @@ export type ParcelInfo =
   | { status: "loading" }
   /** 筆が無い。approximate は番地まで見つからず町の中心の地点なので、筆を探さなかった */
   | { status: "none"; approximate?: boolean }
-  /** 地図データを読めなかった（通信の失敗など） */
-  | { status: "error" }
+  /** 地図データを読めなかった（通信の失敗など）。error は読めなかったわけ */
+  | { status: "error"; error?: NetError }
   /**
    * codes：物件の市区町村コード（公図から推定した筆の確かさを、その地域で測った結果で言うのに使う）。
    * accepted：地図で選んだ地点の筆で、利用者が「この筆で進める」を押した（隣地のとても多い筆でも物件の筆として扱う。lib/app/lot-ok.ts）
@@ -50,7 +53,7 @@ export function useParcelInfo(result: Ok): ParcelInfo {
   const codes = result.municipality.codes;
   // 番地まで見つからず町の中心を出しているときは、そこにある筆は物件と関係ないので探さない
   const townCenter = !parcel && !picked && !!result.approximate;
-  const key = `${lat},${lng},${parcel ? `${parcel.kuiki}|${parcel.chibanRaw}` : ""}`;
+  const key = useReadKey("parcels", `${lat},${lng},${parcel ? `${parcel.kuiki}|${parcel.chibanRaw}` : ""}`);
   const [state, setState] = useState<{ key: string; value: ParcelInfo }>();
   useEffect(() => {
     if (townCenter) return;
@@ -62,7 +65,7 @@ export function useParcelInfo(result: Ok): ParcelInfo {
       const neighbors = await adjacentParcels(p, pmtilesParcelSource);
       return { status: "ok", parcel: p, kind, neighbors, codes } as const;
     })()
-      .catch(() => ({ status: "error" }) as const)
+      .catch((e): ParcelInfo => ({ status: "error", error: netErrorOf(e) }))
       .then((value) => alive && setState({ key, value }));
     return () => {
       alive = false;
@@ -73,7 +76,8 @@ export function useParcelInfo(result: Ok): ParcelInfo {
   // 「この筆で進める」を押した筆（端末に覚えている）。押した・取り消したら、すぐ出し直す
   const lotOk = useSyncExternalStore(subscribeLotOk, lotOkSnapshot, () => "[]");
   const value = state?.key === key ? state.value : LOADING;
-  const info = useMemo(() => (value.status === "ok" && value.kind === "picked" && lotOkIn(lotOk, lotOkKey(value.parcel)) ? { ...value, accepted: true } : value), [value, lotOk]);
+  const read = useReadState("parcels", key, townCenter ? TOWN_CENTER : value);
+  const info = useMemo(() => (read.status === "ok" && read.kind === "picked" && lotOkIn(lotOk, lotOkKey(read.parcel)) ? { ...read, accepted: true } : read), [read, lotOk]);
   if (townCenter) return TOWN_CENTER;
   return info;
 }
@@ -160,10 +164,12 @@ export function ParcelButton({
 }) {
   const [open, setOpen] = useState(false);
   if (info.status === "none" || info.status === "error") {
+    // 読めなかったとき（PC の概要の行）：その場で読み直せる（市町村の地番図があれば、その入口も出す）
+    const again = info.status === "error" && onOpen && !tile ? <RetryButton source="parcels" what="地番" className="self-center" /> : null;
     // 登記所の地図データに筆が無い地点：市町村の地番図があれば、それを直接開く
-    if (!chibanzu) return null;
+    if (!chibanzu) return again;
     if (tile) return <Fact icon={<ParcelIcon className="h-3.5 w-3.5" />} label="地番" href={chibanzu.url} value="市町村の地番図" />;
-    return (
+    const link = (
       <a
         href={chibanzu.url}
         target="_blank"
@@ -175,6 +181,14 @@ export function ParcelButton({
         地番図
         <ExternalIcon className="h-3 w-3 shrink-0 text-muted" />
       </a>
+    );
+    return again ? (
+      <>
+        {link}
+        {again}
+      </>
+    ) : (
+      link
     );
   }
   const chiban =
@@ -248,7 +262,7 @@ export function ParcelCard({ info, chibanzu }: { info: ParcelInfo; chibanzu?: Ch
       {info.status === "loading" ? (
         <p className="text-[12px] text-muted">筆を確認しています…</p>
       ) : info.status === "error" ? (
-        <p className="text-[12px] leading-[1.6] text-muted">地番の地図データを読み込めませんでした。時間をおいて調べ直してください。</p>
+        <FailNote what="地番の地図データ" source="parcels" />
       ) : info.status === "none" ? (
         <>
           <p className="mb-2 text-[12px] leading-[1.6] text-muted">

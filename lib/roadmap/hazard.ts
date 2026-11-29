@@ -473,11 +473,14 @@ function kindRow(kind: HazardKind, r: KindReport | undefined, inFlood = false): 
 }
 
 /** 画面・共有・印刷に出す行（洪水・浸水継続時間・家屋倒壊・内水・高潮・津波・土砂災害・地面の高さ） */
-export function hazardRows(report: HazardReport, elevation?: Elevation | null): HazardRow[] {
+export function hazardRows(report: HazardReport, elevation?: Elevation | null, reading: readonly HazardKind[] = []): HazardRow[] {
   const order: HazardKind[] = ["flood", "keizoku", "kaoku", "naisui", "takashio", "tsunami", "dosha"];
   const flood = report.flood;
   const inFlood = flood?.status === "ok" && flood.hits.some((h) => h.at);
-  const rows = order.map((k) => kindRow(k, report[k], inFlood)).filter((r): r is HazardRow => !!r);
+  // 読み直している種類（一部だけ読めなかったのを読み直している間。lib/app/reload.ts）は「読み込み中…」の行
+  const rows = order
+    .map((k) => (reading.includes(k) && !report[k] ? { kind: k, label: HAZARDS[k].label, name: HAZARDS[k].name, value: "読み込み中…" } : kindRow(k, report[k], inFlood)))
+    .filter((r): r is HazardRow => !!r);
   if (elevation)
     rows.push({
       kind: "elevation",
@@ -498,17 +501,27 @@ export type HazardChip = { text: string; short?: string; warn: boolean; color?: 
 
 /** 読み込めなかった種類の呼び方（画面の行の順。「洪水」「土砂災害」）。区域の外とは言わず、印・要確認・読めなかったデータの一覧に出す */
 export function failedHazardNames(report: HazardReport): string[] {
-  const order: HazardKind[] = ["flood", "keizoku", "kaoku", "naisui", "takashio", "tsunami", "dosha"];
-  return order.filter((k) => report[k]?.status === "error").map((k) => (k === "naisui" ? HAZARDS[k].short : HAZARDS[k].name));
+  return hazardNames(failedHazardKinds(report));
 }
+
+/** 読めなかった種類（画面の行の順。読み直すのはこの種類だけ） */
+export function failedHazardKinds(report: HazardReport): HazardKind[] {
+  const order: HazardKind[] = ["flood", "keizoku", "kaoku", "naisui", "takashio", "tsunami", "dosha"];
+  return order.filter((k) => report[k]?.status === "error");
+}
+
+/** 種類の呼び方（「洪水」「土砂災害」。内水は短く） */
+export const hazardNames = (kinds: readonly HazardKind[]): string[] => kinds.map((k) => (k === "naisui" ? HAZARDS[k].short : HAZARDS[k].name));
 
 /**
  * スマホの1行に並べる短い印（区域にかかるものだけ）。何も無ければ「国のデータで区域外」。
  * 読み込めなかった種類があれば「洪水 読み込めず」を先頭に出し（1行に入らない印は隠れるので）、「区域外」とは言わない
  */
-export function hazardChips(report: HazardReport): HazardChip[] {
+export function hazardChips(report: HazardReport, reading: readonly HazardKind[] = []): HazardChip[] {
   const chips: HazardChip[] = [];
   const failed = failedHazardNames(report);
+  // 読み直している種類（一部だけ読めなかったのを読み直している間）も先頭に。そのときも「区域外」とは言わない
+  if (reading.length) chips.push({ text: `${hazardNames(reading).join("・")} 読み込み中`, warn: false });
   if (failed.length) chips.push({ text: `${failed.join("・")} 読み込めず`, warn: false });
   for (const k of ["flood", "kaoku", "takashio", "tsunami", "naisui", "dosha"] as HazardKind[]) {
     const r = report[k];

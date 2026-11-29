@@ -1,0 +1,113 @@
+// 読めなかったデータを、その場で読み直す（docs/features.md の 200 の B）。前は「読み込めませんでした」が最後で、同じ住所で調べ直しても、
+// つながり直しても読み直さなかった（ページを読み込み直すしかなかった）。
+// - データを読むフック（components/*-card.tsx・components/app/use-property.ts・use-national.ts）は、データの種類（source）ごとの
+//   「読み直しの回数」を effect の key に入れる（useReadKey）。回数が増えると、その行だけが読み込み中に戻って読み直す
+// - フックは、読めなかった（error）・一部読めなかった間、その source を「読めなかったもの」に入れる（useReadState）
+// - retry(source)：その source だけを読み直す（行の「読み直す」）。retryFailed()：読めなかったものだけを読み直す（「読めなかった N 件を
+//   読み直す」・つながったとき・タブに戻ったとき・表示中の住所でもう一度「調べる」を押したとき）。読めたものは読み直さない
+//   （ちらつかない・もう一度ダウンロードしない）
+// - 8 秒たっても読み込み中なら、行の一言を「読み込み中…（通信が遅いようです）」にする（SLOW。lib/app/load-state.ts）
+// 端末にも外にも何も残さない（メモリの中の回数だけ）
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { SLOW } from "./load-state";
+
+/** 読み直しの回数（source → 回数） */
+const attempts = new Map<string, number>();
+/** 読めなかったもの（source → 読めなかったフックの数） */
+const failing = new Map<string, number>();
+const listeners = new Set<() => void>();
+
+function subscribe(onChange: () => void): () => void {
+  listeners.add(onChange);
+  return () => listeners.delete(onChange);
+}
+
+/** その source を読み直す（読めなかった行の「読み直す」。読めているものも、渡せば読み直す） */
+export function retry(...sources: string[]): void {
+  if (!sources.length) return;
+  for (const s of sources) attempts.set(s, (attempts.get(s) ?? 0) + 1);
+  for (const l of listeners) l();
+}
+
+/** いま読めなかったもの（読み直す対象） */
+export const failedSources = (): string[] => [...failing.keys()];
+
+/** 読めなかったものだけを読み直す。読み直した数を返す */
+export function retryFailed(): number {
+  const list = failedSources();
+  retry(...list);
+  return list.length;
+}
+
+/** その source の読み直しの回数 */
+export const attemptOf = (source: string): number => attempts.get(source) ?? 0;
+
+/** source を「読めなかったもの」に入れる。返す関数で外す（同じ source のフックが 2 つあれば、両方が外すまで残る） */
+export function markFailed(source: string): () => void {
+  failing.set(source, (failing.get(source) ?? 0) + 1);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    const n = (failing.get(source) ?? 1) - 1;
+    if (n > 0) failing.set(source, n);
+    else failing.delete(source);
+  };
+}
+
+/** フックの effect の key（地点など）に、読み直しの回数を足す。読み直していなければ base のまま（今までと同じ key） */
+export function useReadKey(source: string, base: string): string {
+  const n = useSyncExternalStore(subscribe, () => attemptOf(source), () => 0);
+  return n ? `${base}#${n}` : base;
+}
+
+/** 読み込み中がこれより長いと「通信が遅いようです」 */
+export const SLOW_MS = 8000;
+
+/**
+ * フックが返す状態の共通の決まり。読めなかった（error）・一部読めなかった（partial）間は source を「読めなかったもの」に入れ、
+ * 読み込み中が SLOW_MS より長くなったら SLOW（「読み込み中…（通信が遅いようです）」）にして返す。key は effect の key
+ * （読み直すと変わるので、遅いかどうかも数え直す）
+ */
+export function useReadState<T extends { status: string }>(source: string, key: string, value: T, partial = false): T {
+  const failed = value.status === "error" || partial;
+  useEffect(() => (failed ? markFailed(source) : undefined), [source, failed]);
+  const loading = value.status === "loading";
+  const [slowKey, setSlowKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!loading) return;
+    const t = setTimeout(() => setSlowKey(key), SLOW_MS);
+    return () => clearTimeout(t);
+  }, [loading, key]);
+  return loading && slowKey === key ? (SLOW as unknown as T) : value;
+}
+
+/** タブに戻ったときの読み直しは、この間に 1 回まで（読めない提供元に続けて読みに行かない） */
+export const VISIBLE_GAP_MS = 30_000;
+let lastVisible = 0;
+
+/** タブに戻ったときに読み直すか（前に読み直してから VISIBLE_GAP_MS たっていれば読み直し、その時を覚える） */
+export function visibleRetryDue(now: number): boolean {
+  if (now - lastVisible < VISIBLE_GAP_MS) return false;
+  lastVisible = now;
+  return true;
+}
+
+/**
+ * つながったとき・タブに戻ったときに、読めなかったものだけを読み直す（物件の画面が出ている間。PC・スマホ）。
+ * オフラインの間に読んでいたものは、つながると lib/net.ts がそのまま続きを読むので、ここで読み直すのは読めなかったものだけ
+ */
+export function useAutoRetry(): void {
+  useEffect(() => {
+    const online = () => void retryFailed();
+    const visible = () => {
+      if (document.visibilityState === "visible" && failing.size && visibleRetryDue(Date.now())) retryFailed();
+    };
+    addEventListener("online", online);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      removeEventListener("online", online);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, []);
+}

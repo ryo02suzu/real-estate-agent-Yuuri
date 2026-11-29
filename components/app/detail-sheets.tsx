@@ -30,6 +30,7 @@ import { SchoolDetail, SchoolGapNote } from "../school-card";
 import { Sheet } from "../sheet";
 import { StationList } from "../station-card";
 import { ZoningDetail } from "../zoning-card";
+import { FailNote, READ_WHAT } from "../retry-button";
 import { RecordEntry } from "./research";
 import { KIND_STYLE, metersText } from "./shared";
 import type { TopicStatus } from "./status";
@@ -56,7 +57,9 @@ const TITLES: Record<SheetKind, string> = {
 /** シートの種類 → 確認の記録の項目（記録できるものだけ） */
 const TOPIC_OF: Partial<Record<SheetKind, RecordTopic>> = { parcel: "parcel", zoning: "zoning", hazard: "hazard", roads: "road", notes: "law", pois: "around", scores: "around", evac: "hazard", contact: "road" };
 
-function Loading({ state }: { state: { status: string } }) {
+/** 読み込み中・読めなかった（その場で読み直せる）・この地点のデータが無い。source は読み直すデータの種類（lib/app/reload.ts） */
+function Loading({ state, source }: { state: { status: string }; source?: string }) {
+  if (state.status === "error" && source) return <FailNote what={READ_WHAT[source] ?? "データ"} source={source} className="py-2 text-[13px] leading-[1.6] text-muted" />;
   return <p className="py-2 text-[13px] text-muted">{state.status === "loading" ? "読み込んでいます…" : state.status === "error" ? "読み込めませんでした。時間をおいて調べ直してください。" : "この地点のデータはありません。"}</p>;
 }
 
@@ -106,7 +109,7 @@ export function DetailSheet({
           </>
         ) : (
           <>
-            <Loading state={data.parcels} />
+            <Loading state={data.parcels} source="parcels" />
             {chibanzu && (
               <a href={chibanzu.url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-xl border border-line px-4 py-3 text-[14px] font-semibold text-brand">
                 <ExternalLink className="h-4 w-4" />
@@ -118,7 +121,7 @@ export function DetailSheet({
       break;
     }
     case "zoning":
-      body = data.zoning.status === "ok" ? <ZoningDetail state={data.zoning} city={m.name} tabs initial={arg ?? 0} /> : <Loading state={data.zoning} />;
+      body = data.zoning.status === "ok" ? <ZoningDetail state={data.zoning} city={m.name} tabs initial={arg ?? 0} /> : <Loading state={data.zoning} source="zoning" />;
       break;
     case "hazard":
       body =
@@ -144,7 +147,7 @@ export function DetailSheet({
             )}
           </>
         ) : (
-          <Loading state={data.hazard} />
+          <Loading state={data.hazard} source="hazard" />
         );
       break;
     case "landPrice":
@@ -159,11 +162,11 @@ export function DetailSheet({
             }}
           />
         ) : (
-          <Loading state={data.landPrice} />
+          <Loading state={data.landPrice} source="landPrice" />
         );
       break;
     case "stations":
-      body = data.stations.status === "ok" ? data.stations.stations.length ? <StationList stations={data.stations.stations} /> : <p className="py-2 text-[13px] text-muted">近くに駅がありません。</p> : <Loading state={data.stations} />;
+      body = data.stations.status === "ok" ? data.stations.stations.length ? <StationList stations={data.stations.stations} /> : <p className="py-2 text-[13px] text-muted">近くに駅がありません。</p> : <Loading state={data.stations} source="stations" />;
       break;
     case "schools":
       // 出せなかった学校区（利用条件で出せない市・国のデータに無い市・地点の区域が無い）は、わけと通学区域を探すリンクを出す
@@ -173,7 +176,7 @@ export function DetailSheet({
         ) : data.schools.status === "none" ? (
           <SchoolGapNote items={schoolGaps(result.municipality.codes[0], null)} city={result.municipality.name} />
         ) : (
-          <Loading state={data.schools} />
+          <Loading state={data.schools} source="schools" />
         );
       break;
     case "building":
@@ -214,7 +217,7 @@ export function DetailSheet({
 /** 周辺の施設：種類ごとに近い順（最寄りは徒歩の目安つき） */
 function PoiSheet({ data, first }: { data: PropertyData; first?: number }) {
   const a = data.around;
-  if (a.status !== "ok") return <Loading state={a} />;
+  if (a.status !== "ok") return <Loading state={a} source="around" />;
   if (!a.all.length) return <p className="py-2 text-[13px] text-muted">歩いて行ける範囲（約1.2km）に、データにある施設がありません。</p>;
   const present = [...POI_ORDER, 13].filter((k) => a.all.some((p) => p.kind === k));
   // 押したカードの種類を先頭に
@@ -292,7 +295,7 @@ function ScoreSheet({ data }: { data: PropertyData }) {
 /** outside：市区町村に都市計画区域が無いと分かっている（データが無くても「都市計画区域の外」と言える） */
 function NotesSheet({ data, outside }: { data: PropertyData; outside: boolean }) {
   const z = data.zoning;
-  if (z.status !== "ok") return <Loading state={z} />;
+  if (z.status !== "ok") return <Loading state={z} source="zoning" />;
   const notes = buildingNotes({
     zoning: z.zoning,
     st: z.st,
@@ -373,7 +376,7 @@ function RoadsSheet({ result, data }: { result: Ok; data: PropertyData }) {
               <p className="mt-1 text-[13px] text-ink">物件から{ROAD_RADIUS_M}m以内に、地図で色の付いた道路はありません。</p>
             )
           ) : (
-            <Loading state={roads} />
+            <Loading state={roads} source="roads" />
           )}
         </section>
       )}
@@ -392,7 +395,7 @@ function RoadsSheet({ result, data }: { result: Ok; data: PropertyData }) {
 /** 近くの指定緊急避難場所 */
 function EvacSheet({ result, data }: { result: Ok; data: PropertyData }) {
   const e = data.evac;
-  if (e.status !== "ok") return <Loading state={e} />;
+  if (e.status !== "ok") return <Loading state={e} source="evac" />;
   return (
     <div>
       {e.sites.length === 0 && <p className="text-[13px] text-muted">3km以内に、データにある指定緊急避難場所がありません。</p>}
@@ -421,7 +424,7 @@ function EvacSheet({ result, data }: { result: Ok; data: PropertyData }) {
 /** 価格の事例（地価公示・地価調査の地点）の詳しい行 */
 function DealSheet({ data, index, expand, onClose }: { data: PropertyData; index: number; expand: (o?: MapOpen) => void; onClose: () => void }) {
   const lp = data.landPrice;
-  if (lp.status !== "ok") return <Loading state={lp} />;
+  if (lp.status !== "ok") return <Loading state={lp} source="landPrice" />;
   const h = lp.hits[index];
   if (!h) return <LandPriceDetail hits={lp.hits} rosenka={lp.rosenka} />;
   const rows = landPriceRows(h);

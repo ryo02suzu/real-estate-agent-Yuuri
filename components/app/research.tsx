@@ -6,6 +6,7 @@
 import { Building2, CheckCircle2, ChevronRight, Circle, ExternalLink, LandPlot, LoaderCircle, Route, RotateCw, Store, TriangleAlert, Waves, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { RecordTopic } from "@/lib/records";
+import { RetryAllButton } from "../retry-button";
 import { G, GHead, GSTATUS, TILE } from "./g-ui";
 import type { TopicStatus } from "./status";
 import { STATUS, type StatusKey } from "./tokens";
@@ -85,10 +86,16 @@ function GStatusIcon({ status, size, color }: { status: StatusKey | "loading"; s
 }
 
 /** 調査の状況：6つの項目の札（3列×2段。すりガラスのシートの中）。押すと確認の記録の画面（取れた情報・次にやること・確認事項） */
-export function ResearchCard({ statuses, summary, onTopic }: { statuses: TopicStatus[]; summary: string; onTopic: (t: RecordTopic) => void }) {
+export function ResearchCard({ statuses, summary, onTopic, failed = 0 }: { statuses: TopicStatus[]; summary: string; onTopic: (t: RecordTopic) => void; /** 読めなかったデータの数（「読めなかった N 件を読み直す」） */ failed?: number }) {
   return (
     <section>
       <GHead title="調査の状況" note={summary} />
+      {/* 読めなかったデータだけを読み直す（「読み込めず」の札の上。lib/app/reload.ts） */}
+      {failed > 0 && (
+        <div className="mb-[6px] flex justify-end px-[4px]">
+          <RetryAllButton count={failed} tone="glass" />
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-[6px]">
         {statuses.map((s) => {
           const Icon = TOPIC_ICON[s.topic];

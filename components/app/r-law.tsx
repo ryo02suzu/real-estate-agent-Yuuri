@@ -16,6 +16,7 @@ import { noneLabel, YOUTO_COLORS, zoningArea } from "@/lib/roadmap/zoning";
 import { G, GCard, GCell, GFaint, GNote, GRow, NUM, TILE } from "./g-ui";
 import { AlertFill } from "./icons";
 import { pendingText } from "./r-ui";
+import { RetryButton } from "../retry-button";
 import type { TabProps } from "./types";
 
 export function LawTab({ result, data, open }: TabProps) {
@@ -120,6 +121,17 @@ export function LawTab({ result, data, open }: TabProps) {
           </span>
         )}
       </button>
+      {/* 読めなかった（一部の区域のデータ・データの時点だけでも）ときは、その場で読み直せる（lib/app/reload.ts） */}
+      {(zoning.status === "error" || (zoning.status === "ok" && (!!zoning.failed?.length || !!zoning.stUnread))) && (
+        <div className="flex items-center justify-end gap-[8px] px-[4px]">
+          {zoning.status === "ok" && (
+            <span className="min-w-0 flex-1 truncate" style={{ fontSize: 12, color: G.faint }}>
+              {zoning.failed?.length ? `${zoning.failed.join("・")}を読み込めず` : "データの時点を読み込めず"}
+            </span>
+          )}
+          <RetryButton source="zoning" what="都市計画" tone="glass" />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-[8px]">
         <GCell label="高度地区" value={z ? (z.koudoti ? "指定あり" : noneLabel(st, "koudoti")) : pend} height={58} />

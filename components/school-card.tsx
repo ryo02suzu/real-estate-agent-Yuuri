@@ -11,14 +11,17 @@ import { pmtilesSchoolSource } from "@/lib/roadmap/school-tiles";
 import { Fact } from "./fact";
 import { ChevronRightIcon, SchoolIcon } from "./icons";
 import { Notes } from "./notes";
+import { FailNote, RetryButton } from "./retry-button";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
 /** none：データの無い市区町村（国のデータに入っていないか、利用条件で入れていない） */
-export type SchoolState = { status: "loading" } | { status: "none" } | { status: "error" } | { status: "ok"; schools: Schools };
+export type SchoolState = { status: "loading" } | { status: "none" } | { status: "error"; error?: NetError } | { status: "ok"; schools: Schools };
 
 export function useSchools(lat: number, lng: number): SchoolState {
-  const key = `${lat},${lng}`;
+  const key = useReadKey("schools", `${lat},${lng}`);
   const [state, setState] = useState<{ key: string; value: SchoolState }>();
   useEffect(() => {
     let alive = true;
@@ -32,14 +35,15 @@ export function useSchools(lat: number, lng: number): SchoolState {
           .then((w) => alive && w !== s && setState({ key, value: { status: "ok", schools: w } }))
           .catch(() => {});
       })
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return state?.key === key ? state.value : LOADING;
+  const value = state?.key === key ? state.value : LOADING;
+  return useReadState("schools", key, value);
 }
 
 function Row({ label, s, missing }: { label: string; s?: SchoolHit; missing?: string }) {
@@ -126,7 +130,19 @@ export function SchoolGapNote({ items, city }: { items: SchoolGapItem[]; city: s
  */
 export function SchoolButton({ state, onOpen, tile, className }: { state: SchoolState; onOpen?: () => void; tile?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
-  if (state.status === "none" || state.status === "error") return null;
+  if (state.status === "none") return null;
+  // 読めなかったときも行は残し（無かったことにしない）、その場で読み直せる（PC の概要の行）
+  if (state.status === "error")
+    return onOpen && !tile ? (
+      <>
+        <button disabled className={`flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-line bg-[#fcfaf6] px-2 py-1 text-left text-[12px] leading-[1.5] lg:py-1.5 lg:text-[13px] text-ink disabled:text-muted`}>
+          <SchoolIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />
+          <span className="shrink-0 text-muted">学区</span>
+          <span className="truncate">読み込めず</span>
+        </button>
+        <RetryButton source="schools" what="学区" className="self-center" />
+      </>
+    ) : null;
   const s = state.status === "ok" ? state.schools : undefined;
   const names = s && [s.elementary && schoolLabel(s.elementary), s.junior && schoolLabel(s.junior)].filter(Boolean).join("・");
   return (
@@ -179,7 +195,7 @@ export function SchoolCard({ state }: { state: SchoolState }) {
         学区（参考）
       </h3>
       {state.status === "loading" && <p className="text-[12px] text-muted">学区を確認しています…</p>}
-      {state.status === "error" && <p className="text-[12px] text-muted">学区のデータを読み込めませんでした。時間をおいて調べ直してください。</p>}
+      {state.status === "error" && <FailNote what="学区のデータ" source="schools" />}
       {state.status === "ok" && <SchoolDetail schools={state.schools} />}
     </section>
   );

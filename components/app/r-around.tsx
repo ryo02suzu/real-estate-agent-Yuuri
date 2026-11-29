@@ -16,6 +16,7 @@ import { KIND_STYLE, metersText, wayMeters } from "./shared";
 import { projector } from "./tile-map";
 import type { TabProps } from "./types";
 import { Stars } from "./ui";
+import { RetryButton } from "../retry-button";
 
 const MAP_W = 365;
 const MAP_H = 140;
@@ -96,6 +97,13 @@ export function AroundTab({ result, data, open, expand, mapApps, has3d }: TabPro
           onClick={schools.status === "ok" || schools.status === "none" ? () => open("schools") : undefined}
         />
       </GCard>
+      {/* 読めなかった駅・学区は、その場で読み直せる（lib/app/reload.ts） */}
+      {(stations.status === "error" || schools.status === "error") && (
+        <div className="-mt-[2px] flex justify-end gap-[8px] px-[4px]">
+          {stations.status === "error" && <RetryButton source="stations" what="最寄り駅" tone="glass" />}
+          {schools.status === "error" && <RetryButton source="schools" what="学区" tone="glass" />}
+        </div>
+      )}
 
       {/* 種類ごとの最寄り */}
       <div className="grid grid-cols-3 gap-[8px]">
@@ -103,9 +111,14 @@ export function AroundTab({ result, data, open, expand, mapApps, has3d }: TabPro
           const p = c.kinds.map((k) => nearest.find((w) => w.kind === k)).find(Boolean);
           const title = c.kinds.includes(4) && p?.kind === 5 ? "診療所" : c.title;
           const noData = c.kinds[0] === 13 && around.status === "ok" && around.dining === undefined;
-          return <CatCell key={c.title} title={title} icon={c.icon} poi={p} loading={loading} noData={noData} onClick={p ? () => open("pois", c.kinds[0]) : undefined} />;
+          return <CatCell key={c.title} title={title} icon={c.icon} poi={p} loading={loading} failed={around.status === "error"} noData={noData} onClick={p ? () => open("pois", c.kinds[0]) : undefined} />;
         })}
       </div>
+      {around.status === "error" && (
+        <div className="-mt-[2px] flex justify-end px-[4px]">
+          <RetryButton source="around" what="周辺の施設" tone="glass" />
+        </div>
+      )}
 
       {/* 周辺環境の目安 */}
       <GCard onClick={() => open("scores")} className="flex items-center gap-[12px] px-[13px]" style={{ minHeight: 58 }}>
@@ -206,7 +219,7 @@ export function shortName(name: string): string {
   return m ? m[1] : name;
 }
 
-function CatCell({ title, icon, poi, loading, noData, onClick }: { title: string; icon: ReactNode; poi?: PoiWalk; loading: boolean; noData?: boolean; onClick?: () => void }) {
+function CatCell({ title, icon, poi, loading, failed, noData, onClick }: { title: string; icon: ReactNode; poi?: PoiWalk; loading: boolean; /** 施設のデータを読めなかった（「無い」とは言わない） */ failed?: boolean; noData?: boolean; onClick?: () => void }) {
   const body = (
     <>
       <span className="flex items-center gap-[5px]" style={{ height: 14 }}>
@@ -217,10 +230,10 @@ function CatCell({ title, icon, poi, loading, noData, onClick }: { title: string
       </span>
       <span className="mt-[5px] block truncate font-semibold leading-[1.15]" style={{ fontSize: 13.5, color: poi ? G.text : G.faint }}>
         {/* 施設は OpenStreetMap にあるものだけ（載っていない店もある）ので、「無い」とは言い切らない */}
-        {poi ? shortName(poi.name) : loading ? "確認中…" : noData ? "準備中" : "データになし"}
+        {poi ? shortName(poi.name) : loading ? "確認中…" : failed ? "読み込めず" : noData ? "準備中" : "データになし"}
       </span>
       <span className="mt-[3px] block truncate leading-none" style={{ fontSize: 10.5, color: poi?.routed ? G.gold : G.faint, minHeight: 11 }}>
-        {poi ? `${walkText(poi)}・${metersText(wayMeters(poi))}` : loading ? "" : "約1.2km以内"}
+        {poi ? `${walkText(poi)}・${metersText(wayMeters(poi))}` : loading || failed ? "" : "約1.2km以内"}
       </span>
     </>
   );

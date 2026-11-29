@@ -28,6 +28,7 @@ import { NearbyRoadsBlock } from "../nearby-roads";
 import { ParcelButton, ParcelCard, ParcelDetail, registryNeighbors, type ParcelPick } from "../parcel-card";
 import { PoiCard } from "../poi-card";
 import { MapButton } from "../result-view";
+import { RetryButton } from "../retry-button";
 import { SchoolButton, SchoolCard } from "../school-card";
 import { StationCard, StationLine } from "../station-card";
 import { ZoningCard, ZoningLine } from "../zoning-card";
@@ -155,21 +156,22 @@ function Basic({ ctx }: { ctx: SectionCtx }) {
           <ZoningLine state={data.zoning} city={m.name} onOpen={() => ctx.go("law")} />
           <ParcelButton info={data.parcels} onOpen={() => ctx.go("parcel")} chibanzu={chibanzu} />
         </div>
-        <div className="flex">
+        <div className="flex gap-1.5">
           <HazardLine state={data.hazard} city={m.name} onOpen={() => ctx.go("hazard")} />
         </div>
         {!(data.landPrice.status === "ok" && data.landPrice.hits.length === 0) && (
-          <div className="flex">
+          <div className="flex gap-1.5">
             <LandPriceLine state={data.landPrice5} onOpen={() => ctx.go("price")} />
           </div>
         )}
         {!(data.stations.status === "ok" && data.stations.stations.length === 0) && (
-          <div className="flex">
+          <div className="flex gap-1.5">
             <StationLine state={data.stations} onOpen={() => ctx.go("around")} />
           </div>
         )}
-        {(data.schools.status === "ok" || data.schools.status === "loading") && (
-          <div className="flex">
+        {/* 学区は、読めなかったときも行を残して読み直せる（データの無い市区町村だけ出さない） */}
+        {data.schools.status !== "none" && (
+          <div className="flex gap-1.5">
             <SchoolButton state={data.schools} onOpen={() => ctx.go("around")} />
           </div>
         )}
@@ -177,15 +179,26 @@ function Basic({ ctx }: { ctx: SectionCtx }) {
 
       <p className="desk-subhead">調査の状況（押すと確認の記録）</p>
       <div className="flex flex-col gap-1.5">
-        {statuses.map((s) => (
-          <button key={s.topic} type="button" className="desk-stat w-full cursor-pointer text-left hover:border-[var(--gold)]" onClick={() => ctx.openRecord(s.topic)}>
-            <span className={`chip st ${TONE[s.status]}`}>{s.chip}</span>
-            <span className="v">
-              <b className="font-semibold">{s.label}</b>：{s.value}
-              <small>{s.hint}</small>
-            </span>
-          </button>
-        ))}
+        {statuses.map((s) => {
+          const row = (
+            <button key={s.topic} type="button" className="desk-stat w-full cursor-pointer text-left hover:border-[var(--gold)]" onClick={() => ctx.openRecord(s.topic)}>
+              <span className={`chip st ${TONE[s.status]}`}>{s.chip}</span>
+              <span className="v">
+                <b className="font-semibold">{s.label}</b>：{s.value}
+                <small>{s.hint}</small>
+              </span>
+            </button>
+          );
+          // 読めなかった行は、その場で読み直せる（行を押すと確認の記録なので、ボタンは行の横に置く）
+          return s.status === "failed" && s.retry?.length ? (
+            <div key={s.topic} className="flex items-center gap-1.5">
+              {row}
+              <RetryButton source={s.retry} what={s.label} tone="desk" />
+            </div>
+          ) : (
+            row
+          );
+        })}
       </div>
       <Row>
         <button type="button" className="btn small" onClick={ctx.openTriage}>
@@ -303,8 +316,16 @@ function Law({ ctx }: { ctx: SectionCtx }) {
   );
 }
 
-/** 読み込めなかった（「なし」とは言わない） */
+/** 読み込めなかった（「なし」とは言わない）。その場で読み直せる */
 const NOT_READ = "読み込めませんでした（開き直すか、市区町村の資料で確認）";
+function NotRead({ source, what }: { source: string; what: string }) {
+  return (
+    <>
+      {NOT_READ}
+      <RetryButton source={source} what={what} tone="desk" className="ml-1.5" />
+    </>
+  );
+}
 
 function Hazard({ ctx }: { ctx: SectionCtx }) {
   const { result, data } = ctx;
@@ -333,13 +354,13 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
       <p className="desk-subhead">国の地点データ</p>
       <dl className="desk-kv">
         <dt>液状化の発生傾向</dt>
-        <dd>{data.liq.status === "loading" ? "確認中…" : liq ? `${liq.label}（${liq.landform}）` : data.liq.status === "none" ? "データ準備中" : data.liq.status === "error" ? NOT_READ : "データなし"}</dd>
+        <dd>{data.liq.status === "loading" ? "確認中…" : liq ? `${liq.label}（${liq.landform}）` : data.liq.status === "none" ? "データ準備中" : data.liq.status === "error" ? <NotRead source="liq" what="液状化の発生傾向" /> : "データなし"}</dd>
         <dt>大規模盛土造成地</dt>
-        <dd>{data.zousei.status === "loading" ? "確認中…" : zousei ? zouseiText(zousei) : data.zousei.status === "none" ? "データ準備中" : data.zousei.status === "error" ? NOT_READ : "—"}</dd>
+        <dd>{data.zousei.status === "loading" ? "確認中…" : zousei ? zouseiText(zousei) : data.zousei.status === "none" ? "データ準備中" : data.zousei.status === "error" ? <NotRead source="zousei" what="大規模盛土造成地" /> : "—"}</dd>
         <dt>災害履歴</dt>
-        <dd>{data.rireki.status === "loading" ? "確認中…" : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? NOT_READ : "—"}</dd>
+        <dd>{data.rireki.status === "loading" ? "確認中…" : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? <NotRead source="rireki" what="災害履歴" /> : "—"}</dd>
         <dt>避難場所</dt>
-        <dd>{data.evac.status === "loading" ? "確認中…" : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? "3km以内になし" : NOT_READ}</dd>
+        <dd>{data.evac.status === "loading" ? "確認中…" : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? "3km以内になし" : <NotRead source="evac" what="避難場所" />}</dd>
       </dl>
       <p className="desk-small">{liq ? LIQ_CREDIT : "国土交通省 不動産情報ライブラリ・国土数値情報など（参考）。"}</p>
       <Row>
@@ -459,7 +480,13 @@ export function DealsBlock({ data, limit }: { data: PropertyData; limit?: number
   const d = data.deals;
   const [scope, setScope] = useState<"town" | "city">("town");
   if (d.status === "none") return <p className="desk-small">{DEALS_DATA.url ? "この市区町村の事例は、不動産情報ライブラリのデータにありません。" : "取引事例のデータは準備中です。"}</p>;
-  if (d.status !== "ok") return <p className="desk-small">{d.status === "loading" ? "取引事例を読んでいます…" : "取引事例を読み込めませんでした。"}</p>;
+  if (d.status !== "ok")
+    return (
+      <p className="desk-small">
+        {d.status === "loading" ? "取引事例を読んでいます…" : "取引事例を読み込めませんでした。"}
+        {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="desk" className="ml-1.5" />}
+      </p>
+    );
   const inTown = scope === "town" && d.town.length > 0;
   const base = inTown ? d.town : d.all;
   const rows = limit ? base.slice(0, limit) : base;

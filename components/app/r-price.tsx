@@ -14,6 +14,7 @@ import { G, GBadge, GNote, GPill, GStat, NUM, TILE, TILE_GOLD } from "./g-ui";
 import { DealsSection } from "./r-deals";
 import { manYen, yen } from "./r-ui";
 import type { TabProps } from "./types";
+import { RetryButton } from "../retry-button";
 
 /** 「3.02億円」「12.4億円」「8,500万円」 */
 export function okuText(v: number): string {
@@ -117,7 +118,12 @@ export function PriceTab(props: TabProps) {
         </>
       ) : (
         <div className="rounded-[18px] px-[14px] py-[16px] leading-[1.6]" style={{ ...TILE, fontSize: 14, color: G.sub }}>
-          {landPrice.status === "loading" ? "地価公示・地価調査の地点を確認しています…" : landPrice.status === "error" ? "地価のデータを読み込めませんでした。時間をおいて調べ直してください。" : "4km以内に地価公示・地価調査の地点がありません。"}
+          {landPrice.status === "loading" ? "地価公示・地価調査の地点を確認しています…" : landPrice.status === "error" ? "地価のデータを読み込めませんでした。" : "4km以内に地価公示・地価調査の地点がありません。"}
+          {landPrice.status === "error" && (
+            <span className="mt-[8px] flex justify-end">
+              <RetryButton source="landPrice" what="地価" tone="glass" />
+            </span>
+          )}
         </div>
       )}
 

@@ -7,7 +7,7 @@ import { ASK, BRING } from "../inquiry";
 import type { LookupResult } from "../roadmap";
 import type { BuildingResult } from "../roadmap/building";
 import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
-import { failedHazardNames, groupHazardMaps, HAZARD_MAP_LABELS, HAZARDS, wagamachiUrl, type HazardKind, type HazardMaps, type HazardReport, type LayerHit } from "../roadmap/hazard";
+import { failedHazardNames, groupHazardMaps, hazardNames, HAZARD_MAP_LABELS, HAZARDS, wagamachiUrl, type HazardKind, type HazardMaps, type HazardReport, type LayerHit } from "../roadmap/hazard";
 import { HOUREI_LAWS, houreiGroups, houreiOffice, houreiOfficeAll, PREF_NAMES, type Hourei, type HoureiKind } from "../roadmap/hourei";
 import { isekiFor } from "../roadmap/iseki";
 import type { Liquefaction } from "../roadmap/liquefaction";
@@ -39,11 +39,22 @@ export type TriageInput = {
    */
   parcels: { status: "loading" } | { status: "error" } | { status: "none"; approximate?: boolean } | { status: "ok"; parcel: Parcel; kind: "chiban" | "picked" | "address"; neighbors: string[]; accepted?: boolean };
   roads: State<{ roads: NearbyRoad[] }>;
-  hazard: State<{ report: HazardReport; maps: HazardMaps; muniCd: string }>;
+  /** reading：一部だけ読めなかった種類を読み直している（読み込み中の一覧に入れる） */
+  hazard: State<{ report: HazardReport; maps: HazardMaps; muniCd: string; reading?: HazardKind[] }>;
   building: State<{ result: BuildingResult }>;
   liq?: State<{ value: Liquefaction | null }>;
   zousei?: State<{ value: Zousei }>;
   rireki?: State<{ value: RirekiRecord[] }>;
+  /**
+   * 読み込みの状態だけを見るもの（読み込み中・読めなかったデータの一覧に入れる。中身は要注意点に使わない）：
+   * 地価・最寄り駅・学区・周辺の施設・取引事例・避難場所
+   */
+  landPrice?: { status: string };
+  stations?: { status: string };
+  schools?: { status: string };
+  around?: { status: string };
+  deals?: { status: string };
+  evac?: { status: string };
   /**
    * 都市計画のデータに建ぺい率・容積率が無いとき、画面に「（参考）」で出している近くの同じ用途地域の地点の値（スマホだけが渡す。
    * 「データに無い」と「60%（参考）」が食い違って見えないよう、同じ注意の中で言う）
@@ -615,6 +626,13 @@ const PENDING_LABELS: [keyof TriageInput, string][] = [
   ["liq", "液状化"],
   ["zousei", "大規模盛土造成地"],
   ["rireki", "災害履歴"],
+  // 前は入っていなかったので、読めなかった・読み込み中でも、コピー・印刷・書類に何も書かれずに消えていた
+  ["landPrice", "地価"],
+  ["stations", "最寄り駅"],
+  ["schools", "学区"],
+  ["around", "周辺の施設"],
+  ["deals", "取引事例"],
+  ["evac", "避難場所"],
 ];
 
 /** 読んだデータから、要注意・要確認と次にやることを出す */
@@ -664,7 +682,11 @@ export function triageOf(input: TriageInput): Triage {
   const topics: Topic[] = ["place", "road", "zoning", "law", "hazard", "building", "utility"];
   issues.sort((a, b) => order[a.level] - order[b.level] || topics.indexOf(a.topic) - topics.indexOf(b.topic));
 
-  const pending = PENDING_LABELS.filter(([k]) => (input[k] as { status?: string } | undefined)?.status === "loading").map(([, l]) => l);
+  // 一部だけ読めなかったハザードの種類を読み直している間は、その種類を読み込み中に入れる
+  const hazardReading = input.hazard.status === "ok" && input.hazard.reading?.length ? hazardNames(input.hazard.reading) : [];
+  const pending = PENDING_LABELS.flatMap(([k, l]) =>
+    (input[k] as { status?: string } | undefined)?.status === "loading" ? [l] : k === "hazard" && hazardReading.length ? [`ハザード（${hazardReading.join("・")}）`] : [],
+  );
   // 一部の種類だけ読めなかったハザードも、読めなかったデータに入れる（コピー・印刷・下書き・Excel に出る）
   const failed = PENDING_LABELS.flatMap(([k, l]) =>
     (input[k] as { status?: string } | undefined)?.status === "error"

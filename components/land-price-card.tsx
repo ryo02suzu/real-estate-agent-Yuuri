@@ -23,33 +23,37 @@ import { ROSENKA_CHECK, ROSENKA_NOTE, rosenkaLinks, type RosenkaLink } from "@/l
 import { Fact } from "./fact";
 import { ChevronRightIcon, ExternalIcon, LandPriceIcon, MapIcon } from "./icons";
 import { Notes } from "./notes";
+import { FailNote, RetryButton } from "./retry-button";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
 /** シート・カードに最初に出す地点の数（残りは「ほかの地点」で開く） */
 const SHOWN = 3;
 
 export type LandPriceState =
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; error?: NetError }
   | { status: "ok"; hits: LandPriceHit[]; /** 物件の場所で開く路線価の地図（全国地価マップ） */ rosenka: RosenkaLink[] };
 
 /** 物件の近くの地点（count まで・4km 以内。ふだんは5つ）。関東の外や近くに地点が無ければ hits が空 */
 export function useLandPrices(lat: number, lng: number, count = 5): LandPriceState {
-  const key = `${lat},${lng},${count}`;
+  const key = useReadKey("landPrice", `${lat},${lng},${count}`);
   const [state, setState] = useState<{ key: string; value: LandPriceState }>();
   useEffect(() => {
     let alive = true;
     nearestLandPrices(lat, lng, pmtilesLandPriceSource, { count, maxM: 4000 })
       .then((hits) => alive && setState({ key, value: { status: "ok", hits, rosenka: rosenkaLinks(lat, lng) } }))
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return state?.key === key ? state.value : LOADING;
+  const value = state?.key === key ? state.value : LOADING;
+  return useReadState("landPrice", key, value);
 }
 
 /** 前年比の色（上がった・下がった。上がったのは良い悪いではないので、強い色にはしない） */
@@ -128,6 +132,7 @@ export function LandPriceLine({
         {state.status === "ok" && <ChevronRightIcon className="ml-auto h-3.5 w-3.5 shrink-0 text-muted" />}
       </button>
       )}
+      {!tile && state.status === "error" && <RetryButton source="landPrice" what="地価" className="self-center" />}
       {state.status === "ok" && !onOpen && (
         <Sheet title="近くの地価（参考）" open={open} onClose={() => setOpen(false)}>
           <LandPriceDetail
@@ -258,7 +263,7 @@ export function LandPriceCard({ state, onShowMap }: { state: LandPriceState; onS
         近くの地価（参考）
       </h3>
       {state.status === "loading" && <p className="text-[12px] text-muted">地価公示・地価調査の地点を確認しています…</p>}
-      {state.status === "error" && <p className="text-[12px] text-muted">地価のデータを読み込めませんでした。時間をおいて調べ直してください。</p>}
+      {state.status === "error" && <FailNote what="地価のデータ" source="landPrice" />}
       {state.status === "ok" && <LandPriceDetail hits={state.hits} rosenka={state.rosenka} onShowMap={onShowMap} />}
     </section>
   );

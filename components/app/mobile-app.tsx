@@ -78,6 +78,8 @@ import { buildReport, type ReportDetail } from "@/lib/app/report";
 import { docText } from "@/lib/app/doc";
 import { inquiryDeptOf, inquiryInputOf } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
+import { useAutoRetry } from "@/lib/app/reload";
+import { RetryAllButton } from "../retry-button";
 import { placeDate, placeOf, plainPoint, unmovedPlace } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
@@ -1354,6 +1356,7 @@ function Banner({
   notice,
   onDismiss,
   dark = false,
+  action,
 }: {
   loading: boolean;
   error: string | null;
@@ -1361,6 +1364,8 @@ function Banner({
   onDismiss?: () => void;
   /** 物件の画面のすりガラスのシートの中（暗い地の色） */
   dark?: boolean;
+  /** 一言の下に置く小さなボタン（オフラインの間の「読めなかった N 件を読み直す」） */
+  action?: ReactNode;
 }) {
   if (loading)
     return (
@@ -1389,7 +1394,7 @@ function Banner({
   const text = error ?? notice;
   if (!text) return null;
   const warn = !!error;
-  return (
+  const box = (
     <button
       onClick={onDismiss}
       className="mx-[16px] mt-[8px] flex w-[calc(100%-32px)] items-start gap-[6px] rounded-[12px] px-[12px] py-[9px] text-left leading-[1.45]"
@@ -1427,6 +1432,13 @@ function Banner({
       )}
       {text}
     </button>
+  );
+  if (!error || !action) return box;
+  return (
+    <>
+      {box}
+      <div className="mx-[16px] mt-[6px] flex justify-end">{action}</div>
+    </>
   );
 }
 
@@ -1509,6 +1521,8 @@ function PropertyView({
   onLiteral?: (fix: AddressFix) => void;
 }) {
   const data = useProperty(result);
+  // つながったとき・タブに戻ったときに、読めなかったものだけを読み直す（lib/app/reload.ts）
+  useAutoRetry();
   // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
   const pid = propertyIdOf(query, result);
   // 前回見ていた所（7日以内）：タブは戻す。シートは 30 分以内なら戻す（公式道路図・電話から戻ったとき）
@@ -2484,6 +2498,8 @@ function PropertyView({
           dark
           loading={loading && !offline}
           error={error ?? (offline ? OFFLINE : null)}
+          // オフラインの間も、読めなかったデータを数えて読み直せる（つながるまで待ち、つながると読む）
+          action={offline && data.triage.failed.length > 0 ? <RetryAllButton count={data.triage.failed.length} tone="glass" /> : undefined}
           notice={
             notice ?? (shareCopy.done ? "共有の文をコピーしました" : null)
           }

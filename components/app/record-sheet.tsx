@@ -6,6 +6,7 @@
 import { Check, ChevronDown, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
+import { RetryButton } from "../retry-button";
 import { Sheet } from "../sheet";
 import { StatusChip } from "./research";
 import type { TopicStatus } from "./status";
@@ -73,6 +74,12 @@ export function RecordSheet({
           </div>
           <p className="mt-2 text-[14px] leading-[1.6] text-ink">{status.value}</p>
           <p className="mt-1 text-[12.5px] leading-[1.6] text-muted">次にやること：{status.hint}</p>
+          {/* 読めなかったときは、ここでも読み直せる */}
+          {status.status === "failed" && !!status.retry?.length && (
+            <p className="mt-2">
+              <RetryButton source={status.retry} what={status.label} />
+            </p>
+          )}
         </div>
       )}
       <ul className="mt-2 divide-y divide-line">

@@ -40,6 +40,8 @@ import type { SceneTab } from "../app/property-3d";
 import { loadTown } from "../app/property-scene";
 import { RecordSheet } from "../app/record-sheet";
 import { useSender } from "@/lib/sender";
+import { useAutoRetry } from "@/lib/app/reload";
+import { RetryAllButton } from "../retry-button";
 import { displayAddress } from "../app/r-ui";
 import { topicStatuses } from "../app/status";
 import type { FrontRoad, HazardPick } from "../app/types";
@@ -155,6 +157,8 @@ function lotParcelOf(data: ReturnType<typeof useProperty>) {
 export function DeskProperty(props: Props) {
   const { query, result, mode, section, setSection, overlay, setOverlay, docKind, setDocKind, layers3d, stageSlot, centerEl, creditSlot, toast } = props;
   const data = useProperty(result);
+  // つながったとき・タブに戻ったときに、読めなかったものだけを読み直す（lib/app/reload.ts）
+  useAutoRetry();
   const sender = useSender();
   const m = result.municipality;
   const pid = propertyIdOf(query, result);
@@ -549,6 +553,13 @@ export function DeskProperty(props: Props) {
             </div>
           )}
         </div>
+        {/* 読めなかったデータ（コピー・書類の「読めなかったデータ」と同じ名前）と、それだけを読み直すボタン（進み具合の行の下） */}
+        {data.triage.failed.length > 0 && (
+          <div className="flex items-center gap-2 border-b border-[var(--line)] px-[18px] py-[7px] text-[12px] text-[var(--muted)]">
+            <span className="min-w-0 flex-1">読めなかった：{data.triage.failed.join("・")}</span>
+            <RetryAllButton count={data.triage.failed.length} tone="desk" />
+          </div>
+        )}
         <div className="desk-sections" role="list">
           {SECTIONS.map((s) => {
             const open = section === s.key;

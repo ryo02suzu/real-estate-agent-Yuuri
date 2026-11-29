@@ -7,31 +7,36 @@ import type { ResolvedLink } from "@/lib/roadmap";
 import { readRoads, ROAD_RADIUS_M, type NearbyRoad, type RoadRead } from "@/lib/roadmap/road-read";
 import { ChevronRightIcon, MapIcon } from "./icons";
 import { Notes } from "./notes";
+import { RetryButton } from "./retry-button";
 import { Sheet } from "./sheet";
 import { LOADING, NONE } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
-export type RoadsState = { status: "none" } | { status: "loading" } | { status: "error" } | { status: "ok"; roads: NearbyRoad[]; label: string; /** データの出典（ライセンスが求める書き方） */ credit?: string };
+export type RoadsState = { status: "none" } | { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; roads: NearbyRoad[]; label: string; /** データの出典（ライセンスが求める書き方） */ credit?: string };
 
 /** 結果の地図のうち、道路の種別を読める地図があれば、物件のまわりの道路を読む */
 export function useNearbyRoads(links: ResolvedLink[], lat: number, lng: number): RoadsState {
   const link = links.find((l) => l.read);
   const read: RoadRead | undefined = link?.read;
-  const key = read ? `${lat},${lng},${read.layers.map((l) => l.url).join(",")}` : "";
+  const key = useReadKey("roads", read ? `${lat},${lng},${read.layers.map((l) => l.url).join(",")}` : "");
   const [state, setState] = useState<{ key: string; value: RoadsState }>();
   useEffect(() => {
     if (!read || !link) return;
     let alive = true;
     readRoads(read, lat, lng)
       .then((roads) => alive && setState({ key, value: { status: "ok", roads, label: link.label, ...(read.credit ? { credit: read.credit } : {}) } }))
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点とレイヤが入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  const value = state?.key === key ? state.value : LOADING;
+  const shown = useReadState("roads", key, read ? value : NONE);
   if (!read) return NONE;
-  return state?.key === key ? state.value : LOADING;
+  return shown;
 }
 
 /** 「北 約6m」 */
@@ -91,7 +96,12 @@ export function NearbyRoadsBlock({ state }: { state: RoadsState }) {
     <div className="mt-2 rounded-xl bg-[#f7f3ec] px-3 py-2">
       <p className="text-[11.5px] font-semibold text-ink">物件のまわりの道路（地図データ）</p>
       {state.status === "loading" && <p className="mt-1 text-[11.5px] text-muted">地図のデータを読んでいます…</p>}
-      {state.status === "error" && <p className="mt-1 text-[11.5px] text-muted">地図のデータを読めませんでした。上のボタンで地図を開いて確かめてください。</p>}
+      {state.status === "error" && (
+        <p className="mt-1 text-[11.5px] text-muted">
+          地図のデータを読み込めませんでした。上のボタンで地図を開いて確かめてください。
+          <RetryButton source="roads" what="道路の地図のデータ" className="ml-1 align-middle" />
+        </p>
+      )}
       {state.status === "ok" && <NearbyRoadsList state={state} compact />}
     </div>
   );

@@ -103,7 +103,7 @@ export function GCard({ children, onClick, href, style, className = "", label }:
 }
 
 /** 値の札（2列の表の1マス）：小さな名前・値・1行の補足。押せるものは右上に › */
-export function GCell({ label, value, sub, onClick, warn, height = 66 }: { label: string; value: ReactNode; sub?: ReactNode; onClick?: () => void; warn?: boolean; height?: number }) {
+export function GCell({ label, value, sub, onClick, warn, height = 66, action }: { label: string; value: ReactNode; sub?: ReactNode; onClick?: () => void; warn?: boolean; height?: number; /** マスの右下の小さなボタン（読めなかったときの「読み直す」） */ action?: ReactNode }) {
   const body = (
     <>
       <span className="block truncate leading-none" style={{ fontSize: 11.5, color: G.faint }}>
@@ -122,13 +122,21 @@ export function GCell({ label, value, sub, onClick, warn, height = 66 }: { label
   );
   const cls = `relative block min-w-0 overflow-hidden rounded-[16px] px-[12px] text-left`;
   const style: CSSProperties = { ...(warn ? TILE_WARN : TILE), height, paddingTop: 9, paddingBottom: 7 };
-  return onClick ? (
+  const cell = onClick ? (
     <button onClick={onClick} className={`${cls} press-soft w-full active:brightness-125`} style={style}>
       {body}
     </button>
   ) : (
     <div className={cls} style={style}>
       {body}
+    </div>
+  );
+  if (!action) return cell;
+  // ボタンの中にボタンは置けないので、マスに重ねる
+  return (
+    <div className="relative min-w-0">
+      {cell}
+      <span className="absolute bottom-[6px] right-[6px]">{action}</span>
     </div>
   );
 }

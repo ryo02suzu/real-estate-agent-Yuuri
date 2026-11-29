@@ -8,15 +8,19 @@ import { nearbyPois, nearestOf, POI_CREDIT, POI_DATA, POI_NOTE, POI_ORDER, POI_S
 import { pmtilesPoiSource } from "@/lib/roadmap/poi-tiles";
 import { ShopIcon } from "./icons";
 import { Notes } from "./notes";
+import { FailNote } from "./retry-button";
 import { LOADING } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
-export type PoiState = { status: "loading" } | { status: "error" } | { status: "ok"; pois: PoiWalk[] };
+export type PoiState = { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; pois: PoiWalk[] };
 
 const NONE: PoiState = { status: "ok", pois: [] };
 
 /** 物件のまわりの周辺施設（データが置かれていなければ空） */
 export function usePois(lat: number, lng: number): PoiState {
-  const key = `${lat},${lng}`;
+  // 物件の画面の周辺施設（components/app/use-property.ts の useAround）と同じ読み直しの種類
+  const key = useReadKey("around", `${lat},${lng}`);
   const [state, setState] = useState<{ key: string; value: PoiState }>();
   useEffect(() => {
     if (!POI_DATA.url) return;
@@ -27,21 +31,23 @@ export function usePois(lat: number, lng: number): PoiState {
       return nearestOf(lat, lng, withNationalHospitals(pois, facilities), POI_ORDER);
     })()
       .then((pois) => alive && setState({ key, value: { status: "ok", pois } }))
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  const value = state?.key === key ? state.value : LOADING;
+  const shown = useReadState("around", key, POI_DATA.url ? value : NONE);
   if (!POI_DATA.url) return NONE;
-  return state?.key === key ? state.value : LOADING;
+  return shown;
 }
 
 /** 施設の一覧（種類・名前・徒歩の目安）と注意・出典。シートで入りきらなければ詰める（components/sheet.tsx の useDense） */
 export function PoiList({ state }: { state: PoiState }) {
   if (state.status === "loading") return <p className="py-2 text-[13px] text-muted">周辺の施設を確認しています…</p>;
-  if (state.status === "error") return <p className="py-2 text-[13px] text-muted">施設のデータを読み込めませんでした。時間をおいて調べ直してください。</p>;
+  if (state.status === "error") return <FailNote what="施設のデータ" source="around" className="py-2 text-[13px] leading-[1.6] text-muted" />;
   if (!state.pois.length) return <p className="py-2 text-[13px] text-muted">歩いて行ける範囲（約1.2km）に、データにある施設がありません。</p>;
   return (
     <div>

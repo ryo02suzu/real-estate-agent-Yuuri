@@ -16,6 +16,7 @@ import { Gauge, Landslide, Liquefaction, Quake, RainCloud, Runner, WavesFill } f
 import { PropertyMap } from "./property-map";
 import { metersText } from "./shared";
 import type { HazardPick, TabProps } from "./types";
+import { RetryButton } from "../retry-button";
 
 const ICONS: Record<HazardPick | "ekijo", ReactNode> = {
   flood: <WavesFill size={19} color="#8ec5ff" />,
@@ -128,6 +129,12 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
               {l}
             </p>
           ))}
+          {/* 読めなかった種類は、その場で読み直せる（読み直すのは読めなかった種類だけ。lib/app/reload.ts） */}
+          {sel?.chip === "読み込めず" && (
+            <p className="mt-[8px]">
+              <RetryButton source="hazard" what={sel.title} tone="glass" />
+            </p>
+          )}
           <p className="mt-[8px] flex flex-wrap items-center gap-x-[8px] gap-y-[4px] leading-none" style={{ fontSize: 10.5, color: G.faint }}>
             {legend.map((c) => (
               <span key={c.label} className="flex items-center gap-[3px]">

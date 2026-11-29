@@ -10,27 +10,33 @@ import { Fact } from "./fact";
 import { ChevronRightIcon, TrainIcon } from "./icons";
 import { Notes } from "./notes";
 import { PoiList, type PoiState } from "./poi-card";
+import { FailNote, RetryButton } from "./retry-button";
 import { Sheet } from "./sheet";
 import { Tabs } from "./tabs";
 import { LOADING } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
-export type StationState = { status: "loading" } | { status: "error" } | { status: "ok"; stations: StationWalk[] };
+/** error の error：読めなかったわけ（失敗の種類と提供元。言い方を分けるのに使う） */
+export type StationState = { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; stations: StationWalk[] };
 
 export function useStations(lat: number, lng: number): StationState {
-  const key = `${lat},${lng}`;
+  // 読み直すと key が変わる（lib/app/reload.ts）
+  const key = useReadKey("stations", `${lat},${lng}`);
   const [state, setState] = useState<{ key: string; value: StationState }>();
   useEffect(() => {
     let alive = true;
     nearestStations(lat, lng)
       .then((stations) => alive && setState({ key, value: { status: "ok", stations } }))
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return state?.key === key ? state.value : LOADING;
+  const value = state?.key === key ? state.value : LOADING;
+  return useReadState("stations", key, value);
 }
 
 /** 「徒歩約11分」か、歩いて行ける範囲に無ければ「直線約3.2km」 */
@@ -103,6 +109,7 @@ export function StationLine({ state, pois, onOpen, tile }: { state: StationState
         {state.status === "ok" && <ChevronRightIcon className="ml-auto h-3.5 w-3.5 shrink-0 text-muted" />}
       </button>
       )}
+      {!tile && state.status === "error" && <RetryButton source="stations" what="最寄り駅" className="self-center" />}
       {state.status === "ok" && !onOpen && (
         <Sheet title={withPois ? "最寄り駅・周辺施設（徒歩の目安）" : "最寄り駅（徒歩の目安）"} open={open} onClose={() => setOpen(false)}>
           {withPois ? (
@@ -159,7 +166,7 @@ export function StationCard({ state }: { state: StationState }) {
         最寄り駅（徒歩の目安）
       </h3>
       {state.status === "loading" && <p className="mt-1 text-[12px] text-muted">確認中…</p>}
-      {state.status === "error" && <p className="mt-1 text-[12px] text-muted">道路のデータを読み込めませんでした。</p>}
+      {state.status === "error" && <FailNote what="最寄り駅" source="stations" className="mt-1 text-[12px] leading-[1.6] text-muted" />}
       {state.status === "ok" && <StationList stations={state.stations} />}
     </section>
   );

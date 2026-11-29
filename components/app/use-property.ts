@@ -25,6 +25,8 @@ import { useZoning } from "../zoning-card";
 import { useLiquefaction, useRireki, useZousei } from "./use-national";
 import { useTriage } from "./use-triage";
 import { LOADING, NONE } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
 export type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -33,7 +35,7 @@ export const DINING_RADIUS = 500;
 
 export type AroundState =
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; error?: NetError }
   | {
       status: "ok";
       /** 種類ごとの最寄り（生活環境の種類と飲食店） */
@@ -49,7 +51,8 @@ const NO_POI_DATA: AroundState = { status: "ok", nearest: [], all: [] };
 
 /** 周辺環境の画面の施設（最寄り・飲食店の数・地図の印） */
 export function useAround(lat: number, lng: number): AroundState {
-  const key = `${lat},${lng}`;
+  // 読み直すと key が変わる（lib/app/reload.ts）
+  const key = useReadKey("around", `${lat},${lng}`);
   const [state, setState] = useState<{ key: string; value: AroundState }>();
   useEffect(() => {
     if (!POI_DATA.url) return;
@@ -63,23 +66,25 @@ export function useAround(lat: number, lng: number): AroundState {
       return { status: "ok", nearest, dining, all } as const;
     })()
       .then((value) => alive && setState({ key, value }))
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  const value = state?.key === key ? state.value : LOADING;
+  const shown = useReadState("around", key, POI_DATA.url ? value : NO_POI_DATA);
   if (!POI_DATA.url) return NO_POI_DATA;
-  return state?.key === key ? state.value : LOADING;
+  return shown;
 }
 
 export type EvacWalk = EvacSite & { walk?: { meters: number; minutes: number } };
-export type EvacState = { status: "loading" } | { status: "error" } | { status: "ok"; sites: EvacWalk[] };
+export type EvacState = { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; sites: EvacWalk[] };
 
 /** 近くの指定緊急避難場所（3つまで・3km 以内）と、道路をたどった徒歩の目安 */
 export function useEvacuation(lat: number, lng: number): EvacState {
-  const key = `${lat},${lng}`;
+  const key = useReadKey("evac", `${lat},${lng}`);
   const [state, setState] = useState<{ key: string; value: EvacState }>();
   useEffect(() => {
     let alive = true;
@@ -98,20 +103,21 @@ export function useEvacuation(lat: number, lng: number): EvacState {
         });
         if (alive) setState({ key, value: { status: "ok", sites: walked } });
       })
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return state?.key === key ? state.value : LOADING;
+  const value = state?.key === key ? state.value : LOADING;
+  return useReadState("evac", key, value);
 }
 
 export type DealsState =
   | { status: "none" }
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; error?: NetError }
   | {
       status: "ok";
       /** 市区町村の名前（「東京都渋谷区」） */
@@ -125,7 +131,7 @@ export type DealsState =
 /** 実際の取引事例（不動産情報ライブラリ）。データがまだ無い（API キーの登録待ち）・データの無い市区町村は none */
 export function useDeals(result: Ok): DealsState {
   const code = DEALS_DATA.url ? dealCity(result.municipality.codes, result.matchedAddress) : undefined;
-  const key = `${code ?? ""}|${result.town}`;
+  const key = useReadKey("deals", `${code ?? ""}|${result.town}`);
   const [state, setState] = useState<{ key: string; value: DealsState }>();
   useEffect(() => {
     if (!code) return;
@@ -136,15 +142,17 @@ export function useDeals(result: Ok): DealsState {
         if (!file) return setState({ key, value: { status: "none" } });
         setState({ key, value: { status: "ok", city: DEALS_DATA.cities[code] ?? "", town: dealsInTown(file.records, result.town), all: file.records } });
       })
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に市区町村と町が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  const value = state?.key === key ? state.value : LOADING;
+  const shown = useReadState("deals", key, code ? value : NONE);
   if (!code) return NONE;
-  return state?.key === key ? state.value : LOADING;
+  return shown;
 }
 
 /** 1つの物件で読むデータすべて */
@@ -176,7 +184,7 @@ export function useProperty(result: Ok) {
     return y && (!y.bcr || !y.far) && landPrice.status === "ok" ? ratioHint(y.name, landPrice.hits) : undefined;
   }, [zoning, landPrice]);
   // この物件で問題になりそうな所と、次にやること（読み込みの状態が変わるたびに出し直す）
-  const triage = useTriage(result, { zoning, parcels, roads, hazard, building, liq, zousei, rireki, ratioRef, townMiss: result.miss });
+  const triage = useTriage(result, { zoning, parcels, roads, hazard, building, liq, zousei, rireki, ratioRef, townMiss: result.miss, landPrice, stations, schools, around, deals, evac });
   return { zoning, parcels, roads, hazard, building, landPrice, landPrice5, schools, stations, around, pois, evac, deals, liq, zousei, rireki, triage };
 }
 

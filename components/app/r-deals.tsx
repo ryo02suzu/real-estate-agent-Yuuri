@@ -14,6 +14,7 @@ import { G, GHead, GNote, GStat, NUM, TILE } from "./g-ui";
 import { HoldHeight } from "./hold-height";
 import { manYen, yen } from "./r-ui";
 import type { TabProps } from "./types";
+import { RetryButton } from "../retry-button";
 
 type KindFilter = "all" | "公示" | "調査";
 const SORTS = ["近い順", "高い順", "安い順"] as const;
@@ -69,7 +70,12 @@ export function DealsSection({ result, data, open }: TabProps) {
         {/* 絞り込みで地点が減っても、一覧の板の大きさは変えない（components/app/hold-height.tsx） */}
         <HoldHeight className="mt-[8px] overflow-hidden rounded-[18px]" style={TILE} resetKey={result.matchedAddress}>
           {lp.status === "loading" && <Msg>地点を確認しています…</Msg>}
-          {lp.status === "error" && <Msg>地価のデータを読み込めませんでした。</Msg>}
+          {lp.status === "error" && (
+            <Msg>
+              地価のデータを読み込めませんでした。
+              <RetryButton source="landPrice" what="地価" tone="glass" className="ml-[8px]" />
+            </Msg>
+          )}
           {lp.status === "ok" && list.length === 0 && <Msg>条件に合う地点がありません。絞り込みを変えてください。</Msg>}
           {list.map((h) => (
             <DealRow key={`${h.kind}|${h.no}`} hit={h} onClick={() => open("deal", all.indexOf(h))} />
@@ -159,6 +165,7 @@ function Transactions({ data, town }: { data: TabProps["data"]; town: string }) 
     return (
       <div className="rounded-[18px] px-[14px] py-[14px]" style={{ ...TILE, fontSize: 13, color: G.sub }}>
         {d.status === "loading" ? "取引事例を読んでいます…" : "取引事例を読み込めませんでした。"}
+        {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="glass" className="ml-[8px]" />}
       </div>
     );
   const base = scope === "town" && d.town.length ? d.town : d.all;

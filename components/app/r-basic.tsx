@@ -25,6 +25,7 @@ import { PropertyMap } from "./property-map";
 import { displayAddress, manYen, pendingText, yen } from "./r-ui";
 import { Expand, ResearchCard } from "./research";
 import { metersText } from "./shared";
+import { RetryButton } from "../retry-button";
 import { statusSummary } from "./status";
 import type { TabProps } from "./types";
 
@@ -105,6 +106,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             }
             sub={bcr || far ? `建ぺい${bcr ?? "―"}・容積${far ?? "―"}` : z ? (z.senbiki ?? "都市計画で確認") : ""}
             onClick={() => go("law")}
+            action={zoning.status === "error" && <RetryButton source="zoning" what="用途地域" tone="glass" />}
           />
           <GCell
             label="地番"
@@ -120,6 +122,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             sub={(lotHint ? <span style={{ color: G.warn }}>{lotHint}</span> : parcelSub) ?? (parcels.status === "ok" ? "" : "謄本・公図はここから")}
             warn={offLot}
             onClick={() => open("parcel")}
+            action={parcels.status === "error" && <RetryButton source="parcels" what="地番" tone="glass" />}
           />
           <GCell
             label={condo ? "敷地全体の面積（図面上）" : "面積（図面上）"}
@@ -132,24 +135,28 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             value={townCenter ? <GFaint>場所を直すと出ます</GFaint> : building.status === "loading" ? <GFaint /> : building.status === "none" ? <GFaint>データなし</GFaint> : building.status === "error" ? <GFaint>読み込めず</GFaint> : hit ? "建物あり" : "建物なし（データ上）"}
             sub={hit ? [usageShort(hit.building.usage) || "用途不明", hit.building.above ? `${hit.building.above}階` : "", hit.building.year ? `${hit.building.year}年` : ""].filter(Boolean).join("・") : building.status === "ok" ? "PLATEAU（国交省）のデータ" : ""}
             onClick={building.status !== "none" ? () => open("building") : undefined}
+            action={building.status === "error" && <RetryButton source="building" what="建物" tone="glass" />}
           />
           <GCell
             label="最寄り駅"
             value={stations.status === "loading" ? <GFaint /> : st ? `${st.name}駅` : <GFaint>{stations.status === "error" ? "読み込めず" : "近くに駅なし"}</GFaint>}
             sub={st ? (st.routed ? `徒歩${st.minutes}分・${metersText(st.meters)}` : `直線${metersText(st.straight)}`) : ""}
             onClick={() => open("stations")}
+            action={stations.status === "error" && <RetryButton source="stations" what="最寄り駅" tone="glass" />}
           />
           <GCell
             label="小学校区"
             value={schools.status === "loading" ? <GFaint /> : school ? schoolLabel(school) : <GFaint>{schools.status === "error" ? "読み込めず" : "データなし"}</GFaint>}
             sub={school ? (school.walk ? `徒歩${school.walk.minutes}分` : school.owner ? `${school.owner}立` : "小学校区") : schoolWhy ? schoolGapShort(schoolWhy, result.municipality.name) : ""}
             onClick={schools.status === "ok" || schools.status === "none" ? () => open("schools") : undefined}
+            action={schools.status === "error" && <RetryButton source="schools" what="学区" tone="glass" />}
           />
         </div>
       </section>
 
       {/* 土地の参考価格（いちばん近い地価公示・地価調査の地点） */}
-      <GCard onClick={() => go("price")} className="flex items-center gap-[12px] px-[13px]" style={{ minHeight: 58 }}>
+      {/* 読めなかったときは、札の中の「読み直す」で読み直す（札を押しても相場のタブに行かない。ボタンの中にボタンは置けない） */}
+      <GCard onClick={landPrice.status === "error" ? undefined : () => go("price")} className="flex items-center gap-[12px] px-[13px]" style={{ minHeight: 58 }}>
         <span className="flex shrink-0 items-center justify-center rounded-[12px]" style={{ width: 36, height: 36, background: "rgba(255,201,74,0.14)" }}>
           <CoinStack size={20} color={G.gold} />
         </span>
@@ -173,12 +180,12 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             </span>
           )}
         </span>
-        <ChevronRight size={18} strokeWidth={1.8} absoluteStrokeWidth color={G.chevron} className="shrink-0" />
+        {landPrice.status === "error" ? <RetryButton source="landPrice" what="地価" tone="glass" /> : <ChevronRight size={18} strokeWidth={1.8} absoluteStrokeWidth color={G.chevron} className="shrink-0" />}
       </GCard>
 
       <NeighborsCard data={data} open={open} has3d={has3d} neighbors={neighbors} setNeighbors={setNeighbors} pick={pick} motion={motion} />
 
-      <ResearchCard statuses={statuses} summary={statusSummary(statuses)} onTopic={record} />
+      <ResearchCard statuses={statuses} summary={statusSummary(statuses)} onTopic={record} failed={data.triage.failed.length} />
 
       <div className="flex gap-[8px]">
         <GPill onClick={() => expand()} icon={<MapIcon size={15} strokeWidth={1.8} absoluteStrokeWidth />} className="flex-1 justify-center">

@@ -15,28 +15,38 @@ import { rirekiAt, type RirekiRecord } from "@/lib/roadmap/rireki";
 import type { StationWalk } from "@/lib/roadmap/walk";
 import { zouseiAt, type Zousei } from "@/lib/roadmap/zousei";
 import { LOADING, NONE } from "@/lib/app/load-state";
+import { useReadKey, useReadState } from "@/lib/app/reload";
+import { netErrorOf, type NetError } from "@/lib/net";
 
-/** 読み込みの状態。none はデータがまだ無い（取り込み前） */
-export type Loaded<T> = { status: "none" } | { status: "loading" } | { status: "error" } | { status: "ok"; value: T };
+/** 読み込みの状態。none はデータがまだ無い（取り込み前）。error の error は読めなかったわけ */
+export type Loaded<T> = { status: "none" } | { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; value: T };
 
-/** key が変わるたびに run を読み直す（読み終わる前に key が変われば、古い結果は捨てる） */
-function useLoaded<T>(data: NationalKey | NationalKey[], key: string | null, run: () => Promise<T>): Loaded<T> {
+/**
+ * key が変わるたびに run を読み直す（読み終わる前に key が変われば、古い結果は捨てる）。読み直しの種類（lib/app/reload.ts）は
+ * データの名前（「liq」など）
+ */
+function useLoaded<T>(data: NationalKey | NationalKey[], base: string | null, run: () => Promise<T>): Loaded<T> {
   const ready = (Array.isArray(data) ? data : [data]).every(hasNational);
+  const source = Array.isArray(data) ? data.join("+") : data;
+  const read = useReadKey(source, base ?? "");
+  const key = base === null ? null : read;
   const [state, setState] = useState<{ key: string; value: Loaded<T> }>();
   useEffect(() => {
     if (!ready || key === null) return;
     let alive = true;
     run()
       .then((value) => alive && setState({ key, value: { status: "ok", value } }))
-      .catch(() => alive && setState({ key, value: { status: "error" } }));
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に読むものが入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready]);
+  const value = state?.key === key ? state.value : LOADING;
+  const shown = useReadState(source, read, !ready || key === null ? NONE : value);
   if (!ready || key === null) return NONE;
-  return state?.key === key ? state.value : LOADING;
+  return shown;
 }
 
 /** 液状化の発生傾向（null はデータの無い所：海・関東の外） */
