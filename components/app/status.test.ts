@@ -112,7 +112,7 @@ describe("住所のコピー（2026-11-28）", () => {
 describe("調査の状況の、読めなかった行の「読み直す」（2026-11-29）", () => {
   const m = findMunicipality("13113")!;
   const result = { status: "ok", lat: 35.6629, lng: 139.6994, matchedAddress: "東京都渋谷区神南一丁目１９番１１号", town: "神南一丁目", approximate: false, municipality: m, links: buildLinks(m, 35.6629, 139.6994), contact: resolveContact(m, "13113") } as Parameters<typeof topicStatuses>[0];
-  const failedAll = { roads: { status: "error" }, zoning: { status: "error" }, hazard: { status: "error" }, around: { status: "ok", nearest: [], all: [] }, stations: { status: "error" }, parcels: { status: "error" }, triage: { issues: [], actions: [], pending: [], failed: [], headline: "" } } as unknown as PropertyData;
+  const failedAll = { roads: { status: "error" }, zoning: { status: "error" }, hazard: { status: "error" }, around: { status: "ok", nearest: [], all: [] }, stations: { status: "error" }, parcels: { status: "error" }, building: { status: "none" }, triage: { issues: [], actions: [], pending: [], failed: [], headline: "" } } as unknown as PropertyData;
 
   it("読めなかった行は、読み直すデータの種類を持つ（行の横・確認の記録の「読み直す」）", () => {
     const s = topicStatuses(result, failedAll, undefined);
@@ -180,6 +180,24 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     expect(s.chip).toBe("読み込めず");
     expect(s.value).not.toContain("近くに駅なし");
     expect(s.value).toContain("駅");
+  });
+
+  it("建築の注意点の行：一緒に読む区域・建物のデータを読めていないときは、要注意が 0 でも「要注意 0」と言わず「要注意 —」（見出しと同じ。戸田市役所で盛土規制法などを読めないとき）", () => {
+    const check = { id: "law-partial", level: "check", topic: "law", title: "法令の区域の一部（盛土規制法の区域、砂防指定地など、自然公園・農振・森林）を読めなかった", detail: "" };
+    const warn = { id: "morido", level: "warn", topic: "law", title: "宅地造成等工事規制区域", detail: "" };
+    const law = (zoning: object, issues: object[], building: object = { status: "none" }) =>
+      topicStatuses(result, { ...failedAll, zoning, building, triage: { ...failedAll.triage, issues } } as unknown as PropertyData, undefined).find((x) => x.topic === "law")!;
+    const zoningOk = { status: "ok", zoning: { youto: [], youtoNear: [], tokei: true, jyuntoshi: false, koudoti: false, others: [] } };
+    const partly = { ...zoningOk, failed: ["盛土規制法の区域", "砂防指定地など", "自然公園・農振・森林"] };
+    expect(law(partly, [check]).value).toBe("盛土規制法の区域、砂防指定地など、自然公園・農振・森林のデータを読み込めませんでした。要注意 —・要確認 1");
+    // 要注意が見つかっていれば数を出す
+    expect(law(partly, [warn, check]).value).toContain("。要注意 1・要確認 1");
+    // 建物（旧耐震の印）を読めない・読んでいる間も同じ。注意が 1 つも無ければ「見つかった注意はありません」と言い切らない
+    expect(law(zoningOk, [check], { status: "error" }).value).toMatch(/^要注意 —・要確認 1：/);
+    expect(law(zoningOk, [], { status: "loading" }).value).toBe("読めたデータでは注意は見つかっていません");
+    // 全部読めていれば今までどおり
+    expect(law(zoningOk, [check]).value).toMatch(/^要注意 0・要確認 1：/);
+    expect(law(zoningOk, []).value).toBe("データで見つかった注意はありません");
   });
 });
 

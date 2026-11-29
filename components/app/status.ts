@@ -112,15 +112,25 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
   }
   // 建築の注意点（区域・埋蔵文化財・上下水道）
   {
-    const { zoning, triage } = data;
+    const { zoning, triage, building } = data;
     const issues = triage.issues.filter((i) => i.topic === "law" || i.topic === "building" || i.topic === "utility");
     const warn = issues.filter((i) => i.level === "warn").length;
+    // 読めなかった・まだ読んでいるデータ（一緒に読む区域・建物）があるときは、要注意が 0 でも「0」と言わない（見出しの「要注意 —」と同じ。
+    // 前は盛土規制法などの区域を読めなくても「要注意 0」と出ていた）
+    const buildingUnread = building.status === "loading" || building.status === "error";
+    const warnN = (unread: boolean) => (!warn && unread ? "—" : String(warn));
     const hint = "区域の該当を担当課で確認 → 上下水道・ガスは台帳で";
     if (zoning.status === "loading") push("law", { status: "loading", chip: WAIT_CHIP, value: waitText(zoning, offline, "区域のデータを読み込んでいます…"), hint });
     else if (zoning.status === "error") push("law", { status: "failed", chip: FAILED_CHIP, value: failText("区域のデータ", zoning.error), ...failNext(zoning.error, "担当課で確認", ["zoning"]) });
     else if (zoning.status === "ok" && zoning.failed?.length)
-      push("law", { status: "failed", chip: "一部読めず", value: `${itemList(zoning.failed)}のデータを読み込めませんでした${issues.length ? `。要注意 ${warn}・要確認 ${issues.length - warn}` : ""}`, hint: "読み直すか、担当課で確認", retry: ["zoning"] });
-    else push("law", { status: "auto", chip: "取得済み", value: issues.length ? `要注意 ${warn}・要確認 ${issues.length - warn}：${issues.slice(0, 2).map((i) => i.title).join("・")}` : "データで見つかった注意はありません", hint });
+      push("law", { status: "failed", chip: "一部読めず", value: `${itemList(zoning.failed)}のデータを読み込めませんでした${issues.length ? `。要注意 ${warnN(true)}・要確認 ${issues.length - warn}` : ""}`, hint: "読み直すか、担当課で確認", retry: ["zoning"] });
+    else
+      push("law", {
+        status: "auto",
+        chip: "取得済み",
+        value: issues.length ? `要注意 ${warnN(buildingUnread)}・要確認 ${issues.length - warn}：${issues.slice(0, 2).map((i) => i.title).join("・")}` : buildingUnread ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません",
+        hint,
+      });
   }
   // ハザード
   {

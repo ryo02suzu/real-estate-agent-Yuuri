@@ -715,6 +715,12 @@ const PENDING_LABELS: [keyof TriageInput, string][] = [
   ["evac", "避難場所"],
 ];
 
+/**
+ * 要注意の数の字（見出し・スマホの要注意点の画面の札）。読み込み中・読めなかったデータ（unread）があるときは、要注意が 0 でも
+ * 「0件」と言い切らず「要注意 —」
+ */
+export const warnCountText = (warns: number, unread: boolean): string => (!warns && unread ? "要注意 —" : `要注意 ${warns}件`);
+
 /** 読んだデータから、要注意・要確認と次にやることを出す */
 export function triageOf(input: TriageInput): Triage {
   const { result } = input;
@@ -794,7 +800,7 @@ export function triageOf(input: TriageInput): Triage {
   const warns = issues.filter((i) => i.level === "warn").length;
   const checks = issues.length - warns;
   // 読めていないものがあるときは、要注意が 0 でも「0」と言い切らない（読めなかったデータの数を添える）
-  const warnText = !warns && (pending.length || failed.length) ? "要注意 —" : `要注意 ${warns}件`;
+  const warnText = warnCountText(warns, pending.length + failed.length > 0);
   const notes = [pending.length && "読み込み中あり", failed.length && `読み込めず ${failed.length}件`].filter(Boolean);
   const headline = pending.length && !issues.length ? "読み込み中" : `${warnText}・要確認 ${checks}件${notes.length ? `（${notes.join("・")}）` : ""}`;
   return { issues, actions: buildActions(input, issues), pending, failed, headline };

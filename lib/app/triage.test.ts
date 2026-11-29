@@ -4,7 +4,7 @@ import type { HazardReport } from "../roadmap/hazard";
 import { HAZARDS } from "../roadmap/hazard";
 import type { Parcel } from "../roadmap/parcel";
 import type { Zoning, ZoningStatus } from "../roadmap/zoning";
-import { triageLines, triageOf, type TriageInput } from "./triage";
+import { triageLines, triageOf, warnCountText, type TriageInput } from "./triage";
 
 const m = findMunicipality("13113")!; // 渋谷区
 const base = {
@@ -169,6 +169,10 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.issues.some((i) => i.level === "warn")).toBe(false);
     expect(t.headline).toMatch(/^要注意 —・要確認 \d+件（読み込めず 2件）$/);
     expect(triageLines(t)[0]).toContain("要注意 —");
+    // 同じ字をスマホの要注意点と次にやることの画面の札にも使う（前は洪水を読めなくても「要注意 0件」）
+    expect(warnCountText(0, true)).toBe("要注意 —");
+    expect(warnCountText(2, true)).toBe("要注意 2件");
+    expect(warnCountText(0, false)).toBe("要注意 0件");
   });
 
   it("注意が 1 つも無くても、読めなかったデータがあれば「データで見つかった注意はありません」と言わない（読めた分だけの話と書く。見直しの 2）", () => {

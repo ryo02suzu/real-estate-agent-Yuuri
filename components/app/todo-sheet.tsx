@@ -32,7 +32,7 @@ import { buildTodo, defaultMethod, fieldValue, mergeNote, RESULT_FIELDS, resultC
 import { useMapOpened } from "@/lib/app/map-visit";
 import { docText } from "@/lib/app/doc";
 import { todoDoc } from "@/lib/app/report";
-import { TRIAGE_NOTE, type Action, type Issue, type Triage } from "@/lib/app/triage";
+import { TRIAGE_NOTE, warnCountText, type Action, type Issue, type Triage } from "@/lib/app/triage";
 import { METHODS, writeRecord, type Method, type PropertyRecords } from "@/lib/records";
 import { Sheet } from "../sheet";
 import { useCopy } from "../use-copy";
@@ -388,7 +388,8 @@ function Summary({
             {(["warn", "check"] as const).map((l) => (
               <span key={l} className="inline-flex h-[24px] items-center gap-1.5 rounded-full bg-white/12 px-2.5">
                 <span className="size-[7px] rounded-full" style={{ background: LEVEL[l].onNavy }} />
-                {LEVEL[l].label} {l === "warn" ? warns : checks}件
+                {/* 読み込み中・読めなかったデータがあるときは、要注意が 0 でも「0件」と言い切らない（概要の「要注意 —」と同じ。前は洪水を読めなくても「要注意 0件」） */}
+                {l === "warn" ? warnCountText(warns, pending.length + failed.length > 0) : `${LEVEL[l].label} ${checks}件`}
               </span>
             ))}
           </div>
