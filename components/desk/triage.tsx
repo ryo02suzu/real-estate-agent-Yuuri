@@ -63,9 +63,11 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
           ))}
         </div>
       ) : (
+        // 読めなかったデータがあるときは「要注意はありません」と言わない（見出しの「要注意 —」と同じ。前は洪水のタイルを読めなくても
+        // 「注意する点は見つかっていません」と出ていた）
         <p className="desk-empty py-4">
-          <b>{triage.pending.length ? "読み込んでいます" : "要注意はありません"}</b>
-          {triage.pending.length ? "読み込みが終わると、ここに出ます。" : "データで分かる範囲では、注意する点は見つかっていません。"}
+          <b>{triage.pending.length ? "読み込んでいます" : triage.failed.length ? "読めなかったデータがあります" : "要注意はありません"}</b>
+          {triage.pending.length ? "読み込みが終わると、ここに出ます。" : triage.failed.length ? "読めたデータでは見つかっていません。読み直すと、ここに出ることがあります。" : "データで分かる範囲では、注意する点は見つかっていません。"}
         </p>
       )}
       <p className="desk-datehead mt-4">要確認（自分で確かめること）</p>

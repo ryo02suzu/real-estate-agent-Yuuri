@@ -781,7 +781,8 @@ export function triageLines(t: Triage, done: ReadonlySet<string> = new Set(), ex
   // 見出しのすぐ下に、読み込み中だった項目と読めなかったデータ（そのデータの注意は下に無い）
   for (const l of unreadLines(t)) lines.push(`・${l}`);
   for (const i of t.issues) lines.push(`${i.level === "warn" ? "▲" : "・"}${i.title}${i.confirm ? `（${i.confirm}）` : ""}`);
-  if (!t.issues.length && !t.pending.length) lines.push("・データで見つかった注意はありません（確かめる所は下の「次にやること」）");
+  // 読めなかったデータがあるときは「データで見つかった注意はありません」と言わない（読めた分だけの話と書く）
+  if (!t.issues.length && !t.pending.length) lines.push(`・${t.failed.length ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません"}（確かめる所は下の「次にやること」）`);
   lines.push("【次にやること】");
   for (const a of t.actions) lines.push(`${done.has(a.id) ? "☑" : "□"}${a.title}：${a.where}${a.phone ? ` ${a.phone}` : ""}`, ...a.what.map((w) => `  ・${w}`), ...(extra?.(a) ?? []));
   return lines;

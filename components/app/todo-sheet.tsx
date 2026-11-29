@@ -250,13 +250,14 @@ function TodoBody({ result, triage, done, onToggle, pid, label, records, onRecor
             <span
               className="flex size-12 items-center justify-center rounded-full"
               style={{
-                background: triage.pending.length ? "#eef2f7" : STATUS.confirmed.bg,
-                color: triage.pending.length ? NAVY : GREEN,
+                background: triage.pending.length || triage.failed.length ? "#eef2f7" : STATUS.confirmed.bg,
+                color: triage.pending.length || triage.failed.length ? NAVY : GREEN,
               }}
             >
-              {triage.pending.length ? <span className="td-spin size-5 rounded-full border-2 border-[#133664]/25 border-t-[#133664]" /> : <Check size={22} strokeWidth={3} />}
+              {/* 読めなかったデータがあるときは、緑の印で「注意はありません」と言わない（PC の要注意点の画面と同じ） */}
+              {triage.pending.length ? <span className="td-spin size-5 rounded-full border-2 border-[#133664]/25 border-t-[#133664]" /> : triage.failed.length ? <CircleHelp size={22} strokeWidth={2.4} /> : <Check size={22} strokeWidth={3} />}
             </span>
-            <p className="mt-3 text-[15px] font-semibold">{triage.pending.length ? `${itemList(triage.pending)}を読み込んでいます` : "データで見つかった注意はありません"}</p>
+            <p className="mt-3 text-[15px] font-semibold">{triage.pending.length ? `${itemList(triage.pending)}を読み込んでいます` : triage.failed.length ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません"}</p>
             <p className="mt-1 text-[13px] leading-[1.6] text-muted">確かめる所は「次にやること」にまとめています。</p>
           </div>
         ) : (

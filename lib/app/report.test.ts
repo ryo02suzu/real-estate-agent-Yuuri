@@ -299,6 +299,11 @@ describe("重説の下書き（スマホの形）", () => {
 
 describe("要注意点と次にやること（スマホの一覧のコピー）", () => {
   const t = docText(todoDoc(result, triage, new Set(["legal"]), day, (a) => (a.id === "road" ? ["42条2項", "幅員 3.6m"] : [])));
+  it("注意が 1 つも無くても、読めなかったデータがあれば「見つかった注意はありません」と言い切らない（見直しの 2）", () => {
+    const empty: Triage = { issues: [], actions: [], pending: [], failed: ["最寄り駅"], headline: "要注意 —・要確認 0件（読み込めず 1件）" };
+    expect(docText(todoDoc(result, empty, new Set(), day))).toContain("・読めたデータでは注意は見つかっていません（下の「次にやること」は確かめてください）");
+    expect(docText(todoDoc(result, { ...empty, failed: [], headline: "要注意 0件・要確認 0件" }, new Set(), day))).toContain("・データで見つかった注意はありません（下の「次にやること」は確かめてください）");
+  });
   it("ほかの書類と同じ形：題・物件・作成日、■ 要注意点、■ 次にやること（☑ 済み）、確かめた結果、注意", () => {
     expect(t.startsWith("【要注意点と次にやること】\n物件：東京都千代田区三番町2-1 地番 2-1\n作成日：2026年11月3日")).toBe(true);
     expect(t).toContain("■ 要注意点（要注意 1件・要確認 1件）\n▲ 洪水の浸水想定区域（0.5〜3m）\n　※市区町村のハザードマップで確認");

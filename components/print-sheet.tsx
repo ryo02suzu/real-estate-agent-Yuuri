@@ -651,7 +651,7 @@ function TriageBlock({ triage, done }: { triage: Triage; done: Set<string> }) {
             ))}
           </ul>
         ) : (
-          !triage.pending.length && <p className="text-[10.5px] text-[#7a6a55]">データで見つかった注意はありません</p>
+          !triage.pending.length && <p className="text-[10.5px] text-[#7a6a55]">{triage.failed.length ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません"}</p>
         )}
       </div>
       <div className="min-w-0 flex-1">

@@ -89,7 +89,8 @@ function issueItems(triage: Triage, withNote: boolean): DocItem[] {
   // いちばん上に、読み込み中だった項目と読めなかったデータ（そのデータは下に無い。「注意なし」と読ませない）
   const items: DocItem[] = unreadLines(triage).map((text) => ({ text, tone: "check" }));
   if (triage.issues.length) items.push(...triage.issues.map((i): DocItem => ({ text: i.title, tone: i.level === "warn" ? "warn" : "check", note: withNote && i.confirm ? confirmText(i.confirm) : undefined })));
-  else if (!triage.pending.length) items.push({ text: "データで見つかった注意はありません（下の「次にやること」は確かめてください）" });
+  // 読めなかったデータがあるときは、読めた分だけの話と書く（「見つかった注意はありません」と言い切らない）
+  else if (!triage.pending.length) items.push({ text: `${triage.failed.length ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません"}（下の「次にやること」は確かめてください）` });
   return items;
 }
 

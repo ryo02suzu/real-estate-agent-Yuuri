@@ -66,7 +66,7 @@ export function TriageBody({ result, triage }: { result: Ok; triage: Triage }) {
             <RetryAllButton count={triage.failed.length} className="ml-1 align-middle" />
           </p>
         )}
-        {!triage.issues.length && !triage.pending.length && <p className="mt-1 text-[11.5px] text-muted">データで見つかった注意はありません。確かめる所は下の「次にやること」です。</p>}
+        {!triage.issues.length && !triage.pending.length && <p className="mt-1 text-[11.5px] text-muted">{triage.failed.length ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません"}。確かめる所は下の「次にやること」です。</p>}
         {warns.length > 0 && (
           <ul className="mt-1.5 space-y-1.5 dense:space-y-1">
             {warns.map((i) => (

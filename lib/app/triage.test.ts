@@ -171,6 +171,12 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(triageLines(t)[0]).toContain("要注意 —");
   });
 
+  it("注意が 1 つも無くても、読めなかったデータがあれば「データで見つかった注意はありません」と言わない（読めた分だけの話と書く。見直しの 2）", () => {
+    const none = { issues: [], actions: [], pending: [], headline: "要注意 —・要確認 0件（読み込めず 1件）" };
+    expect(triageLines({ ...none, failed: ["最寄り駅"] })).toContain("・読めたデータでは注意は見つかっていません（確かめる所は下の「次にやること」）");
+    expect(triageLines({ ...none, failed: [], headline: "要注意 0件・要確認 0件" })).toContain("・データで見つかった注意はありません（確かめる所は下の「次にやること」）");
+  });
+
   it("市区町村のハザードマップのページの一覧を読めなかったときも、読めなかったデータに入れる（コピー・書類で黙って国の一覧にしない）", () => {
     const t = triageOf(loaded({ hazard: { status: "ok", report, maps: {}, muniCd: "13113", mapsUnread: true } }));
     expect(t.failed).toEqual(["市区町村のハザードマップのページの一覧"]);
