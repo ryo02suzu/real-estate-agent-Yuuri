@@ -72,6 +72,14 @@ export const BORDER_M = 15;
 /** 都市計画道路の中心線がこれより近いと出す（計画幅員はデータに無い。幅の広い道路でも半分が 20m 前後） */
 export const ROAD_M = 30;
 
+/**
+ * 地点が都市計画道路の計画線（都市計画施設の区域）の中にあるかもしれない、と言える中心線までの距離（m）。計画幅員がデータにあれば
+ * その半分より近いとき。今のタイルは都市計画道路の幅を持たない（scripts/zoning-tiles/build.py は都市計画道路の属性を入れない）ので、
+ * 中心線から 6m 以内（幅 12m の道路の半分。2026-11-29 の決め）。どちらもデータの位置での話で、計画線の位置は都市計画の担当で確かめる
+ */
+export const PLAN_ROAD_IN_M = 6;
+export const planRoadInside = (distance: number, width?: number): boolean => (width ? distance < width / 2 : distance <= PLAN_ROAD_IN_M);
+
 /** 地区・区域の種類の名前（画面に出す順） */
 export const OTHER_LABELS: [ZoningLayer, string][] = [
   ["chikukei", "地区計画"],

@@ -27,7 +27,7 @@ import { suidoFor } from "../roadmap/suido";
 import { TOCHI_CREDIT, tochiCheck, tochiLine, type Tochi } from "../roadmap/tochi";
 import { contactName, noContactText, UTILITIES_CHECKED, utilitiesFor } from "../roadmap/utilities";
 import { ROAD_CREDIT, STATION_CREDIT, stationLine, type StationWalk } from "../roadmap/walk";
-import { zoningRows, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { planRoadInside, zoningRows, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import { ZONING_CREDIT } from "../roadmap/zoning-data";
 import { RECORD_ITEMS, RECORD_TOPICS, type PropertyRecords } from "../records";
 import { compactParcels, half, jaDate, type Doc, type DocItem, type DocSection } from "./doc";
@@ -177,16 +177,17 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     for (const r of zr) {
       if (["区域", "用途地域", "建ぺい率・容積率", "防火・準防火", "高度地区"].includes(r.label) && !full) continue;
       if (!full && !r.warn) continue;
-      // 都市計画道路・用途地域の境目は近いだけ（データの位置の誤差の内）なので、要注意（▲）ではなく要確認（要注意点と同じ分け方）
-      const near = r.label === "都市計画道路" || r.label === "用途地域の境目";
+      // 要注意点と同じ分け方：用途地域の境目（データの位置の誤差の内）と、中心線から 6m より先の都市計画道路は要確認。6m 以内は
+      // 計画線の中の可能性があるので要注意（▲）
+      const near = r.label === "用途地域の境目" || (r.label === "都市計画道路" && !(zoning.zoning.road !== undefined && planRoadInside(zoning.zoning.road)));
       items.push({ label: r.label, text: half(r.value), tone: near ? "check" : r.warn ? "warn" : r.value === "データなし" ? "check" : undefined });
     }
     if (zoning.st?.asOf && full) items.push({ label: "データの時点", text: `${zoning.st.city}：${zoning.st.asOf}` });
     if (zoning.morido) {
       const line = moridoLine(zoning.morido);
       const inArea = !/区域外/.test(line);
-      // 盛土規制法の区域は広い範囲の一律の指定なので要確認（要注意点と同じ分け方）
-      if (full || inArea) items.push({ label: "盛土規制法", text: line, tone: inArea ? "check" : undefined });
+      // 盛土規制法の区域の中は要注意（要注意点と同じ分け方）
+      if (full || inArea) items.push({ label: "盛土規制法", text: line, tone: inArea ? "warn" : undefined });
     }
     if (zoning.hourei) {
       const inArea = zoning.hourei.hits.length > 0;

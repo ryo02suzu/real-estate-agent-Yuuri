@@ -104,6 +104,15 @@ export function moridoNote(authority: string): string {
   return `国のデータ（${SOURCE.asOf}時点）の概略の区域。重要事項説明には${authority}の資料で確認`;
 }
 
+/**
+ * 区域の中の工事の決まりの一文（要注意点・スマホの建築時の注意点）。e-Gov の法令の本文（宅地造成及び特定盛土等規制法）で確かめた：
+ * 宅地造成等工事規制区域は工事に知事の許可（12条1項）、特定盛土等規制区域は工事の 30 日前までに届出（27条1項）で、大きな規模の
+ * 工事は許可（30条1項）。どれも政令で決めた規模・種類の工事だけなので「ことがあります」
+ */
+export function moridoRule(kind: MoridoKind): string {
+  return kind === "宅地造成等工事規制区域" ? "盛土・切土などの工事には許可が要ることがあります（盛土規制法12条）。" : "盛土・切土などの工事には届出か許可が要ることがあります（盛土規制法27条・30条）。";
+}
+
 /** 区域の1行（「宅地造成等工事規制区域」「区域外（国のデータ）」） */
 export function moridoValue(m: Morido): string {
   return m.area ? m.area.kind : "区域外（国のデータ）";

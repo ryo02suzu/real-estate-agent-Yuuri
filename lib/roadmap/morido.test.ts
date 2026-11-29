@@ -2,7 +2,7 @@ import { open } from "node:fs/promises";
 import type { Source } from "pmtiles";
 import { describe, expect, it } from "vitest";
 import SRC from "./data/morido-source.json";
-import { MORIDO_ZOOM, moridoAt, moridoAuthority, moridoDate, moridoDetail, moridoLine, moridoLink, moridoValue, type MoridoArea } from "./morido";
+import { MORIDO_ZOOM, moridoAt, moridoAuthority, moridoDate, moridoDetail, moridoLine, moridoLink, moridoRule, moridoValue, type MoridoArea } from "./morido";
 import { moridoTileSource } from "./morido-tiles";
 import { tileOf, type LngLat } from "./parcel";
 
@@ -76,6 +76,13 @@ const fileSource = (path: string): Source => ({
       await fh.close();
     }
   },
+});
+
+describe("区域の中の工事の決まり（e-Gov の本文で確かめた条文）", () => {
+  it("宅地造成等工事規制区域は許可（12条）、特定盛土等規制区域は届出か許可（27条・30条）。どちらも規模で決まるので「ことがあります」", () => {
+    expect(moridoRule("宅地造成等工事規制区域")).toBe("盛土・切土などの工事には許可が要ることがあります（盛土規制法12条）。");
+    expect(moridoRule("特定盛土等規制区域")).toBe("盛土・切土などの工事には届出か許可が要ることがあります（盛土規制法27条・30条）。");
+  });
 });
 
 describe("アプリに入っている盛土規制法の区域のタイル", () => {

@@ -6,6 +6,7 @@ import { ALL_PREF_NAMES, PREF_NAMES } from "./regions";
 import {
   noneLabel,
   noYoutoSummary,
+  planRoadInside,
   ratioLabel,
   statusFor,
   youtoShort,
@@ -158,6 +159,13 @@ describe("表示の言い方", () => {
   it("建ぺい率・容積率", () => {
     expect(ratioLabel({ name: "", code: 1, bcr: 50, far: 100 })).toBe("建ぺい率50%・容積率100%");
     expect(ratioLabel({ name: "", code: 1 })).toBeUndefined();
+  });
+
+  it("都市計画道路の計画線の中の可能性：計画幅員が無ければ中心線から 6m 以内、あれば幅の半分より近いとき（2026-11-29 の決め）", () => {
+    expect([1.2, 6, 6.4, 23.6].map((d) => planRoadInside(d))).toEqual([true, true, false, false]);
+    expect(planRoadInside(7.9, 16)).toBe(true);
+    expect(planRoadInside(8, 16)).toBe(false);
+    expect(planRoadInside(5, 8)).toBe(false);
   });
 });
 

@@ -3,13 +3,14 @@
 // 分からず確かめないといけない所（要確認）を拾い、確かめる窓口ごとに「何を・どこで・どうやって」をまとめる。
 // どれも参考で、法令の判断（再建築の可否など）はしない。画面の見た目は持たず（文字と並びだけ）、スマホ・PC・共有の文・印刷から同じものを使う
 //
-// 要注意と要確認の分け方（2026-11-29。docs/features.md の 44・201）：
-// - 要注意：データで、地点がその区域・条件の「中」にあり、その地域のふつうの土地より重い建築・取引の制限か、体の危険があるもの
-//   （市街化調整区域・建築基準法の道路でない可能性・2項道路・幅員4m未満・浸水0.5m以上・家屋倒壊等・浸水継続3日以上・土砂災害の区域・
-//   液状化しやすい・大規模盛土造成地の中・筆界未定・旧耐震・下水道なし・地区計画・砂防など・自然公園の特別地域・農用地区域・保安林）
-// - 要確認：データの線・境目の近く（データの位置の誤差の内。都市計画道路・用途地域の境目・浸水や土砂災害の区域の近く）、広い範囲に
-//   一律にかかる指定で重要事項説明で確かめるもの（防火地域・盛土規制法の区域）、データが無い・参考のもの
-// 毎日のように出る指定を要注意にすると、赤い数が読まれなくなり、本当の注意も見落とされる（D9）
+// 要注意と要確認の分け方（docs/features.md の 44 の決め。201 の B に書いた）：
+// - 要注意：データで、地点に制限・危険が見つかったもの（地点がその区域・条件の中）。市街化調整区域・建築基準法の道路でない可能性・
+//   2項道路・幅員4m未満・防火地域・都市計画道路の計画線の中の可能性（中心線から 6m 以内。zoning.ts の planRoadInside）・地区計画・
+//   盛土規制法の区域・砂防など・自然公園の特別地域・農用地区域・保安林・浸水0.5m以上・家屋倒壊等・浸水継続3日以上・土砂災害の区域・
+//   液状化しやすい・大規模盛土造成地の中・筆界未定・旧耐震・下水道なし
+// - 要確認：データが無い・参考のもの・データの位置の誤差の内のもの。都市計画道路が近い（6m より先）・用途地域の境目・浸水・土砂災害・
+//   家屋倒壊等の区域の近く・浅い浸水（0.5m未満）・データの無い種類・読めなかったデータ・筆や場所の確かさなど
+// （2026-11-29 のパッケージ 3 で防火地域・盛土規制法の区域・都市計画道路を要確認にしたが、44 の決めと合わないので戻した）
 import { deptLabel } from "../roadmap/dept";
 import { ASK, BRING } from "../inquiry";
 import type { LookupResult } from "../roadmap";
@@ -19,7 +20,7 @@ import { failedHazardNames, groupHazardMaps, hazardNames, HAZARD_MAP_LABELS, HAZ
 import { HOUREI_LAWS, houreiGroups, houreiOffice, houreiOfficeAll, PREF_NAMES, type Hourei, type HoureiKind } from "../roadmap/hourei";
 import { isekiFor } from "../roadmap/iseki";
 import type { Liquefaction } from "../roadmap/liquefaction";
-import { moridoAuthority, type Morido } from "../roadmap/morido";
+import { moridoAuthority, moridoRule, type Morido } from "../roadmap/morido";
 import { chibanLabel, estimatedMisplacedText, hasPieceMark, isLotChiban, KOZU_PLAIN, kuikiLabel, kuikiLabelFrom, neighborList, pointName, registryChiban, roadLikeLot, type Parcel } from "../roadmap/parcel";
 import { PARCEL_DATA } from "../roadmap/parcel-data";
 import { awayNote, elsewhereNote } from "../roadmap/parcel-sub";
@@ -28,7 +29,7 @@ import { roadShort, type NearbyRoad } from "../roadmap/road-read";
 import { suidoFor } from "../roadmap/suido";
 import { tochiCheck, type Tochi } from "../roadmap/tochi";
 import { contactName, NO_CITY_GAS, NO_SEWER, utilitiesFor, type UtilityContact } from "../roadmap/utilities";
-import { youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { planRoadInside, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import type { Zousei } from "../roadmap/zousei";
 import { roadNarrowerThan4 } from "./legal";
 import { LAW_PARTS, unreadLines } from "./load-words";
@@ -278,10 +279,17 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
     });
   if (!z.tokei && !z.jyuntoshi && (st && flag("tokei") === 1))
     out.push({ id: "outside", level: "check", topic: "zoning", title: "都市計画区域の外", detail: "接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので、接道・建築確認の扱いを市町村で確かめてください。", confirm: "市の建築・都市計画の担当で" });
-  // 都市計画道路：データは中心線（30m 以内。整備済みの道路も含み、計画幅員は無い）なので、近いだけで要確認。計画線（都市計画施設の
-  // 区域）の中に建てるには許可が要る（都市計画法53条1項。e-Gov で確認）
-  if (z.road !== undefined)
-    out.push({ id: "plan-road", level: "check", topic: "zoning", title: "都市計画道路が近い", detail: `中心線まで${meters(z.road)}（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要ります（都市計画法53条）。`, confirm: "計画線の位置と事業の予定を都市計画の担当で" });
+  // 都市計画道路：データは中心線（30m 以内。整備済みの道路も含む）。中心線から 6m 以内は、データの位置では計画線（都市計画施設の
+  // 区域）の中の可能性があるので要注意、それより先は要確認。計画線の中に建てるには許可が要り（都市計画法53条1項）、許可される
+  // 建物の決まり（階数2以下・地階なし・移転しやすい構造など）は 54条（e-Gov の本文で確認）
+  if (z.road !== undefined) {
+    const rule = "計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。";
+    out.push(
+      planRoadInside(z.road)
+        ? { id: "plan-road", level: "warn", topic: "zoning", title: "都市計画道路の計画線の中の可能性", detail: `中心線まで${meters(z.road)}（整備済みの道路も含む）。データの位置では、計画線の中に入っている可能性があります。${rule}`, confirm: "計画線の位置と事業の予定を都市計画の担当で" }
+        : { id: "plan-road", level: "check", topic: "zoning", title: "都市計画道路が近い", detail: `中心線まで${meters(z.road)}（整備済みの道路も含む）。${rule}`, confirm: "計画線の位置と事業の予定を都市計画の担当で" },
+    );
+  }
   // 用途地域の境目（15m 以内。データは概ねの位置）は要確認。敷地が 2 つの地域にまたがると、建ぺい率・容積率は面積の割合で決まる
   // （建築基準法52条7項・53条2項。e-Gov で確認）
   const near = z.youtoNear[0];
@@ -291,10 +299,10 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
   }
   for (const p of z.others.filter((o) => o.layer === "chikukei"))
     out.push({ id: "chikukei", level: "warn", topic: "zoning", title: `地区計画${p.name ? `「${p.name}」` : ""}の区域`, detail: "用途・高さ・壁面の位置・最低敷地面積などに独自のルールがあることがあります。", confirm: "市の地区計画の図書で" });
-  // 防火地域は、区域の建物に一律にかかる決まり（重要事項説明の項目）なので要確認。決まりは建築基準法61条と施行令136条の2
+  // 防火地域は、データで地点に見つかった建築の制限なので要注意。決まりは建築基準法61条と施行令136条の2
   // （防火地域の階数3以上か延べ面積100㎡超は耐火建築物等と同等、それ以外は準耐火建築物等と同等。e-Gov で確認。lib/app/legal.ts と同じ字）
   if (z.bouka === "防火地域")
-    out.push({ id: "bouka", level: "check", topic: "zoning", title: "防火地域", detail: "階数3以上か延べ面積100㎡超の建物は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。", confirm: "市の都市計画図で" });
+    out.push({ id: "bouka", level: "warn", topic: "zoning", title: "防火地域", detail: "階数3以上か延べ面積100㎡超の建物は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。", confirm: "市の都市計画図で" });
   if (z.koudoti) out.push({ id: "koudoti", level: "check", topic: "zoning", title: "高度地区の指定", detail: "建物の高さの上限や北側の斜線が加わります。種類（第1種・第2種など）はデータに無いので、都市計画図で確かめます。", confirm: "市の都市計画図で" });
   if (y && (!y.bcr || !y.far))
     out.push(
@@ -312,9 +320,9 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
   if ((z.tokei || z.jyuntoshi) && !y && z.senbiki !== "市街化調整区域" && flag("youto") === 0)
     out.push({ id: "youto-nodata", level: "check", topic: "zoning", title: "用途地域のデータが無い", detail: `${m.name}の用途地域は国のデータにありません。都市計画図で確かめてください。`, confirm: "市の都市計画図で" });
 
-  // 盛土規制法の区域は、都県・市が広い範囲（市の全域のことも多い）を指定するので要確認（重要事項説明の項目。工事の許可・届出）
+  // 盛土規制法の区域は、データで地点に見つかった工事の制限なので要注意（重要事項説明の項目。決まりは lib/roadmap/morido.ts の moridoRule）
   if (morido?.area)
-    out.push({ id: "morido", level: "check", topic: "law", title: morido.area.kind, detail: `盛土・切土などの工事に許可や届出が要ります（盛土規制法）。区域の指定は${morido.authority}。国のデータの概略の区域なので、指定した${morido.authority}の資料で確かめます。`, confirm: `${morido.authority}の盛土規制法の担当で` });
+    out.push({ id: "morido", level: "warn", topic: "law", title: morido.area.kind, detail: `${moridoRule(morido.area.kind)}区域の指定は${morido.authority}。国のデータの概略の区域なので、指定した${morido.authority}の資料で確かめます。`, confirm: `${morido.authority}の盛土規制法の担当で` });
   if (hourei) {
     const pref = PREF_NAMES[hourei.pref];
     for (const g of houreiGroups(hourei.hits))

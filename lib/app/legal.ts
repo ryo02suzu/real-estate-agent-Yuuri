@@ -2,9 +2,9 @@
 // どれも建築基準法・都市計画法の一般的な決まりを書いたもので、この土地に建てられるかの判断ではない（画面に「目安」と
 // 「役所・建築士で確認」を添える）。数値（日影の時間・高度地区の高さなど）は条例・都市計画で決まるので、確認先を書く
 import { houreiGroups, type Hourei } from "../roadmap/hourei";
-import type { Morido } from "../roadmap/morido";
+import { moridoRule, type Morido } from "../roadmap/morido";
 import type { Tochi } from "../roadmap/tochi";
-import { youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { planRoadInside, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 
 export type ZoneGroup = "low" | "midHigh" | "res" | "nearCom" | "com" | "semiInd" | "ind" | "indOnly" | "none";
 
@@ -88,7 +88,8 @@ const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
 
 /**
  * 建築時の注意点。区域の指定・計画道路などの注意を先に、防火・容積率・高さのルールをあとに並べる。warn（要注意の数に入る）は、
- * 要注意点（lib/app/triage.ts）と同じ分け方：計画道路・用途地域の境目（近いだけ）と盛土規制法の区域（広く一律の指定）は入れない
+ * 要注意点（lib/app/triage.ts）と同じ分け方：計画線の中の可能性がある都市計画道路（中心線から 6m 以内）と盛土規制法の区域は入れ、
+ * それより先の都市計画道路と用途地域の境目（データの位置の誤差の内）は入れない
  */
 export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, buildingYear }: NoteInput): Note[] {
   const y = z.youto[0];
@@ -101,9 +102,17 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
   // 建築基準法の第3章（接道義務＝43条・用途地域の制限など）は都市計画区域・準都市計画区域の中だけにかかる（41条の2）が、区域の外でも、知事が指定した区域では条例で接道などを決められる（68条の9。e-Gov で確認）
   if (!z.tokei && !z.jyuntoshi && y === undefined && (outside || st?.layers.tokei === 1))
     warn.push({ icon: "plan", title: "都市計画区域の外", body: "都市計画区域・準都市計画区域の外では、接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので（建築基準法68条の9）、この土地の扱いは市町村の建築の窓口で確認してください。" });
-  // 計画線（都市計画施設の区域）の中に建てるには許可が要る（都市計画法53条1項。e-Gov で確認）
-  if (z.road !== undefined)
-    warn.push({ icon: "road", title: "都市計画道路が近い", body: `都市計画道路の中心線まで${meters(z.road)}（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要ります（都市計画法53条）。計画線の位置と事業の段階は都市計画の担当で確認してください。` });
+  // 計画線（都市計画施設の区域）の中に建てるには許可が要り（都市計画法53条1項）、許可される建物の決まりは 54条（e-Gov で確認）。
+  // 中心線から 6m 以内は、データの位置では計画線の中の可能性がある（lib/roadmap/zoning.ts の planRoadInside）
+  if (z.road !== undefined) {
+    const inside = planRoadInside(z.road);
+    warn.push({
+      icon: "road",
+      title: inside ? "都市計画道路の計画線の中の可能性" : "都市計画道路が近い",
+      body: `都市計画道路の中心線まで${meters(z.road)}（整備済みの道路も含む）。${inside ? "データの位置では、計画線の中に入っている可能性があります。" : ""}計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。計画線の位置と事業の段階は都市計画の担当で確認してください。`,
+      ...(inside ? { warn: true } : {}),
+    });
+  }
   // 敷地が 2 つの地域にまたがると、建ぺい率・容積率は面積の割合で決まる（建築基準法52条7項・53条2項。e-Gov で確認）
   const near = z.youtoNear[0];
   if (near) {
@@ -112,8 +121,7 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
   }
   for (const p of z.others.filter((o) => o.layer === "chikukei"))
     warn.push({ icon: "plan", title: "地区計画の区域", body: `${p.name ? `「${p.name}」の` : ""}区域内です。用途・高さ・壁面の位置などに独自のルールがあることがあります（市の地区計画の図書で確認）。`, warn: true });
-  if (morido?.area)
-    warn.push({ icon: "warn", title: morido.area.kind, body: `盛土・切土などの工事に許可や届出が必要です（盛土規制法）。区域の指定は${morido.authority}が行います。` });
+  if (morido?.area) warn.push({ icon: "warn", title: morido.area.kind, body: `${moridoRule(morido.area.kind)}区域の指定は${morido.authority}が行います。`, warn: true });
   for (const h of hourei ? houreiGroups(hourei.hits) : []) warn.push({ icon: "warn", title: h.kind, body: `${h.text}。工事や建築に許可・制限があります。`, warn: true });
   if (tochi?.park && tochi.park !== "普通地域") warn.push({ icon: "warn", title: `自然公園の${tochi.park}`, body: "建物の新築・増築などに許可が必要です（自然公園法）。", warn: true });
   if (tochi?.agri === "農用地区域") warn.push({ icon: "warn", title: "農用地区域", body: "農地以外にすること（転用）は原則できません（農振法）。", warn: true });
