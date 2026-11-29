@@ -57,15 +57,19 @@ export type DraftInput = {
   confirmed?: ConfirmedItem[];
   /** 読めなかったデータ（lib/app/triage.ts の failed）。下書きの先頭の欄に出す（読めなかった欄を「無い」と読ませない） */
   failed?: string[];
+  /** 作ったときにまだ読み込み中だった項目（lib/app/triage.ts の pending）。下書きの先頭の欄に出す */
+  pending?: string[];
 };
 
 /** 読めなかったデータの欄の見出し（物件概要書の Excel も、この欄を先頭に載せる） */
 export const FAILED_SECTION = "読めなかったデータ";
+/** 読み込み中だった項目の欄の見出し（物件概要書の Excel も、この欄を先頭に載せる） */
+export const PENDING_SECTION = "読み込み中だった項目";
 
 const CHECK = "要確認";
 
 /** 重要事項説明書（法令上の制限・道路・災害）と販売図面（物件概要）の欄の並びの下書き */
-export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, schools, stations, pois, confirmed, failed }: DraftInput = {}): DraftSection[] {
+export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, schools, stations, pois, confirmed, failed, pending }: DraftInput = {}): DraftSection[] {
   const m = result.municipality;
   const p = result.parcel;
   const found = p && !result.picked ? p : undefined;
@@ -74,6 +78,7 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
   const sections: DraftSection[] = [];
 
   // 読めなかったデータ（先頭に。読めなかった欄は「要確認」や「無し」に見えるので、作り直す前に気づけるように）
+  if (pending?.length) sections.push({ title: PENDING_SECTION, rows: pending.map((f) => ({ label: f, value: "読み込み中でした", note: "読み込みが終わってから、作り直してください", check: true })) });
   if (failed?.length) sections.push({ title: FAILED_SECTION, rows: failed.map((f) => ({ label: f, value: "読み込めませんでした", note: "読み直してから、作り直してください", check: true })) });
 
   // 物件の表示

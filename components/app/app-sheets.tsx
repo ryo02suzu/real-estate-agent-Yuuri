@@ -11,7 +11,7 @@ import { docText, type Doc } from "@/lib/app/doc";
 import type { ReportDetail } from "@/lib/app/report";
 import { Sheet } from "../sheet";
 import { DOC_GROUPS, MAIN_DOC, type DocDef, type DocKind } from "./doc-kinds";
-import { DOC_BODY, DOC_PANE } from "./doc-sheets";
+import { DOC_BODY, DOC_PANE, UnreadNotes } from "./doc-sheets";
 import { DocView } from "./doc-view";
 import type { Ok } from "./use-property";
 
@@ -130,6 +130,7 @@ export function ReportSheet({
   off,
   onToggle,
   motion,
+  unread,
 }: {
   open: boolean;
   onClose: () => void;
@@ -155,9 +156,11 @@ export function ReportSheet({
   onToggle: (k: SectionKey) => void;
   /** 動きの演出（≡ の設定） */
   motion: boolean;
+  /** 読み込み中の項目・読めなかったデータ（コピー・共有の前に知らせる。そのままコピーもできる） */
+  unread?: { pending: readonly string[]; failed: readonly string[] };
 }) {
   if (!open) return null;
-  return <ReportBody onClose={onClose} onDoc={onDoc} todo={todo} status={status} startText={startText} onCopy={onCopy} copied={copied} onShare={onShare} doc={doc} detail={detail} onDetail={onDetail} off={off} onToggle={onToggle} motion={motion} />;
+  return <ReportBody onClose={onClose} onDoc={onDoc} todo={todo} status={status} startText={startText} onCopy={onCopy} copied={copied} onShare={onShare} doc={doc} detail={detail} onDetail={onDetail} off={off} onToggle={onToggle} motion={motion} unread={unread} />;
 }
 
 function ReportBody({
@@ -175,6 +178,7 @@ function ReportBody({
   off,
   onToggle,
   motion,
+  unread,
 }: Omit<Parameters<typeof ReportSheet>[0], "open">) {
   // 書類を選ぶ画面 → 結果の文面の画面（同じシートの中で横に送る）
   const [step, setStep] = useState<"docs" | "text">(startText ? "text" : "docs");
@@ -263,6 +267,8 @@ function ReportBody({
                 <div className={`${DOC_PANE} mt-1`} aria-label="文面の中身">
                   <DocView doc={doc} />
                 </div>
+                {/* 読み込み中・読めなかったデータがあれば、コピー・共有の前に知らせる（調査メモの印刷と同じ。そのままコピーもできる） */}
+                {unread && <UnreadNotes pending={unread.pending} failed={unread.failed} doing="コピー" />}
                 <div className={`mt-2.5 grid shrink-0 gap-2 ${onShare ? "grid-cols-[1fr_auto]" : "grid-cols-1"}`}>
                   <button onClick={onCopy} className="press flex h-[48px] items-center justify-center gap-2 rounded-[16px] text-[15px] font-bold text-white transition-colors duration-200" style={{ background: copied ? "#1f8f5a" : "#133664" }}>
                     {copied ? <Check key="done" className="td-bump h-5 w-5" strokeWidth={3} /> : <ClipboardCopy className="h-[18px] w-[18px]" />}

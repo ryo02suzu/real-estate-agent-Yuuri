@@ -33,6 +33,7 @@ import { RECORD_ITEMS, RECORD_TOPICS, type PropertyRecords } from "../records";
 import { compactParcels, half, jaDate, type Doc, type DocItem, type DocSection } from "./doc";
 import { ratioHint } from "./ratio-hint";
 import { TRIAGE_NOTE, type Action, type Triage } from "./triage";
+import { unreadLines } from "./load-words";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -84,10 +85,10 @@ const confirmText = (c: string) => (/[でを]$/.test(c) ? `${c}確認` : c);
 
 /** 要注意点の行（▲ 要注意・要確認）。withNote：確かめる先を注で添える */
 function issueItems(triage: Triage, withNote: boolean): DocItem[] {
-  const items: DocItem[] = triage.issues.length
-    ? triage.issues.map((i) => ({ text: i.title, tone: i.level === "warn" ? "warn" : "check", note: withNote && i.confirm ? confirmText(i.confirm) : undefined }))
-    : [{ text: triage.pending.length ? `${triage.pending.join("・")}を読み込み中` : "データで見つかった注意はありません（下の「次にやること」は確かめてください）" }];
-  if (triage.failed.length) items.push({ text: `読めなかったデータ：${triage.failed.join("・")}`, tone: "check" });
+  // いちばん上に、読み込み中だった項目と読めなかったデータ（そのデータは下に無い。「注意なし」と読ませない）
+  const items: DocItem[] = unreadLines(triage).map((text) => ({ text, tone: "check" }));
+  if (triage.issues.length) items.push(...triage.issues.map((i): DocItem => ({ text: i.title, tone: i.level === "warn" ? "warn" : "check", note: withNote && i.confirm ? confirmText(i.confirm) : undefined })));
+  else if (!triage.pending.length) items.push({ text: "データで見つかった注意はありません（下の「次にやること」は確かめてください）" });
   return items;
 }
 

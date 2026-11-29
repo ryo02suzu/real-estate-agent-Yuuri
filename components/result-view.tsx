@@ -629,11 +629,12 @@ export function loaded({
   schools: SchoolState;
   stations?: StationState;
   pois?: PoiState;
-  /** 要注意点（読めなかったデータを下書きの先頭に出す） */
-  triage?: { failed: string[] };
+  /** 要注意点（読めなかったデータ・読み込み中だった項目を下書きの先頭に出す） */
+  triage?: { failed: string[]; pending?: string[] };
 }): DraftInput {
   return {
     ...(triage?.failed.length ? { failed: triage.failed } : {}),
+    ...(triage?.pending?.length ? { pending: triage.pending } : {}),
     zoning: zoning.status === "ok" ? zoning : undefined,
     parcels:
       parcels.status === "ok"

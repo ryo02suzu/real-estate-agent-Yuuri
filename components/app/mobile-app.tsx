@@ -2053,6 +2053,8 @@ function PropertyView({
   };
   // 共有の画面（LINE・メールなど）が出せる端末か（この画面は調べたあとにだけ描くので、サーバーの描画とは食い違わない）
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  // 共有・結果をコピー：読み込み中・読めなかったデータがあるときは、先に結果の文面の画面を開いて知らせる（そこからそのまま共有・コピーできる）
+  const shareFirst = () => (data.triage.pending.length || data.triage.failed.length ? openDoc("copy") : void share());
   const share = async () => {
     const text = summaryText();
     if (typeof navigator.share === "function") {
@@ -2170,7 +2172,7 @@ function PropertyView({
     {
       label: "共有",
       icon: <Share2 size={16} strokeWidth={1.9} absoluteStrokeWidth />,
-      onClick: () => void share(),
+      onClick: shareFirst,
     },
   ];
 
@@ -2428,7 +2430,7 @@ function PropertyView({
           backLabel={backLabel}
           favorite={favorite}
           onFavorite={onFavorite}
-          onShare={share}
+          onShare={shareFirst}
           named={named}
           topRef={topRef}
           textRef={textRef}
@@ -2593,6 +2595,7 @@ function PropertyView({
           onCopy={() => reportCopy.copy(summaryText())}
           copied={reportCopy.done}
           onShare={canShare ? () => void share() : undefined}
+          unread={{ pending: data.triage.pending, failed: data.triage.failed }}
           doc={reportDoc()}
           detail={reportLen}
           onDetail={setReportLen}

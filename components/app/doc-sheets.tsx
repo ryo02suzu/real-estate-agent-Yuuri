@@ -262,6 +262,31 @@ function InquiryBody({ onClose, lead, input, pref, contact, note, extra }: Inqui
 }
 
 /** 調査メモの印刷：入るもの・読み込みの状態を見せてから印刷（iPhone はプリントの画面から PDF にできる） */
+/**
+ * 作る前の知らせ（調査メモの印刷・結果の文面のコピー）：読み込み中の項目と、読めなかったデータ（その場で読み直せる）。
+ * そのまま作ることもできる（ボタンは止めない）。doing は「印刷」「コピー」。ready は、そろっていれば「データはそろっています」を出す
+ */
+export function UnreadNotes({ pending, failed, doing, ready }: { pending: readonly string[]; failed: readonly string[]; doing: string; ready?: boolean }) {
+  if (!pending.length && !failed.length && !ready) return null;
+  return (
+    <ul className="mt-2 space-y-1 text-[12px] leading-[1.5]">
+      {pending.length > 0 ? (
+        <li className="rounded-xl bg-[#fff4e5] px-3 py-2 text-[#7a5a2a]">
+          読み込み中：{pending.join("・")}。終わってから{doing}すると全部入ります（いま{doing}すると、その欄は「読み込み中だった項目」に入ります）。
+        </li>
+      ) : ready ? (
+        <li className="rounded-xl bg-mint px-3 py-2 text-brand">データはそろっています。</li>
+      ) : null}
+      {failed.length > 0 && (
+        <li className="rounded-xl bg-[#f6e4dc] px-3 py-2 text-[#8a4f3a]">
+          読めなかったデータ：{failed.join("・")}（読み直すと入ることがあります）。
+          <RetryAllButton count={failed.length} className="ml-1 align-middle" />
+        </li>
+      )}
+    </ul>
+  );
+}
+
 export function MemoSheet({ open, onClose, pending, failed, records, photos = 0, onPrint }: { open: boolean; onClose: () => void; pending: string[]; failed: string[]; records: number; photos?: number; onPrint: () => void }) {
   if (!open) return null;
   return createPortal(
@@ -270,19 +295,7 @@ export function MemoSheet({ open, onClose, pending, failed, records, photos = 0,
         <p className="text-[12px] leading-[1.6] text-muted dense:leading-[1.5]">
           道路種別・都市計画・法令・ハザード・地番・建物・地価・駅・学区・周辺の施設と、要注意点と次にやること、あなたの確認の記録（{records}件）{photos > 0 && `・現地の写真（${Math.min(photos, 6)}枚）`}を A4（2枚）にまとめます。2枚目は窓口で書き込む回答欄です。窓口へ持っていくメモ・社内の報告に。
         </p>
-        <ul className="mt-2 space-y-1 text-[12px] leading-[1.5]">
-          {pending.length > 0 ? (
-            <li className="rounded-xl bg-[#fff4e5] px-3 py-2 text-[#7a5a2a]">読み込み中：{pending.join("・")}。終わってから印刷すると全部入ります（いま印刷すると、その欄は「読み込み中でした」になります）。</li>
-          ) : (
-            <li className="rounded-xl bg-mint px-3 py-2 text-brand">データはそろっています。</li>
-          )}
-          {failed.length > 0 && (
-            <li className="rounded-xl bg-[#f6e4dc] px-3 py-2 text-[#8a4f3a]">
-              読めなかったデータ：{failed.join("・")}（読み直すと入ることがあります）。
-              <RetryAllButton count={failed.length} className="ml-1 align-middle" />
-            </li>
-          )}
-        </ul>
+        <UnreadNotes pending={pending} failed={failed} doing="印刷" ready />
         <button onClick={onPrint} className={`${PRIMARY} mt-2.5 w-full py-3 text-[15px] dense:mt-2`}>
           <PrintIcon className="h-4 w-4" />
           印刷・PDF保存

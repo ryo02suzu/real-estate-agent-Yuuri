@@ -63,5 +63,18 @@ export const UNREAD_LABEL = "読めなかったデータ";
 export const PENDING_LABEL = "読み込み中だった項目";
 /** 画面の「読めなかったデータ」に添える一言（その場の「読み直す」で読み直せる） */
 export const UNREAD_SCREEN_NOTE = "「読み直す」で読み直せます";
-/** コピー・印刷・書類の「読めなかったデータ」「読み込み中だった項目」に添える一言（作ったあとでは読み直せない） */
+/** コピー・印刷・書類の「読めなかったデータ」に添える一言（作ったあとでは読み直せない） */
 export const UNREAD_DOC_NOTE = "読み直してから、作り直してください";
+/** コピー・印刷・書類の「読み込み中だった項目」に添える一言 */
+export const PENDING_DOC_NOTE = "読み込みが終わってから、作り直してください";
+
+/**
+ * コピー・印刷・書類のいちばん上に出す行：読み込み中だった項目と、読めなかったデータ（無かったことにしない。前は地価・駅・学区・
+ * 周辺・取引事例が、読み込み中・読めなかったときに何も書かれずに消えていた）
+ */
+export function unreadLines(t: { pending: readonly string[]; failed: readonly string[] }): string[] {
+  return [
+    ...(t.pending.length ? [`${PENDING_LABEL}：${t.pending.join("・")}（${PENDING_DOC_NOTE}）`] : []),
+    ...(t.failed.length ? [`${UNREAD_LABEL}：${t.failed.join("・")}（${UNREAD_DOC_NOTE}）`] : []),
+  ];
+}

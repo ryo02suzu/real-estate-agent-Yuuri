@@ -49,14 +49,14 @@ import { topicStatuses } from "../app/status";
 import type { FrontRoad, HazardPick } from "../app/types";
 import type { HazardKind } from "@/lib/roadmap/hazard";
 import { useProperty, type Ok } from "../app/use-property";
-import { DocsOverlay, type DocKind } from "./docs";
+import { DocsOverlay, UnreadCheck, type DocKind } from "./docs";
 import type { Frame } from "./google-3d";
 import { DealsBlock, SectionBody, sectionSummary, SECTIONS, type MapLayer, type SectionCtx, type SectionKey } from "./sections";
 import { Stage3D, type Engine, type StageControls } from "./stage-3d";
 import { TriageOverlay } from "./triage";
 import { BodyPortal, copyText, Overlay, Ring, RingMini, type Toast } from "./ui";
 
-export type PropOverlay = "triage" | "docs" | "deals";
+export type PropOverlay = "triage" | "docs" | "deals" | "copy";
 /** 3D の層のボタン（Google の 3D：筆・地番と駅・学校。代わりの 3D：見せ方） */
 export type Layers3D = { parcels: boolean; zoning: boolean; hazard: boolean; places: boolean };
 
@@ -261,6 +261,8 @@ export function DeskProperty(props: Props) {
   const copyResult = async () => {
     if (await copyText(summaryText())) toast("結果をコピーしました（メール・チャットに貼れます）");
   };
+  // 読み込み中・読めなかったデータがあるときは、コピーの前に知らせる（スマホの調査メモの印刷と同じ。そのままコピーもできる）
+  const askCopy = () => (data.triage.pending.length || data.triage.failed.length ? setOverlay("copy") : void copyResult());
   // 地番で探した筆は地番まで、ほかは住所だけ（スマホと同じ文。数字は見出しと同じ半角）。ボタンの名前は写すものに合わせる
   const copyAddressName = copyHasLot(result) ? "住所と地番をコピー" : "住所をコピー";
   const copyAddress = async () => {
@@ -447,7 +449,7 @@ export function DeskProperty(props: Props) {
               <button type="button" className="btn ghost icon" aria-pressed={props.favorite} onClick={() => props.onFavorite(itemOf(query, result))} aria-label={props.favorite ? "お気に入りから外す" : "お気に入りに保存"} title={props.favorite ? "お気に入りから外す" : "お気に入りに保存"}>
                 <Star size={17} fill={props.favorite ? "currentColor" : "none"} />
               </button>
-              <button type="button" className="btn ghost icon" onClick={copyResult} aria-label="結果をコピー" title="結果をコピー（メール・チャットに貼る）">
+              <button type="button" className="btn ghost icon" onClick={askCopy} aria-label="結果をコピー" title="結果をコピー（メール・チャットに貼る）">
                 <Share2 size={17} />
               </button>
             </span>
@@ -605,7 +607,7 @@ export function DeskProperty(props: Props) {
         <button type="button" className="btn" onClick={addCompare}>
           比較に加える
         </button>
-        <button type="button" className="btn" onClick={copyResult}>
+        <button type="button" className="btn" onClick={askCopy}>
           結果をコピー
         </button>
       </div>
@@ -629,6 +631,26 @@ export function DeskProperty(props: Props) {
           onClose={() => setOverlay(null)}
           toast={toast}
         />
+      )}
+      {overlay === "copy" && (
+        <Overlay narrow title="結果をコピー" hint={data.triage.pending.length || data.triage.failed.length ? "読み込み中・読めなかったデータがあります" : "データがそろいました"} onClose={() => setOverlay(null)}>
+          <UnreadCheck triage={data.triage} doing="コピー" />
+          <div className="desk-btnrow">
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                setOverlay(null);
+                void copyResult();
+              }}
+            >
+              {data.triage.pending.length || data.triage.failed.length ? "このままコピー" : "コピー"}
+            </button>
+            <button type="button" className="btn" onClick={() => setOverlay(null)}>
+              やめる
+            </button>
+          </div>
+        </Overlay>
       )}
       {overlay === "deals" && (
         <Overlay title="取引事例" hint={`${m.name}・実際に売買された価格（町まで）`} onClose={() => setOverlay(null)}>

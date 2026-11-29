@@ -23,6 +23,7 @@ import { contactName, NO_CITY_GAS, NO_SEWER, utilitiesFor, type UtilityContact }
 import type { Zoning, ZoningStatus } from "../roadmap/zoning";
 import type { Zousei } from "../roadmap/zousei";
 import { roadNarrowerThan4 } from "./legal";
+import { unreadLines } from "./load-words";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -701,7 +702,8 @@ export function triageOf(input: TriageInput): Triage {
   const checks = issues.length - warns;
   // 読めていないものがあるときは、要注意が 0 でも「0」と言い切らない（読めなかったデータの数を添える）
   const warnText = !warns && (pending.length || failed.length) ? "要注意 —" : `要注意 ${warns}件`;
-  const headline = pending.length && !issues.length ? "読み込み中" : `${warnText}・要確認 ${checks}件${pending.length ? "（読み込み中あり）" : ""}${failed.length ? `（読み込めず ${failed.length}件）` : ""}`;
+  const notes = [pending.length && "読み込み中あり", failed.length && `読み込めず ${failed.length}件`].filter(Boolean);
+  const headline = pending.length && !issues.length ? "読み込み中" : `${warnText}・要確認 ${checks}件${notes.length ? `（${notes.join("・")}）` : ""}`;
   return { issues, actions: buildActions(input, issues), pending, failed, headline };
 }
 
@@ -709,9 +711,10 @@ export function triageOf(input: TriageInput): Triage {
 export function triageLines(t: Triage, done: ReadonlySet<string> = new Set(), extra?: (a: Action) => string[]): string[] {
   const lines: string[] = [];
   lines.push(`【要注意点】${t.headline}`);
+  // 見出しのすぐ下に、読み込み中だった項目と読めなかったデータ（そのデータの注意は下に無い）
+  for (const l of unreadLines(t)) lines.push(`・${l}`);
   for (const i of t.issues) lines.push(`${i.level === "warn" ? "▲" : "・"}${i.title}${i.confirm ? `（${i.confirm}）` : ""}`);
-  if (!t.issues.length) lines.push(t.pending.length ? `・${t.pending.join("・")}を読み込み中` : "・データで見つかった注意はありません（確かめる所は下の「次にやること」）");
-  if (t.failed.length) lines.push(`・読めなかったデータ：${t.failed.join("・")}`);
+  if (!t.issues.length && !t.pending.length) lines.push("・データで見つかった注意はありません（確かめる所は下の「次にやること」）");
   lines.push("【次にやること】");
   for (const a of t.actions) lines.push(`${done.has(a.id) ? "☑" : "□"}${a.title}：${a.where}${a.phone ? ` ${a.phone}` : ""}`, ...a.what.map((w) => `  ・${w}`), ...(extra?.(a) ?? []));
   return lines;

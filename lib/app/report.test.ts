@@ -160,6 +160,22 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(address).toContain("　※住所の地点にある筆。道路など物件の外の土地の可能性があるので公図で確認");
     expect(address).toContain("・住所の地点の筆：千代田区三番町 2-1（参考）【要確認】");
   });
+  it("読み込み中だった項目・読めなかったデータは、要点のいちばん上に（その項目は文面に無い。前は地価・駅などが黙って消えていた）", () => {
+    const t: Triage = { ...triage, pending: ["地価", "最寄り駅"], failed: ["学区"] };
+    const lines = docText(buildReport(result, { ...input, triage: t }, { detail: "short", date: new Date(2026, 10, 29) })).split("\n");
+    const i = lines.findIndex((l) => l.startsWith("■ 要点"));
+    expect(lines[i + 1]).toContain("読み込み中だった項目：地価・最寄り駅（読み込みが終わってから、作り直してください）");
+    expect(lines[i + 2]).toContain("読めなかったデータ：学区（読み直してから、作り直してください）");
+    // そろっているときは何も足さない
+    expect(docText(buildReport(result, input, { detail: "short", date: new Date(2026, 10, 29) }))).not.toMatch(/読み込み中だった項目|読めなかったデータ/);
+  });
+
+  it("下書き・物件概要書（Excel）：読み込み中だった項目の欄を先頭に（読めなかったデータの欄の前）", () => {
+    const sections = buildDraft(result, { pending: ["最寄り駅"], failed: ["都市計画・法令"] });
+    expect(sections.map((s) => s.title).slice(0, 2)).toEqual(["読み込み中だった項目", "読めなかったデータ"]);
+    expect(sections[0].rows[0]).toMatchObject({ label: "最寄り駅", value: "読み込み中でした", check: true });
+  });
+
   it("章の間は必ず1行あく（文の塊にしない）", () => {
     for (const t of [short, full]) for (const m of t.matchAll(/\n■ /g)) expect(t[m.index! - 1]).toBe("\n");
   });

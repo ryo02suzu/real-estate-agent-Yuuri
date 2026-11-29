@@ -26,6 +26,30 @@ import { SenderFields } from "../app/sender-editor";
 import { TemplatesSheet } from "../app/template-editor";
 import type { Ok, PropertyData } from "../app/use-property";
 import { BodyPortal, copyText, Overlay, type Toast } from "./ui";
+import { RetryAllButton } from "../retry-button";
+
+/**
+ * 作る前の知らせ（PC。スマホの調査メモの印刷と同じ）：読み込み中の項目と、読めなかったデータ（その場で読み直せる）。
+ * そのまま作ることもできる（ボタンは止めない）。doing は「コピー」「コピー・印刷」
+ */
+export function UnreadCheck({ triage, doing }: { triage: { pending: readonly string[]; failed: readonly string[] }; doing: string }) {
+  if (!triage.pending.length && !triage.failed.length) return null;
+  return (
+    <div className="mb-2">
+      {triage.pending.length > 0 && (
+        <p className="desk-small mt-0">
+          <b>読み込み中：{triage.pending.join("・")}</b>。終わってから{doing}すると全部入ります（いま{doing}すると、その欄は「読み込み中だった項目」に入ります）。
+        </p>
+      )}
+      {triage.failed.length > 0 && (
+        <p className="desk-small">
+          <b>読めなかったデータ：{triage.failed.join("・")}</b>（読み直すと入ることがあります）。
+          <RetryAllButton count={triage.failed.length} tone="desk" className="ml-1.5" />
+        </p>
+      )}
+    </div>
+  );
+}
 
 export type DocKind = "draft" | "report" | "inquiry" | "parcels" | "guide" | "memo" | "todo" | "sender";
 
@@ -152,6 +176,8 @@ export function DocsOverlay({ kind, setKind, result, data, records, checklist, t
           </div>
           {/* 本文の欄。名前は dbody（スマホの ≡ の線の .mb（app/globals.css）とぶつかって、欄が幅 36px に縮んでいた） */}
           <div className="dbody">
+            {/* カルテのデータから作る書類は、読み込み中・読めなかったデータを先に知らせる（そのままコピー・印刷もできる） */}
+            {(kind === "report" || kind === "draft" || kind === "memo" || kind === "todo") && <UnreadCheck triage={data.triage} doing="コピー・印刷" />}
             {kind === "draft" && (
               <div className="paper">
                 <DraftBody sections={draftSections} />

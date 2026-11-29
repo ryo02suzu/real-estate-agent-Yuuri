@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NetError, SOURCE } from "../net";
 import { LOADING, SLOW } from "./load-state";
-import { failCause, failText, OFFLINE_WAIT, waitText } from "./load-words";
+import { failCause, failText, OFFLINE_WAIT, unreadLines, waitText } from "./load-words";
 
 describe("読み込み中の言い方（lib/app/load-words.ts）", () => {
   it("機械が読んでいる間は「読み込み中…」。8 秒たっても届かなければ「（通信が遅いようです）」を添える", () => {
@@ -36,5 +36,15 @@ describe("読めなかったわけ（失敗の種類から）", () => {
   it("「〈何〉を読み込めませんでした。〈わけ〉。」。わけが分からなければ前だけ", () => {
     expect(failText("都市計画のデータ", new NetError("noanswer", SOURCE.store))).toBe("都市計画のデータを読み込めませんでした。MICHILU のデータ置き場から応答がありません。");
     expect(failText("最寄り駅")).toBe("最寄り駅を読み込めませんでした。");
+  });
+});
+
+describe("コピー・印刷・書類のいちばん上の行", () => {
+  it("読み込み中だった項目と読めなかったデータを、作り直し方と一緒に。そろっていれば何も出さない", () => {
+    expect(unreadLines({ pending: ["地価"], failed: ["学区", "取引事例"] })).toEqual([
+      "読み込み中だった項目：地価（読み込みが終わってから、作り直してください）",
+      "読めなかったデータ：学区・取引事例（読み直してから、作り直してください）",
+    ]);
+    expect(unreadLines({ pending: [], failed: [] })).toEqual([]);
   });
 });

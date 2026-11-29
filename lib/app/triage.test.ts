@@ -73,7 +73,8 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.pending).toEqual(["都市計画・法令", "地番", "道路種別", "ハザード", "建物", "液状化"]);
     expect(t.issues).toEqual([]);
     expect(t.headline).toBe("読み込み中");
-    expect(triageLines(t)[1]).toBe("・都市計画・法令・地番・道路種別・ハザード・建物・液状化を読み込み中");
+    // コピーの文では、見出しのすぐ下に「読み込み中だった項目」（そのデータの注意は下に無い）
+    expect(triageLines(t)[1]).toBe("・読み込み中だった項目：都市計画・法令・地番・道路種別・ハザード・建物・液状化（読み込みが終わってから、作り直してください）");
   });
 
   it("読めなかったデータは要確認にし、読めなかったデータの一覧にも入れる", () => {
@@ -108,7 +109,9 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.headline).toBe("要注意 5件・要確認 4件（読み込めず 1件）");
     const lines = triageLines(t);
     expect(lines).toContain("・ハザードの一部（洪水）を読めなかった（市区町村のハザードマップで）");
-    expect(lines).toContain("・読めなかったデータ：ハザード（洪水）");
+    expect(lines).toContain("・読めなかったデータ：ハザード（洪水）（読み直してから、作り直してください）");
+    // 見出しのすぐ下（注意の行より前）
+    expect(lines[1]).toBe("・読めなかったデータ：ハザード（洪水）（読み直してから、作り直してください）");
     // ほかのデータも読めなかったときは、並びの順のまま
     expect(triageOf(loaded({ zoning: { status: "error" }, building: { status: "error" }, hazard: { status: "ok", report: { ...partial, dosha: { status: "error" } }, maps: {}, muniCd: "13113" } })).failed).toEqual(["都市計画・法令", "ハザード（洪水・土砂災害）", "建物"]);
     // 全部読めたときは何も足さない
