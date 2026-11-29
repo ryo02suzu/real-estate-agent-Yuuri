@@ -5,7 +5,7 @@
 // その地図の開き方（市のページのどこを押すか）と市の注意書き、地図の色と幅員のくわしい話、問い合わせ先、窓口で確かめること。
 // どれも地図のデータの参考で、建築基準法の道路か・接道の条件を満たすかは判断しない（市の図と窓口で確かめる）
 import { deptLabel } from "@/lib/roadmap/dept";
-import { ListChecks, Pencil, Phone, Route } from "lucide-react";
+import { Check, Copy, ListChecks, Pencil, Phone, Route } from "lucide-react";
 import { roadGuide } from "@/lib/app/road-guide";
 import { noteMapOpen } from "@/lib/app/map-visit";
 import { recordSummary } from "@/lib/app/confirmed";
@@ -17,6 +17,9 @@ import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
 import { failText } from "@/lib/app/load-words";
+import { proseParts, searchPhrase } from "@/lib/roadmap/prose";
+import { copyHasLot, copyText } from "../result-view";
+import { useCopy } from "../use-copy";
 
 /** 市町村の道路種別の地図が、ネットでどこまで見られるか */
 export const COVER: Record<string, string> = {
@@ -50,6 +53,16 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
   // 地図の開き方（開いたあとの道順）。大きなボタンの地図の分はボタンのすぐ下に短く、全部は「くわしい話」のシートに出す
   const guide = roadGuide(result.links);
   const mainTip = mapLink && !mapLink.sheet?.zip ? guide.find((g) => g.url === mapLink.url && g.label === mapLink.label)?.tip : undefined;
+  // 長い文は、要点（注意書きは先頭の文、開き方は先頭の 2 文）だけを出し、出典・MICHILU のことの（）と残りは「くわしい話」のシートで
+  // 全文を読む（R8・COPY-04。前は 2〜3 行で文の途中から切れていた。字は書き換えない：lib/roadmap/prose.ts）
+  const noteLead = m.note ? proseParts(m.note, 1, 16).lead : "";
+  const tipLead = mainTip ? proseParts(mainTip, 2).lead : "";
+  // 地図のサイトで打つ字をコピーできるように：サイト内検索の字（「札幌市地図情報サービス」）と、入口だけを開く地図の住所（R8）
+  const phrase = searchPhrase(mainTip);
+  const entryOnly = !!mapLink && !mapLink.pinpoint && !mapLink.sheet;
+  const copyName = copyHasLot(result) ? "住所と地番" : "住所";
+  const phraseCopy = useCopy();
+  const addrCopy = useCopy();
   const contact = result.contact;
   const phones = contact?.phone ? parsePhones(contact.phone) : [];
   const dept = contact ? deptLabel(m.name, contact.dept) : "";
@@ -173,7 +186,7 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
         {/* 市の注意書き（図に載る範囲・区域の外の地区・データの時点など）。長いので2行まで出し、押すと全部読める */}
         {m.note && (
           <button type="button" data-road-note onClick={() => open("roads")} aria-haspopup="dialog" className="press mt-[5px] block w-full text-left leading-[1.5]" style={{ fontSize: 11.5, color: G.sub }}>
-            <span className="line-clamp-2">{m.note}</span>
+            <span className="line-clamp-2">{noteLead}</span>
           </button>
         )}
       </div>
@@ -205,20 +218,32 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
                   開き方
                 </b>
                 {"　"}
-                {mainTip}
+                {tipLead}
               </span>
               <span className="mt-[4px] block font-semibold leading-none" style={{ fontSize: 12, color: G.blue }}>
                 開き方と注意を全部読む
               </span>
             </button>
           )}
-          {/* 物件が図の境に近いときは、隣の図も開けるように（PC の地図ボタンの下と同じ。前はスマホでは出ていなかった。R7）。
-              ZIP の図（青森県）は上の図面番号の案内で言っている */}
-          {mapLink.sheet?.neighbor && !mapLink.sheet.zip && (
-            <div className="-mt-[2px] flex">
-              <GPill href={mapLink.sheet.neighbor.url} onClick={opened(mapLink)}>
-                隣の図 {mapLink.sheet.neighbor.label} も開く
-              </GPill>
+          {/* 地図のサイトで打つ字のコピーと、隣の図（物件が図の境に近いとき。PC の地図ボタンの下と同じ。前はスマホでは出ていなかった。R7）。
+              ZIP の図（青森県）は上の図面番号の案内で隣の図を言っている */}
+          {(phrase || entryOnly || (mapLink.sheet?.neighbor && !mapLink.sheet.zip)) && (
+            <div className="no-scrollbar -mx-[14px] -mt-[2px] flex gap-[6px] overflow-x-auto px-[14px]">
+              {phrase && (
+                <GPill onClick={() => phraseCopy.copy(phrase)} icon={phraseCopy.done ? <Check size={13} strokeWidth={2.4} absoluteStrokeWidth /> : <Copy size={13} strokeWidth={1.9} absoluteStrokeWidth />}>
+                  {phraseCopy.done ? `「${phrase}」をコピーしました` : `「${phrase}」をコピー`}
+                </GPill>
+              )}
+              {entryOnly && (
+                <GPill onClick={() => addrCopy.copy(copyText(result))} icon={addrCopy.done ? <Check size={13} strokeWidth={2.4} absoluteStrokeWidth /> : <Copy size={13} strokeWidth={1.9} absoluteStrokeWidth />}>
+                  {addrCopy.done ? `${copyName}をコピーしました` : `${copyName}をコピー`}
+                </GPill>
+              )}
+              {mapLink.sheet?.neighbor && !mapLink.sheet.zip && (
+                <GPill href={mapLink.sheet.neighbor.url} onClick={opened(mapLink)}>
+                  隣の図 {mapLink.sheet.neighbor.label} も開く
+                </GPill>
+              )}
             </div>
           )}
         </>
