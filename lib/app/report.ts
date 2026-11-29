@@ -7,7 +7,7 @@ import type { LookupResult } from "../roadmap";
 import { buildingSummary, type BuildingResult } from "../roadmap/building";
 import { BUILDING_CREDIT } from "../roadmap/building-data";
 import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
-import { GROUND_NOTE, groundMaps, groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, hazardRows, wagamachiUrl, type Elevation, type HazardMaps, type HazardReport } from "../roadmap/hazard";
+import { GROUND_NOTE, groundMaps, groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, hazardRows, LOW_GROUND_NOTE, wagamachiUrl, type Elevation, type HazardMaps, type HazardReport } from "../roadmap/hazard";
 import { HOUREI_CREDIT, HOUREI_SHORT, houreiGroups, houreiLine, houreiNotesLine, type Hourei } from "../roadmap/hourei";
 import { isekiFor, isekiLine } from "../roadmap/iseki";
 import { KOZU_CREDIT } from "../roadmap/kozu-data";
@@ -179,7 +179,9 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
       if (!full && !r.warn) continue;
       // 要注意点と同じ分け方：用途地域の境目（データの位置の誤差の内）と都市計画道路（計画線の中かはデータで決められない）は要確認
       const near = r.label === "用途地域の境目" || r.label === "都市計画道路";
-      items.push({ label: r.label, text: half(r.value), tone: near ? "check" : r.warn ? "warn" : r.value === "データなし" ? "check" : undefined });
+      // 防火地域は要注意点で要注意なので▲（要点の「▲ 防火地域」と合わせる。準防火地域は今までどおり）
+      const fire = r.label === "防火・準防火" && r.value === "防火地域";
+      items.push({ label: r.label, text: half(r.value), tone: near ? "check" : r.warn || fire ? "warn" : r.value === "データなし" ? "check" : undefined });
     }
     if (zoning.st?.asOf && full) items.push({ label: "データの時点", text: `${zoning.st.city}：${zoning.st.asOf}` });
     if (zoning.morido) {
@@ -222,8 +224,8 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     }
     if (quiet.length) items.push({ label: "区域外", text: quiet.join("・") });
     const elev = rows.find((r) => r.kind === "elevation");
-    // 海面より低い土地は要注意点に入れていないので▲でなく【要確認】（▲は要注意の数と合わせる）
-    if (elev) items.push({ label: "標高", text: elev.value, tone: elev.warn ? "check" : undefined });
+    // 海面より低い土地は要注意点に入れていないので▲でなく【要確認】（▲は要注意の数と合わせる）。【要確認】のわけを添える
+    if (elev) items.push({ label: "標高", text: elev.value, tone: elev.warn ? "check" : undefined, note: elev.warn ? LOW_GROUND_NOTE : undefined });
     const maps = groupHazardMaps(hazard.maps);
     if (full) {
       for (const g of maps) items.push({ text: `${m.name}の${g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}のハザードマップ（重要事項説明で所在地を示す地図）`, link: { label: `${m.name}のハザードマップ（${g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}）`, url: g.url } });

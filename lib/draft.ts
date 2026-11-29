@@ -4,7 +4,7 @@ import { deptLabel } from "./roadmap/dept";
 import type { LookupResult } from "./roadmap";
 import { buildingSummary, type BuildingResult } from "./roadmap/building";
 import { BUILDING_CREDIT } from "./roadmap/building-data";
-import { groundMaps, groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, hazardRows, wagamachiUrl, type Elevation, type HazardMaps, type HazardReport } from "./roadmap/hazard";
+import { groundMaps, groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, hazardRows, LOW_GROUND_NOTE, wagamachiUrl, type Elevation, type HazardMaps, type HazardReport } from "./roadmap/hazard";
 import { parcelCreditLine } from "./roadmap/kozu-data";
 import { rosenkaLinks } from "./roadmap/rosenka";
 import { SANKO_NOTE } from "./roadmap/sanko-data";
@@ -307,6 +307,8 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
           // 読み込めなかった種類は要確認（区域の外とは書かない）
           check: r.warn || r.failed,
           ...(r.failed ? { note: "市区町村のハザードマップで確認" } : {}),
+          // 海面より低い標高は、要確認のわけを添える（結果の文面と同じ）
+          ...(r.kind === "elevation" && r.warn ? { note: LOW_GROUND_NOTE } : {}),
           ...(r.kind === "dosha" && (r.color || r.value === "区域外") ? { area: r.color ? ("in" as const) : ("out" as const), src: "hazard" as const } : {}),
         })),
         ...groundMaps(result.lat, result.lng).map((g) => ({ label: g.label, value: "国の重ねるハザードマップで確認", note: g.url })),

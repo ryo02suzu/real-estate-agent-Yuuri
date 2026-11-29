@@ -193,6 +193,12 @@ describe("重説・物件概要の下書き", () => {
     expect(`${text({ ...zoning, road: 7.6 }, 1)}${text(zoning, 0)}`).not.toContain("中心線");
   });
 
+  it("海面より低い標高は【要確認】のわけを添える（結果の文面と同じ字。高い所は今までどおり）", () => {
+    const text = (value: number) => draftText(buildDraft(base, { hazard: { report: { flood: { status: "ok", hits: [] } }, elevation: { value, source: "5mメッシュ" }, maps: {}, muniCd: "13101" } }));
+    expect(text(-1.2)).toContain("地面の高さ（標高）：約-1.2m（海面より低い土地です。浸水の想定は市区町村のハザードマップで確認）【要確認】");
+    expect(text(3.3)).toContain("地面の高さ（標高）：約3.3m\n");
+  });
+
   it("読めなかったデータは先頭の欄に【要確認】で並べ、読めなかったハザードの種類も要確認にする（区域外と書かない）", () => {
     const sections = buildDraft(base, {
       hazard: { report: { flood: { status: "error" }, dosha: { status: "ok", hits: [] } }, elevation: null, maps: {}, muniCd: "13101" },

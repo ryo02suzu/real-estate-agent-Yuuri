@@ -476,6 +476,9 @@ function kindRow(kind: HazardKind, r: KindReport | undefined, inFlood = false): 
   return row({ value: kind === "keizoku" ? hit.label : `浸水 ${hit.label}`, color: hit.color, warn });
 }
 
+/** 海面より低い標高（結果の文面・下書きでは【要確認】）に添える、確かめるわけと確かめる先（判定はしない） */
+export const LOW_GROUND_NOTE = "海面より低い土地です。浸水の想定は市区町村のハザードマップで確認";
+
 /** 画面・共有・印刷に出す行（洪水・浸水継続時間・家屋倒壊・内水・高潮・津波・土砂災害・地面の高さ） */
 export function hazardRows(report: HazardReport, elevation?: Elevation | null, reading: readonly HazardKind[] = []): HazardRow[] {
   const order: HazardKind[] = ["flood", "keizoku", "kaoku", "naisui", "takashio", "tsunami", "dosha"];

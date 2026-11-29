@@ -220,6 +220,11 @@ describe("結果の文面（要点・詳しく）", () => {
     }
     const chosei = docText(buildReport(result, { ...input, zoning: { zoning: { ...zoning, senbiki: "市街化調整区域" }, st } }, { detail: "full", date: day }));
     expect(chosei).toContain("▲ 区域：市街化調整区域");
+    // 防火地域は要点の「▲ 防火地域」と同じく、詳しくの法令の行も▲（前は「・防火・準防火：防火地域」）。準防火地域は今までどおり
+    const fire = (bouka: string) => docText(buildReport(result, { ...input, zoning: { zoning: { ...zoning, bouka }, st } }, { detail: "full", date: day }));
+    expect(fire("防火地域")).toContain("▲ 防火・準防火：防火地域");
+    expect(fire("準防火地域")).toContain("・防火・準防火：準防火地域");
+    expect(fire("準防火地域")).not.toContain("▲ 防火・準防火");
   });
 
   it("▲は要注意点と同じ分け方：近くに区域があるだけの土砂災害・家屋倒壊等、自然公園の普通地域、海面より低い標高は【要確認】（見直しの 3）", () => {
@@ -241,7 +246,8 @@ describe("結果の文面（要点・詳しく）", () => {
       expect(t).toContain("・土砂災害：区域外（約3m先に急傾斜地の崩壊の警戒区域）【要確認】");
       expect(t).toContain("・家屋倒壊等：区域外（約2m先に氾濫流の区域）【要確認】");
       expect(t).toContain("・自然公園・農振・森林：自然公園の普通地域（2015年度の国のデータ）【要確認】");
-      expect(t).toContain("・標高：約-0.8m【要確認】");
+      // 【要確認】のわけを添える（前は「・標高：約-1.2m【要確認】」だけで、なぜ確かめるのかが無かった。江東区東陽）
+      expect(t).toContain("・標高：約-0.8m【要確認】\n　※海面より低い土地です。浸水の想定は市区町村のハザードマップで確認");
       // 要注意が 0 件なら、▲も記号の説明も出ない（説明と中身が食い違わない）
       expect(t).not.toContain("▲");
       expect(t).not.toContain("記号：");
