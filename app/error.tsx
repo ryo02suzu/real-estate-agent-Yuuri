@@ -3,26 +3,11 @@
 // 画面を描けなくなったとき（遅れて読む画面の部品を読めない・古いタブで新しい版の部品が無いなど）の画面。前は英語の
 // 「This page couldn't load」になっていた（Next.js の error.js）。「ページを読み込み直す」は、調べていた住所・地点を URL に入れてから
 // 読み込み直す（lib/app/pending-search.ts。読み込み直すと、その住所でもう一度調べる）
-import { useSyncExternalStore } from "react";
+import { useOffline } from "@/components/use-offline";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
 
-/** 端末がオフラインか（オフラインのまま読み込み直すと、ブラウザの「接続できません」になる） */
-function useOffline(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      addEventListener("online", cb);
-      addEventListener("offline", cb);
-      return () => {
-        removeEventListener("online", cb);
-        removeEventListener("offline", cb);
-      };
-    },
-    () => !navigator.onLine,
-    () => false,
-  );
-}
-
 export default function ErrorPage() {
+  // オフラインのまま読み込み直すと、ブラウザの「接続できません」になるので、そのときは一言添える
   const offline = useOffline();
   return (
     <main className="flex min-h-0 flex-1 items-center justify-center px-4">

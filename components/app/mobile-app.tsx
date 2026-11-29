@@ -44,6 +44,7 @@ import {
 } from "@/lib/favorites";
 import { historyKey, type HistoryItem } from "@/lib/history";
 import { webglAvailable } from "@/lib/map-style";
+import { OFFLINE_NOTE, useOffline } from "../use-offline";
 import { propertyIdOf } from "@/lib/property-id";
 import {
   loadRecords,
@@ -1327,23 +1328,7 @@ const EMPTY =
   "住所か地番を入れてください（例：渋谷区神南1-19-11、松戸市古ヶ崎四丁目3556-1）。";
 
 /** 通信できないときの一言（読み込みは、つながるまで待って続きを読む。lib/net.ts） */
-const OFFLINE = "オフラインです。つながると自動で読み直します。";
-
-/** 端末が通信できないか（ブラウザの online / offline） */
-function useOffline(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      addEventListener("online", cb);
-      addEventListener("offline", cb);
-      return () => {
-        removeEventListener("online", cb);
-        removeEventListener("offline", cb);
-      };
-    },
-    () => !navigator.onLine,
-    () => false,
-  );
-}
+const OFFLINE = OFFLINE_NOTE;
 
 /** お気に入りに保存する形（検索履歴と同じ。地図で選んだ地点は座標で調べ直す） */
 /** ハザードの種類の短い名前（大きく見る画面の札） */

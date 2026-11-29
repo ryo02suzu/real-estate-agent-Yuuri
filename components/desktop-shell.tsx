@@ -36,6 +36,7 @@ import type { MapLayer, SectionKey } from "./desk/sections";
 import { modelCredit, type Engine, type StageControls } from "./desk/stage-3d";
 import { DeskOpening } from "./desk/opening";
 import { ToastView, useToast } from "./desk/ui";
+import { OFFLINE_NOTE, useOffline } from "./use-offline";
 
 /** place：地図で選んだ場所を覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
 type PickedPlaceNote = { q: string; at: number; kind: "saved" | "recalled" };
@@ -164,6 +165,8 @@ export function DesktopShell({
   const ok = shown?.result.status === "ok" ? shown.result : null;
   const point = shown && (shown.result.status === "ok" || shown.result.status === "unsupported") ? { lat: shown.result.lat, lng: shown.result.lng } : undefined;
   const vp = useViewport();
+  // オフラインの間、読み込みはつながるまで待つ（lib/net.ts）ので、そのことを上の帯に出す（スマホと同じ一言）
+  const offline = useOffline();
   const reduced = useReduced();
   const motion = useMotionSetting();
   const [mac] = useState(isMac);
@@ -533,7 +536,7 @@ export function DesktopShell({
             </>
           )}
 
-          <Banner loading={loading} error={error} />
+          <Banner loading={loading} error={error ?? (offline ? OFFLINE_NOTE : null)} />
 
           {shown && !ok && !overlay && (
             <div className="desk-card glass">
