@@ -190,7 +190,7 @@ export function diagRead(url: string, source: string): (attempt: number) => Diag
   };
 }
 
-/** 画面の部品（遅れて読む JS の塊）を読めなかった（lib/net.ts の importRetry・app/error.tsx）。what は部品の名前 */
+/** 画面の部品（遅れて読む JS の塊）を読めなかった（lib/net.ts の importRetry・スマホの地球の演出）。what は部品の名前 */
 export function notePart(what: string, attempt = 1, ms?: number): void {
   push({ kind: "read", at: Date.now(), what, host: SITE, outcome: offlineNow() ? "offline" : "part", ...(ms !== undefined ? { ms: Math.round(ms) } : {}), attempt, n: 1 });
 }
