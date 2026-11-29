@@ -104,6 +104,10 @@ describe("法令・規制の一般的なルールの目安", () => {
     expect(by["建ぺい率・容積率の境目"].body).toBe("約8m先は商業地域（80%・500%）で、この地点（80%・400%）と数値が違います。敷地がまたがると、面積の割合で建ぺい率・容積率が決まります。");
     // 盛土規制法の区域ごとの工事の決まり（e-Gov：12条の許可、27条の届出・30条の許可）
     expect(by["宅地造成等工事規制区域"].body).toBe("盛土・切土などの工事には許可が要ることがあります（盛土規制法12条）。区域の指定は東京都が行います。");
+    // 防火地域は要注意点と同じく要注意の数に入れる（渋谷区神南のスマホで、概要の要注意 2 と法令のタブの要注意 1 が食い違っていた）。準防火地域は入れない
+    const fire = (bouka: string) => buildingNotes({ zoning: zoning({ bouka }) }).find((n) => n.icon === "fire")!;
+    expect(fire("防火地域")).toMatchObject({ title: "防火地域での建築制限", warn: true });
+    expect(fire("準防火地域").warn).toBeUndefined();
     const toku = buildingNotes({ zoning: zoning({}), morido: { area: { kind: "特定盛土等規制区域", pref: "13" } as never, authority: "東京都" } }).find((n) => n.title === "特定盛土等規制区域")!;
     expect(toku).toMatchObject({ warn: true, body: "盛土・切土などの工事には届出か許可が要ることがあります（盛土規制法27条・30条）。区域の指定は東京都が行います。" });
     // 計画線のすぐそばでも、計画線の中かは決めない（要注意の数に入れない。前は 6m 以内を「計画線の中の可能性」にしていた）

@@ -52,20 +52,25 @@ export function LawTab({ result, data, open }: TabProps) {
   const area = !z ? undefined : zoningArea(z, st, outside);
   const color = y ? (YOUTO_COLORS[y.code] ?? "#cccccc") : "rgba(255,255,255,0.25)";
 
-  // その他の法令（押すと詳しい画面の該当のタブ）
-  const others: { label: string; value: string; warn?: boolean; tab: number }[] = [];
+  // その他の法令（押すと詳しい画面の該当のタブ）。札は要注意点（lib/app/triage.ts）と同じ分け方：区域の中は要注意、自然公園の普通地域・
+  // 農用地区域の外の農業振興地域・保安林でない森林は要確認（前は区域の中も「要確認」と出し、建築時の注意点の「要注意」の数と食い違っていた）
+  const others: { label: string; value: string; level?: "warn" | "check"; tab: number }[] = [];
   if (zoning.status === "ok") {
     const groups = zoning.hourei ? houreiGroups(zoning.hourei.hits) : [];
-    if (zoning.morido) others.push({ label: "盛土規制法", value: moridoValue(zoning.morido), warn: !!zoning.morido.area, tab: 1 });
+    if (zoning.morido) others.push({ label: "盛土規制法", value: moridoValue(zoning.morido), level: zoning.morido.area ? "warn" : undefined, tab: 1 });
     // 国のデータに無い種類がある県（群馬の砂防指定地・埼玉の災害危険区域）は、「区域外」と言い切らない
     if (zoning.hourei)
       others.push({
         label: "土砂災害等",
         value: groups.length ? groups.map((x) => x.kind).join("・") : zoning.hourei.missing.length ? `区域外（${zoning.hourei.missing.join("・")}はデータなし）` : "区域外",
-        warn: groups.length > 0,
+        level: groups.length > 0 ? "warn" : undefined,
         tab: 1,
       });
-    if (zoning.tochi) others.push({ label: "自然公園・農振・森林", value: tochiLine(zoning.tochi), warn: !!(zoning.tochi.park || zoning.tochi.agri || zoning.tochi.forest), tab: 1 });
+    if (zoning.tochi) {
+      const tc = zoning.tochi;
+      const strict = (!!tc.park && tc.park !== "普通地域") || tc.agri === "農用地区域" || tc.forest === "保安林";
+      others.push({ label: "自然公園・農振・森林", value: tochiLine(tc), level: strict ? "warn" : tc.park || tc.agri || tc.forest ? "check" : undefined, tab: 1 });
+    }
     if (zoning.iseki) others.push({ label: "埋蔵文化財", value: zoning.iseki.map && !zoning.iseki.map.ref ? "遺跡地図で確認" : "教育委員会で確認", tab: 1 });
     others.push({ label: "上下水道・ガス", value: zoning.suido?.length ? "台帳の地図" : "担当で確認", tab: 2 });
   }
@@ -154,7 +159,7 @@ export function LawTab({ result, data, open }: TabProps) {
           onClick={notes.length ? () => open("notes") : undefined}
         />
         {others.map((o) => (
-          <GRow key={o.label} title={o.label} sub={o.value} right={o.warn ? <span style={{ color: G.warn }}>要確認</span> : undefined} onClick={() => open("zoning", o.tab)} minH={48} />
+          <GRow key={o.label} title={o.label} sub={o.value} right={o.level ? <span style={{ color: G.warn }}>{o.level === "warn" ? "要注意" : "要確認"}</span> : undefined} onClick={() => open("zoning", o.tab)} minH={48} />
         ))}
       </GCard>
 

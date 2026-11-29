@@ -88,7 +88,7 @@ const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
 
 /**
  * 建築時の注意点。区域の指定・計画道路などの注意を先に、防火・容積率・高さのルールをあとに並べる。warn（要注意の数に入る）は、
- * 要注意点（lib/app/triage.ts）と同じ分け方：盛土規制法の区域は入れ、都市計画道路（計画線の中かはデータで決められない）と
+ * 要注意点（lib/app/triage.ts）と同じ分け方：防火地域・盛土規制法の区域は入れ、都市計画道路（計画線の中かはデータで決められない）と
  * 用途地域の境目（データの位置の誤差の内）は入れない
  */
 export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, buildingYear }: NoteInput): Note[] {
@@ -133,9 +133,10 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
   if (tochi?.agri === "農用地区域") warn.push({ icon: "warn", title: "農用地区域", body: "農地以外にすること（転用）は原則できません（農振法）。", warn: true });
   if (tochi?.forest === "保安林") warn.push({ icon: "warn", title: "保安林", body: "木を切ったり、土地の形を変えるのに許可が必要です（森林法）。", warn: true });
 
-  // 防火（建築基準法61条・施行令136条の2）
+  // 防火（建築基準法61条・施行令136条の2）。防火地域は要注意点と同じく要注意の数に入れる（前は入れず、スマホの概要の要注意の数と
+  // 法令のタブの「要注意」の数が食い違っていた）。並びは今までどおり
   if (z.bouka === "防火地域")
-    base.push({ icon: "fire", title: "防火地域での建築制限", body: "階数3以上か延べ面積100㎡超は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。" });
+    base.push({ icon: "fire", title: "防火地域での建築制限", body: "階数3以上か延べ面積100㎡超は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。", warn: true });
   else if (z.bouka === "準防火地域")
     base.push({ icon: "fire", title: "準防火地域での建築制限", body: "地上4階以上か延べ1,500㎡超は耐火建築物等、地上3階か延べ500㎡超は準耐火建築物等にする必要があります（建築基準法61条）。" });
   // 指定が無いときの題は「指定あり」と読まれないように、確かめることを題にする
