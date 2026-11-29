@@ -192,9 +192,9 @@ export function placeOf(query: string, r: { picked?: true; addressKept?: true; m
 }
 
 /**
- * 住所・地番 q の覚えた場所。無ければ、開いた行（履歴・お気に入り・比較）が持っている直した場所（seed）を覚え直して返す
- * （保存できない端末でも、その場所は返す）。覚えた場所があれば、そちらを使う（あとから直した場所が勝つ）。
- * 行の場所が壊れていれば undefined（住所・地番で探す）
+ * 住所・地番 q の覚えた場所。無ければ、開いた行（履歴・お気に入り・比較）が持っている直した場所（seed）を返す。
+ * 行の場所は端末に覚え直さない（その行で出すだけ）：取り消した直しが、お気に入りを開いただけで、入れて調べたときにも
+ * 戻ってきていた。覚えた場所があれば、そちらを使う（あとから直した場所が勝つ）。行の場所が壊れていれば undefined（住所・地番で探す）
  */
 export function recallOrSeed(q: string, seed?: { ll: [number, number]; matched?: string; at: number }): PickedPlace | undefined {
   const saved = recallPlace(q);
@@ -203,7 +203,7 @@ export function recallOrSeed(q: string, seed?: { ll: [number, number]; matched?:
   if (!placeKey(q) || !Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
   const at = Number.isFinite(seed.at) ? seed.at : Date.now();
   const address = typeof seed.matched === "string" && seed.matched ? seed.matched : undefined;
-  return rememberPlace(q, lat, lng, at, address) ?? { q, lat, lng, at, ...(address ? { address } : {}) };
+  return { q, lat, lng, at, ...(address ? { address } : {}) };
 }
 
 /** 画面の短い日付（「11月21日」） */

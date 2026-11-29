@@ -177,20 +177,23 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
     expect(placeOf(Q, { matchedAddress: "東京都渋谷区神南一丁目１９番１１号", ...HERE })).toBeUndefined();
   });
 
-  it("覚えた場所が端末から消えていたら（履歴を全部消した・別の端末で読み込んだ）、開いた行の場所を覚え直して出す。覚えた場所があれば、そちらが勝つ", () => {
+  it("覚えた場所が端末から消えていたら（履歴を全部消した・別の端末で読み込んだ・取り消した）、開いた行の場所で出す。覚えた場所があれば、そちらが勝つ", () => {
     const seed = { ll: [NEAR.lat, NEAR.lng] as [number, number], matched: "東京都渋谷区神南一丁目１９番１１号", at: 7 };
     rememberPlace(Q, 35.6628, 139.7001, 9, "東京都渋谷区神南一丁目１９番１１号");
     expect(recallOrSeed(Q, seed)).toMatchObject({ lat: 35.6628, at: 9 }); // あとから直した場所
     clearPlaces();
     expect(recallOrSeed(Q)).toBeUndefined(); // 入れて調べただけ（行の場所なし）
     expect(recallOrSeed(Q, seed)).toEqual({ q: Q, lat: NEAR.lat, lng: NEAR.lng, at: 7, address: "東京都渋谷区神南一丁目１９番１１号" });
-    expect(recallPlace(Q)).toEqual({ q: Q, lat: NEAR.lat, lng: NEAR.lng, at: 7, address: "東京都渋谷区神南一丁目１９番１１号" }); // 覚え直した
+    // 行の場所は端末に覚えない：渋谷区神南1-19-11 を地図で 35-3 に直す → ★ →「取り消す」→ お気に入りを開く → 住所を入れて調べる、で
+    // 前は、取り消した 35-3 が「前に地図で選んだ場所」として戻ってきた
+    expect(recallPlace(Q)).toBeUndefined();
+    expect(recallOrSeed(Q)).toBeUndefined();
+    expect(localStorage.getItem(PICKED_KEY)).toBeNull();
     // 壊れた行（読み込んだファイルなど）は使わない
-    clearPlaces();
     expect(recallOrSeed(Q, { ll: ["x", 1] as never, at: 1 })).toBeUndefined();
     expect(recallOrSeed(Q, { ll: undefined as never, at: 1 })).toBeUndefined();
     expect(recallOrSeed(Q, { ll: [NEAR.lat, NEAR.lng], matched: 5 as never, at: Number.NaN })).toMatchObject({ q: Q, lat: NEAR.lat });
-    expect(recallPlace(Q)?.address).toBeUndefined();
+    expect(recallOrSeed(Q, { ll: [NEAR.lat, NEAR.lng], matched: 5 as never, at: 1 })?.address).toBeUndefined();
     // 保存できない端末でも、行の場所で出せる
     vi.stubGlobal("localStorage", {
       getItem: () => null,
