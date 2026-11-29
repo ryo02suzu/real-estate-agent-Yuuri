@@ -18,6 +18,8 @@ const attempts = new Map<string, number>();
 let generation = 0;
 /** 読めなかったもの（source → 読めなかったフックの数） */
 const failing = new Map<string, number>();
+/** 読めなかったもののうち、公開データの場所が変わったもの（gone。読み直しても読めないので failing には入れない。source → フックの数） */
+const gone = new Map<string, number>();
 const listeners = new Set<() => void>();
 
 function subscribe(onChange: () => void): () => void {
@@ -50,19 +52,39 @@ export function retryFailed(): number {
 /** その source の読み直しの回数 */
 export const attemptOf = (source: string): number => attempts.get(source) ?? 0;
 
-/** source を「読めなかったもの」に入れる。返す関数で外す（同じ source のフックが 2 つあれば、両方が外すまで残る） */
-export function markFailed(source: string): () => void {
-  failing.set(source, (failing.get(source) ?? 0) + 1);
+/** source を map に入れる。返す関数で外す（同じ source のフックが 2 つあれば、両方が外すまで残る） */
+function mark(map: Map<string, number>, source: string): () => void {
+  map.set(source, (map.get(source) ?? 0) + 1);
   notify();
   let done = false;
   return () => {
     if (done) return;
     done = true;
-    const n = (failing.get(source) ?? 1) - 1;
-    if (n > 0) failing.set(source, n);
-    else failing.delete(source);
+    const n = (map.get(source) ?? 1) - 1;
+    if (n > 0) map.set(source, n);
+    else map.delete(source);
     notify();
   };
+}
+
+/** source を「読めなかったもの」に入れる。返す関数で外す（同じ source のフックが 2 つあれば、両方が外すまで残る） */
+export const markFailed = (source: string): (() => void) => mark(failing, source);
+
+/** source を「場所が変わって読めなかったもの」（gone）に入れる。返す関数で外す */
+export const markGone = (source: string): (() => void) => mark(gone, source);
+
+/** いま場所が変わって読めないデータの種類の数 */
+export const goneCount = (): number => gone.size;
+
+/**
+ * 「読めなかった N 件を読み直す」の N：読めなかったデータの一覧（listed 件）のうち、読み直せるもの。場所が変わったもの（gone）は 1 つの
+ * データの種類が一覧の 1 行になるので引く（前は「読めなかった 2 件を読み直す」と言って 1 件だけ読み直していた）
+ */
+export const rereadableListed = (listed: number, goneN: number): number => Math.max(0, listed - goneN);
+
+/** 場所が変わって読めないデータの種類の数（画面用） */
+export function useGoneCount(): number {
+  return useSyncExternalStore(subscribe, goneCount, () => 0);
 }
 
 /** いま読み直せる（読めなかった）データの種類の数 */
@@ -102,6 +124,9 @@ export function useReadState<T extends { status: string }>(source: string, key: 
   // 場所が変わった失敗（gone）は、一括の読み直し・つながったとき・タブに戻ったときにも読み直さない（何度読んでも同じ）
   const failed = (value.status === "error" && rereadable((value as { error?: NetError }).error)) || partial;
   useEffect(() => (failed ? markFailed(source) : undefined), [source, failed]);
+  // 場所が変わった失敗は、一括の読み直しの数から引くために数えておく
+  const moved = value.status === "error" && !rereadable((value as { error?: NetError }).error);
+  useEffect(() => (moved ? markGone(source) : undefined), [source, moved]);
   const loading = value.status === "loading";
   const [slowKey, setSlowKey] = useState<string | null>(null);
   useEffect(() => {

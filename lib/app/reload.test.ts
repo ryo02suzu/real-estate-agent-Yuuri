@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NetError } from "../net";
-import { attemptOf, failedSources, failingCount, markFailed, rereadable, retry, retryFailed, visibleRetryDue, VISIBLE_GAP_MS } from "./reload";
+import { attemptOf, failedSources, failingCount, goneCount, markFailed, markGone, rereadable, rereadableListed, retry, retryFailed, visibleRetryDue, VISIBLE_GAP_MS } from "./reload";
 
 describe("読めなかったデータの読み直し（lib/app/reload.ts）", () => {
   it("retry はその種類の読み直しの回数だけを増やす（ほかの種類は読み直さない）", () => {
@@ -59,5 +59,21 @@ describe("読めなかったデータの読み直し（lib/app/reload.ts）", ()
     expect(failingCount()).toBe(before + 1);
     off();
     expect(failingCount()).toBe(before);
+  });
+
+  it("「読めなかった N 件を読み直す」の N は、場所が変わったもの（読み直さない）を引いた数", () => {
+    // 柏崎市の道路（場所が変わった）とハザード（サーバーの不具合）が読めなかった：前は「2 件」と言って 1 件だけ読み直していた
+    const before = goneCount();
+    const off = markGone("t-roads");
+    const off2 = markGone("t-roads");
+    expect(goneCount()).toBe(before + 1);
+    expect(rereadableListed(2, goneCount() - before)).toBe(1);
+    off();
+    off2();
+    expect(goneCount()).toBe(before);
+    expect(rereadableListed(2, 0)).toBe(2);
+    expect(rereadableListed(1, 1)).toBe(0);
+    // retryFailed は場所が変わったものを読み直さない
+    expect(failedSources()).not.toContain("t-roads");
   });
 });

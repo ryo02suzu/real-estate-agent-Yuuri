@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { failText } from "@/lib/app/load-words";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
-import { rereadable, retry, retryFailed, useFailingCount } from "@/lib/app/reload";
+import { rereadable, rereadableListed, retry, retryFailed, useFailingCount, useGoneCount } from "@/lib/app/reload";
 import { siteProblem, siteProblemText, subscribeSiteProblem, type SiteProblem } from "@/lib/diag";
 import type { NetError } from "@/lib/net";
 import { useOffline } from "./use-offline";
@@ -134,12 +134,14 @@ export function ReloadPageButton({ tone = "paper", className }: { tone?: Tone; c
 export function RetryAllButton({ count, tone = "paper", className }: { count: number; tone?: Tone; className?: string }) {
   const reload = useReloadNeeded();
   const rereadableCount = useFailingCount();
+  // 数えるのは読み直せるものだけ（場所が変わったものは読み直さないので引く。前は「2 件」と言って 1 件だけ読み直していた）
+  const n = rereadableListed(count, useGoneCount());
   if (count <= 0) return null;
   if (reload) return <ReloadPageButton tone={tone} className={className} />;
-  if (!rereadableCount) return null;
+  if (!rereadableCount || !n) return null;
   return (
     <Button tone={tone} title="読めなかったデータだけを、もう一度読みます" onClick={() => void retryFailed()} className={className}>
-      {bulkRetryLabel(count)}
+      {bulkRetryLabel(n)}
     </Button>
   );
 }
