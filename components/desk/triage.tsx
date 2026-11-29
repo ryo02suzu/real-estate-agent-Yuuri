@@ -7,6 +7,7 @@ import { ChevronDown, ClipboardCopy, ExternalLink, Phone } from "lucide-react";
 import { useState } from "react";
 import { half } from "@/lib/app/doc";
 import { TRIAGE_NOTE, triageLines, type Action, type Issue, type Triage } from "@/lib/app/triage";
+import { RESULT_FIELDS } from "@/lib/app/todo";
 import { placeSuffix } from "@/lib/roadmap/geocode";
 import type { RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
@@ -85,7 +86,7 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
       </p>
       <div className="desk-list">
         {triage.actions.map((a) => (
-          <ActionRow key={a.id} action={a} done={checklist.done.has(a.id)} onToggle={() => checklist.toggle(a.id)} />
+          <ActionRow key={a.id} action={a} done={checklist.done.has(a.id)} onToggle={() => checklist.toggle(a.id)} onRecord={onRecord} />
         ))}
       </div>
       <div className="desk-btnrow mt-4 items-center" role="group" aria-label="確かめた結果を記録する">
@@ -121,9 +122,11 @@ function IssueRow({ issue: i }: { issue: Issue }) {
   );
 }
 
-function ActionRow({ action: a, done, onToggle }: { action: Action; done: boolean; onToggle: () => void }) {
+function ActionRow({ action: a, done, onToggle, onRecord }: { action: Action; done: boolean; onToggle: () => void; onRecord: (t: RecordTopic) => void }) {
   const [open, setOpen] = useState(false);
   const id = `desk-act-${a.id}`;
+  // このやることで確かめた結果を書く確認の記録の項目（道路 → 道路。書く欄の無いやることは無し。R4）
+  const topic = RESULT_FIELDS[a.id]?.[0]?.topic;
   return (
     <div className={`desk-check${done ? " done" : ""}`}>
       <input id={id} type="checkbox" checked={done} onChange={onToggle} aria-describedby={`${id}-w`} />
@@ -145,6 +148,13 @@ function ActionRow({ action: a, done, onToggle }: { action: Action; done: boolea
               ))}
             </ul>
             {a.bring && <p className="text-[var(--muted)]">持ち物：{a.bring.join("・")}</p>}
+            {topic && (
+              <p className="pt-0.5">
+                <button type="button" className="btn small" onClick={() => onRecord(topic)}>
+                  確かめた結果を記録
+                </button>
+              </p>
+            )}
             {(a.links?.length || a.phone) && (
               <p className="flex flex-wrap gap-1.5 pt-0.5">
                 {a.phone && (

@@ -5,7 +5,9 @@
 // 全部が済むまで項目は「確認済み」にならない（一部確認）。保存できたかはその場で知らせる。MICHILU は判定しない（メモは自由記述）
 import { Check, ChevronDown, ExternalLink, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { noteMapOpen } from "@/lib/app/map-visit";
+import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
+import { actionToTick, answerPatch, fieldsOf, fieldValue, type ResultField } from "@/lib/app/todo";
+import type { Action } from "@/lib/app/triage";
 import { parsePhones } from "@/lib/phone";
 import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
 import { deptLabel } from "@/lib/roadmap/dept";
@@ -16,6 +18,7 @@ import { RetryButton } from "../retry-button";
 import { Sheet } from "../sheet";
 import { StatusChip } from "./research";
 import type { TopicStatus } from "./status";
+import { Answer } from "./todo-sheet";
 import { STATUS } from "./tokens";
 import { NAVY } from "./ui";
 
@@ -47,6 +50,9 @@ export function RecordSheet({
   records,
   status,
   road,
+  hints,
+  actions,
+  checklist,
   onClose,
   onChange,
 }: {
@@ -61,12 +67,22 @@ export function RecordSheet({
   status?: TopicStatus;
   /** 道路の項目のとき：公式の地図と窓口 */
   road?: RoadRecordLinks;
+  /** データで読んだ値（答えの札の先頭に「データ」として出す。lib/app/todo.ts の dataHints） */
+  hints?: Record<string, string>;
+  /** 次にやること（答えの出典の窓口・済みにするやること） */
+  actions?: Action[];
+  /** 次にやることの済んだ印（道路種別と幅員がそろったら「前面道路の種別と幅員を確かめる」を済みにする。R4） */
+  checklist?: { done: Set<string>; toggle: (id: string) => void };
   onClose: () => void;
   onChange: (records: PropertyRecords) => void;
 }) {
   // 開いている確認事項（方法・出典・メモの欄）
   const [openSub, setOpenSub] = useState<string | null>(null);
   const [saved, setSaved] = useState<"ok" | "fail" | null>(null);
+  // 記録で済みにした次にやること（シートを閉じるまで知らせる）
+  const [ticked, setTicked] = useState<string | null>(null);
+  // この物件の公式の地図を開いたか（答えの札を押したときの方法の初めの値。lib/app/map-visit.ts）
+  const visit = useMapOpened(pid);
   if (!open || !topic) return null;
   const item = RECORD_ITEMS[topic];
   const recs = records.items[topic] ?? {};
@@ -76,6 +92,19 @@ export function RecordSheet({
     const r = writeRecord(pid, label, topic, sub, { done: cur?.done ?? false, method: cur?.method, source: cur?.source, note: cur?.note, ...patch });
     onChange(r.records);
     setSaved(r.saved ? "ok" : "fail");
+    // 道路種別と幅員がどちらも確認済みになったら、次にやることを済みにする（外しても済みは外さない。R4）
+    const tick = r.saved && checklist && actions ? actionToTick(r.records, topic, checklist.done, actions) : undefined;
+    if (tick) {
+      checklist!.toggle(tick);
+      setTicked(actions!.find((a) => a.id === tick)?.title ?? null);
+    }
+  };
+  // 答えの札を押した（数字を書いて「記録」を押した）：答えをメモに入れて確認済みにする。方法・出典は黙って決めない（R5）
+  const answer = (sub: string, action: string, f: ResultField, value: string) =>
+    write(sub, answerPatch(recs[sub], f, value, { action, visit, where: actions?.find((a) => a.id === action)?.where, city: road?.city }));
+  const close = () => {
+    setTicked(null);
+    onClose();
   };
   const remove = (sub: string) => {
     const r = removeRecord(pid, topic, sub);
@@ -85,7 +114,7 @@ export function RecordSheet({
   };
 
   return (
-    <Sheet title={`${item.label}の確認を記録`} open onClose={onClose}>
+    <Sheet title={`${item.label}の確認を記録`} open onClose={close}>
       {/* 確認事項を開いても（方法・出典・メモの欄が出ても）シートの大きさが変わらないよう、はじめから高さを取っておく */}
       <div className="min-h-[min(78dvh,680px)]">
       {status && (
@@ -132,6 +161,7 @@ export function RecordSheet({
               <div className="expand" data-open={isOpen ? "1" : "0"} aria-hidden={!isOpen}>
                 <div>
                   <div className="pb-3 pl-[48px] pr-1">
+                    <Answers sub={s.id} topic={topic} note={r?.note} hints={hints} onAnswer={answer} />
                     <div className="flex flex-wrap gap-1.5">
                       {METHODS.map((m) => {
                         const sel = r?.method === m;
@@ -157,6 +187,11 @@ export function RecordSheet({
           );
         })}
       </ul>
+      {ticked && (
+        <p className="mt-2 text-[12.5px] font-semibold leading-[1.6]" style={{ color: STATUS.confirmed.color }}>
+          次にやること「{ticked}」を済みにしました。
+        </p>
+      )}
       <p className={`mt-2 text-[12px] leading-[1.6] ${saved === "fail" ? "text-[#c2561f]" : "text-muted"}`}>
         {saved === "fail"
           ? "保存できませんでした。端末の空き容量と、プライベートブラウズでないことを確かめてください。"
@@ -215,5 +250,69 @@ function RoadMapLink({ link, road, pid }: { link: ResolvedLink; road: RoadRecord
         </a>
       )}
     </>
+  );
+}
+
+/**
+ * 開いた確認事項の、確かめた答えの札（R4）。次にやることの「確かめた結果」の欄と同じ札（lib/app/todo.ts の RESULT_FIELDS）と、
+ * データで読んだ値（「データ 42条2項」）。押すと記録して確認済みにする（もう一度押すと、その答えを消す）。幅員・接道の長さは数字を書いて「記録」。
+ * 答えは窓口・図で確かめた言葉を写すためのもの（MICHILU の判定ではない）
+ */
+function Answers({ sub, topic, note, hints, onAnswer }: { sub: string; topic: RecordTopic; note?: string; hints?: Record<string, string>; onAnswer: (sub: string, action: string, f: ResultField, value: string) => void }) {
+  const fields = fieldsOf(topic, sub);
+  if (!fields.length) return null;
+  return (
+    <div className="mb-2.5">
+      <p className="text-[12px] font-semibold text-[#41506a]">確かめた答え（押すと記録して確認済みに）</p>
+      {fields.map(({ action, field: f }) => {
+        const cur = fieldValue(note, f);
+        const hint = hints?.[`${f.topic}.${f.sub}`];
+        const put = (v: string) => onAnswer(sub, action, f, cur === v ? "" : v);
+        return (
+          <div key={action} className="mt-1.5">
+            {fields.length > 1 && <p className="mb-1 text-[11.5px] text-muted">{f.label}</p>}
+            {(hint || f.chips.length > 0) && (
+              <div className="flex flex-wrap gap-1.5">
+                {hint && (
+                  <Answer on={cur === hint} data onClick={() => put(hint)}>
+                    <span className="text-[10.5px] font-bold opacity-70">データ</span>
+                    {hint}
+                  </Answer>
+                )}
+                {f.chips.map((c) => (
+                  <Answer key={c} on={cur === c} onClick={() => put(c)}>
+                    {c}
+                  </Answer>
+                ))}
+              </div>
+            )}
+            {f.unit && <UnitAnswer key={cur} field={f} value={cur} onSave={(v) => onAnswer(sub, action, f, v)} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 数字の答え（幅員・接道の長さ）：数字を書いて「記録」（単位は自動で付く：「3.6」→「3.6m」） */
+function UnitAnswer({ field: f, value, onSave }: { field: ResultField; value: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(() => (f.unit && value.endsWith(f.unit) && /^[\d.]+$/.test(value.slice(0, -f.unit.length)) ? value.slice(0, -f.unit.length) : ""));
+  const ok = /^[\d.．０-９]+$/.test(v.trim());
+  return (
+    <form
+      className="mt-1.5 flex items-center gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok) onSave(v);
+      }}
+    >
+      <span className="relative min-w-0 flex-1">
+        <input value={v} onChange={(e) => setV(e.target.value)} inputMode="decimal" placeholder={f.placeholder} aria-label={`${f.label}（数字）`} className="h-[38px] w-full rounded-xl border border-line bg-white py-0 pl-3 pr-8 text-[16px] text-ink placeholder:text-muted/70" />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-muted">{f.unit}</span>
+      </span>
+      <button type="submit" disabled={!ok} className="press h-[38px] shrink-0 rounded-full px-3 text-[13px] font-semibold" style={{ background: ok ? NAVY : "#eef2f7", color: ok ? "#fff" : "#26324a" }}>
+        記録
+      </button>
+    </form>
   );
 }

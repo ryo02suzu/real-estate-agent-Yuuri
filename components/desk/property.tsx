@@ -39,6 +39,7 @@ import { NeighborPlanSkeleton, NeighborPlanView, useNeighborPlan } from "../app/
 import type { SceneTab } from "../app/property-3d";
 import { loadTown } from "../app/property-scene";
 import { RecordSheet } from "../app/record-sheet";
+import { dataHints } from "@/lib/app/todo";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
 import { useLoadAnnouncer } from "@/lib/app/announce";
@@ -742,6 +743,9 @@ export function DeskProperty(props: Props) {
           records={records}
           status={statuses.find((s) => s.topic === recordTopic)}
           road={{ links: result.links, contact: result.contact, city: m.name, unpublished: m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown", desktop: true }}
+          hints={dataHints(data.zoning.status === "ok" ? data.zoning.zoning : undefined, data.roads.status === "ok" ? data.roads.roads : undefined)}
+          actions={data.triage.actions}
+          checklist={checklist}
           onClose={() => setRecordTopic(null)}
           onChange={setRecords}
         />

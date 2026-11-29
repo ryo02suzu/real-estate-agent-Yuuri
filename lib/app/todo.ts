@@ -2,7 +2,7 @@
 // 水道・ガス → 現地）にまとめ、問題になりそうな所（lib/app/triage.ts の issues）がどのやることで確かめられるかをつなぐ。
 // やることごとに、確かめた結果を書き込む欄（lib/records.ts の確認事項）と、よく使う答えの札を持つ。
 // 画面の見た目は持たない（components/app/todo-sheet.tsx が使う）。法令の判断はしない（答えの札は窓口で聞いた言葉を写すためのもの）
-import type { PropertyRecords, RecordTopic } from "../records";
+import type { Method, PropertyRecords, RecordTopic } from "../records";
 import type { NearbyRoad } from "../roadmap/road-read";
 import type { Zoning } from "../roadmap/zoning";
 import type { Action, Issue, Triage } from "./triage";
@@ -200,7 +200,59 @@ export function dataHints(zoning: Zoning | undefined, roads: NearbyRoad[] | unde
   return out;
 }
 
-/** 確かめた方法の初めの値（現地は現地、ハザードマップは公式サイト、ほかは窓口） */
-export function defaultMethod(id: string): "窓口" | "現地" | "公式サイト" {
-  return id === "site" ? "現地" : id === "hazard" ? "公式サイト" : "窓口";
+/**
+ * 確かめた方法の初めの値（R5）：現地のやることは現地、ハザードマップは公式サイト。道路は、この物件の公式の地図を MICHILU から開いた
+ * とき（visited。lib/app/map-visit.ts）だけ公式サイト。ほかは選ばない（undefined）。前はほかを全部「窓口」にしていたので、地図で
+ * 確かめた答えも、何も選ばずに書いた答えも「窓口で聞いた」と残っていた。地図を開いたことは読んだ証拠ではないので、選び直せる
+ */
+export function defaultMethod(id: string, visited = false): Method | undefined {
+  if (id === "site") return "現地";
+  if (id === "hazard") return "公式サイト";
+  if (id === "road" && visited) return "公式サイト";
+  return undefined;
+}
+
+/**
+ * 確かめた方法から、出典の初めの値（R5）：公式サイトは開いた地図の名前（市の名前を前に。地図の名前に入っていれば付けない）、
+ * 窓口・電話はやることの窓口（where）。ほかは書かない（前は方法に関係なく窓口の名前を入れていた）
+ */
+export function sourceFor(method: Method | undefined, where: string | undefined, map?: { label: string }, city?: string): string | undefined {
+  if (method === "公式サイト") return map ? (city && !map.label.includes(city) ? `${city} ${map.label}` : map.label) : undefined;
+  if (method === "窓口" || method === "電話") return where || undefined;
+  return undefined;
+}
+
+/**
+ * 確認の記録の項目と、それを確かめる次にやること（R4）。subs の確認事項が全部「確認済み」になったら、やることを済みにする
+ * （前は記録しても次にやることが済みにならず、進み具合が 0 のままだった）。記録を外しても、済みは外さない（人が付けた印かもしれない）
+ */
+export const ACTION_OF_TOPIC: Partial<Record<RecordTopic, { action: string; subs: string[] }>> = { road: { action: "road", subs: ["kind", "width"] } };
+
+/** 確認事項（topic・sub）に答えを書く欄と、そのやること（盛土・砂防のように 2 つ以上のやることが書く確認事項は全部） */
+export function fieldsOf(topic: RecordTopic, sub: string): { action: string; field: ResultField }[] {
+  return Object.entries(RESULT_FIELDS).flatMap(([action, fields]) => fields.filter((f) => f.topic === topic && f.sub === sub).map((field) => ({ action, field })));
+}
+
+/**
+ * 確認の記録のシートで答えの札を押したとき（数字の欄に書いて「記録」を押したとき）に残す記録（R4・R5）。答えをメモに入れて確認済みにする。
+ * 方法・出典は、前に書いたものがあればそのまま。無ければ初めの値（defaultMethod・sourceFor）。value が空なら、その答えを消す（確認済みはそのまま）
+ */
+export function answerPatch(
+  prev: { done?: boolean; method?: Method; source?: string; note?: string } | undefined,
+  f: ResultField,
+  value: string,
+  o: { action: string; visit?: { label: string }; where?: string; city?: string },
+): { done: boolean; method?: Method; source?: string; note?: string } {
+  const v = withUnit(f, value);
+  const note = mergeNote(prev?.note, f, v);
+  if (!v) return { done: !!prev?.done, method: prev?.method, source: prev?.source, note };
+  const method = prev?.method ?? defaultMethod(o.action, !!o.visit);
+  return { done: true, method, source: prev?.source || sourceFor(method, o.where, o.visit, o.city), note };
+}
+
+/** 項目の確認事項が全部確認済みになり、まだ済みでない次にやることがあれば、その id（R4。無ければ undefined） */
+export function actionToTick(records: PropertyRecords, topic: RecordTopic, done: ReadonlySet<string>, actions: readonly { id: string }[]): string | undefined {
+  const link = ACTION_OF_TOPIC[topic];
+  if (!link || done.has(link.action) || !actions.some((a) => a.id === link.action)) return undefined;
+  return link.subs.every((sub) => records.items[topic]?.[sub]?.done) ? link.action : undefined;
 }

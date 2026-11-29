@@ -2609,6 +2609,9 @@ function PropertyView({
           records={records}
           status={statuses.find((s) => s.topic === recordTopic)}
           road={{ links: result.links, contact: result.contact, city: m.name, unpublished: m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown" }}
+          hints={dataHints(data.zoning.status === "ok" ? data.zoning.zoning : undefined, data.roads.status === "ok" ? data.roads.roads : undefined)}
+          actions={data.triage.actions}
+          checklist={checklist}
           onClose={() => setRecordTopic(null)}
           onChange={setRecords}
         />

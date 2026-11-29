@@ -28,7 +28,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { buildTodo, defaultMethod, fieldValue, mergeNote, RESULT_FIELDS, resultChips, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
+import { buildTodo, defaultMethod, fieldValue, mergeNote, RESULT_FIELDS, resultChips, sourceFor, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
+import { useMapOpened } from "@/lib/app/map-visit";
 import { docText } from "@/lib/app/doc";
 import { todoDoc } from "@/lib/app/report";
 import { TRIAGE_NOTE, type Action, type Issue, type Triage } from "@/lib/app/triage";
@@ -231,6 +232,7 @@ function TodoBody({ result, triage, done, onToggle, pid, label, records, onRecor
                     hints={hints}
                     pid={pid}
                     label={label}
+                    city={m.name}
                     onToggle={toggle}
                     onOpen={toggleRow}
                     onRecords={onRecords}
@@ -485,6 +487,8 @@ type RowProps = {
   hints: Record<string, string>;
   pid: string;
   label: string;
+  /** 市区町村の名前（公式サイトの出典を「さいたま市 指定道路図」と書く） */
+  city: string;
   onToggle: (id: string) => void;
   onOpen: (id: string) => void;
   onRecords: (r: PropertyRecords) => void;
@@ -493,7 +497,7 @@ type RowProps = {
   photos?: SitePhotosState;
 };
 
-function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid, label, onToggle, onOpen, onRecords, onSaved, photos }: RowProps) {
+function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid, label, city, onToggle, onOpen, onRecords, onSaved, photos }: RowProps) {
   const a = item.action;
   const results = resultChips(a.id, records);
   const shown = item.issues.slice(0, 2);
@@ -563,7 +567,7 @@ function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid
         <div>
           <div className="pb-3.5 pl-[52px] pr-3">
             <Details action={a} issues={item.issues} />
-            <ResultEditor key={`${a.id}:${gen}`} action={a} done={done} records={records} hints={hints} pid={pid} label={label} onToggle={onToggle} onRecords={onRecords} onSaved={onSaved} />
+            <ResultEditor key={`${a.id}:${gen}`} action={a} done={done} records={records} hints={hints} pid={pid} label={label} city={city} onToggle={onToggle} onRecords={onRecords} onSaved={onSaved} />
             {photos && <SitePhotos photos={photos} />}
           </div>
         </div>
@@ -637,6 +641,7 @@ function ResultEditor({
   hints,
   pid,
   label,
+  city,
   onToggle,
   onRecords,
   onSaved,
@@ -647,6 +652,7 @@ function ResultEditor({
   hints: Record<string, string>;
   pid: string;
   label: string;
+  city: string;
   onToggle: (id: string) => void;
   onRecords: (r: PropertyRecords) => void;
   onSaved: (id: string) => void;
@@ -655,7 +661,9 @@ function ResultEditor({
   const rec = (f: ResultField) => records.items[f.topic]?.[f.sub];
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [keyOf(f), fieldValue(rec(f)?.note, f)])));
   const [free, setFree] = useState<Record<string, boolean>>({});
-  const [method, setMethod] = useState<Method>(() => fields.map(rec).find((r) => r?.method)?.method ?? defaultMethod(a.id));
+  // 方法は黙って決めない（R5）：前に選んだもの → 現地・ハザードマップ → この物件の地図を開いたときの道路は公式サイト → 選ばない
+  const visit = useMapOpened(pid);
+  const [method, setMethod] = useState<Method | undefined>(() => fields.map(rec).find((r) => r?.method)?.method ?? defaultMethod(a.id, !!visit));
   const [state, setState] = useState<"idle" | "saved" | "fail">("idle");
   const any = fields.some((f) => (vals[keyOf(f)] ?? "").trim());
   const set = (f: ResultField, v: string) => {
@@ -675,7 +683,8 @@ function ResultEditor({
       const r = writeRecord(pid, label, f.topic, f.sub, {
         done: v ? true : !!prev?.done && !!note,
         method,
-        source: prev?.source || a.where,
+        // 出典は方法から（公式サイトは開いた地図・窓口と電話はやることの窓口・ほかは書かない。前はいつも窓口の名前）
+        source: prev?.source || sourceFor(method, a.where, visit, city),
         note,
       });
       cur = r.records;
@@ -710,7 +719,7 @@ function ResultEditor({
       <p className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: NAVY }}>
         <PenLine size={14} strokeWidth={2.4} />
         確かめた結果
-        <span className="text-[11.5px] font-normal text-muted">窓口・現地で聞いた答え</span>
+        <span className="text-[11.5px] font-normal text-muted">公式の図・窓口・現地で確かめた答え</span>
       </p>
       {fields.map((f) => {
         const k = keyOf(f);
@@ -793,7 +802,8 @@ function ResultEditor({
   );
 }
 
-function Answer({ on, data, onClick, children }: { on: boolean; data?: boolean; onClick: () => void; children: ReactNode }) {
+/** 答えの札（確かめた結果の欄。確認の記録のシートの答えの札も同じ形。components/app/record-sheet.tsx） */
+export function Answer({ on, data, onClick, children }: { on: boolean; data?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
