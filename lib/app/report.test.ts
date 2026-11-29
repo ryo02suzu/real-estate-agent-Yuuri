@@ -248,6 +248,13 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(strict).toContain("▲ 自然公園・農振・森林：");
   });
 
+  it("砂防・急傾斜地など：国のデータに無い種類は「の外」に入れず【要確認】（久留米市のような所。前からの不具合）", () => {
+    const hourei = { pref: "40", hits: [], missing: ["急傾斜地崩壊危険区域", "砂防指定地"] } as never;
+    const t = docText(buildReport(result, { ...input, zoning: { zoning, st, hourei } }, { detail: "full", date: day }));
+    expect(t).toContain("・砂防・急傾斜地など：地すべり防止区域・災害危険区域の外（国のデータ・参考）。急傾斜地崩壊危険区域・砂防指定地は国のデータに無い【要確認】");
+    expect(t).not.toContain("砂防指定地・地すべり防止区域・急傾斜地崩壊危険区域・災害危険区域の外");
+  });
+
   it("章の間は必ず1行あく（文の塊にしない）", () => {
     for (const t of [short, full]) for (const m of t.matchAll(/\n■ /g)) expect(t[m.index! - 1]).toBe("\n");
   });

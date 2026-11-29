@@ -201,9 +201,16 @@ export function houreiCaution(h: HoureiHit): string {
   return `国のデータ（${asOf ?? "時点の記載なし"}）の概略の区域。重要事項説明には${houreiOffice(h.kind, houreiAuthority(h), h.office)}の資料で確認`;
 }
 
-/** 共有・印刷の1行（「急傾斜地崩壊危険区域・災害危険区域（国のデータ・参考）」。区域外なら「区域外（国のデータ・参考）」） */
+/**
+ * 共有・印刷の1行（「急傾斜地崩壊危険区域・災害危険区域（国のデータ・参考）」。区域外なら「…の外（国のデータ・参考）」）。
+ * 国のデータに無い種類（その都県のデータが入っていない）は「の外」に入れず、データが無いと書く（前は「砂防指定地…の外」と書き、
+ * 同じ文の要確認「砂防指定地は国のデータに無い」と食い違っていた）
+ */
 export function houreiLine(h: Hourei): string {
-  return h.hits.length ? `${[...new Set(h.hits.map((x) => x.kind))].join("・")}（国のデータ・参考）` : "砂防指定地・地すべり防止区域・急傾斜地崩壊危険区域・災害危険区域の外（国のデータ・参考）";
+  if (h.hits.length) return `${[...new Set(h.hits.map((x) => x.kind))].join("・")}（国のデータ・参考）`;
+  const read = (["砂防指定地", "地すべり防止区域", "急傾斜地崩壊危険区域", "災害危険区域"] as HoureiKind[]).filter((k) => !h.missing.includes(k));
+  const none = h.missing.length ? `${h.missing.join("・")}は国のデータに無い` : "";
+  return read.length ? `${read.join("・")}の外（国のデータ・参考）${none ? `。${none}` : ""}` : `${none}（参考）`;
 }
 
 /** 画面の短い名前（結果の画面の印・一覧の頭） */

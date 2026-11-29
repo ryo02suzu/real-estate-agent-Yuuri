@@ -47,8 +47,13 @@ describe("土砂災害などの法令の区域", () => {
     expect(houreiLine(out!)).toBe("砂防指定地・地すべり防止区域・急傾斜地崩壊危険区域・災害危険区域の外（国のデータ・参考）");
     expect(await houreiAt(34.3853, 132.4553, "99101", fake([]))).toBeNull(); // 対応エリアの外（データを取り込んでいない県。準備中の地方のデータを先に作っても変わらないよう、無いコードで確かめる）
     // 群馬県の砂防指定地、埼玉県の災害危険区域は国のデータに無い
-    expect((await houreiAt(LAT, LNG, "10202", fake([])))?.missing).toEqual(["砂防指定地"]);
+    const gunma = await houreiAt(LAT, LNG, "10202", fake([]));
+    expect(gunma?.missing).toEqual(["砂防指定地"]);
     expect((await houreiAt(LAT, LNG, "11201", fake([])))?.missing).toEqual(["災害危険区域"]);
+    // 国のデータに無い種類は「の外」に入れず、データが無いと書く（同じ文の要確認と食い違わない。前からの不具合）
+    expect(houreiLine(gunma!)).toBe("地すべり防止区域・急傾斜地崩壊危険区域・災害危険区域の外（国のデータ・参考）。砂防指定地は国のデータに無い");
+    expect(houreiLine({ pref: "40", hits: [], missing: ["急傾斜地崩壊危険区域", "砂防指定地"] })).toBe("地すべり防止区域・災害危険区域の外（国のデータ・参考）。急傾斜地崩壊危険区域・砂防指定地は国のデータに無い");
+    expect(houreiLine({ pref: "99", hits: [], missing: ["急傾斜地崩壊危険区域", "地すべり防止区域", "砂防指定地", "災害危険区域"] })).toBe("急傾斜地崩壊危険区域・地すべり防止区域・砂防指定地・災害危険区域は国のデータに無い（参考）");
   });
 
   it("都県が求める特記事項と、確かめる先", () => {

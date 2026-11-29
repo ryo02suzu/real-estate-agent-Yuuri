@@ -191,7 +191,8 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     }
     if (zoning.hourei) {
       const inArea = zoning.hourei.hits.length > 0;
-      if (full || inArea) items.push({ label: "砂防・急傾斜地など", text: houreiLine(zoning.hourei), tone: inArea ? "warn" : undefined, sub: full ? houreiGroups(zoning.hourei.hits).map((g) => `${HOUREI_SHORT[g.kind]}：${g.text}`) : undefined });
+      // 国のデータに無い種類があれば、区域の外と言える種類とデータの無い種類を書いて【要確認】（要注意点の要確認と同じ）
+      if (full || inArea) items.push({ label: "砂防・急傾斜地など", text: houreiLine(zoning.hourei), tone: inArea ? "warn" : zoning.hourei.missing.length ? "check" : undefined, sub: full ? houreiGroups(zoning.hourei.hits).map((g) => `${HOUREI_SHORT[g.kind]}：${g.text}`) : undefined });
     }
     if (zoning.tochi) {
       const tc = zoning.tochi;
