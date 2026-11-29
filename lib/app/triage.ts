@@ -726,10 +726,13 @@ export function triageOf(input: TriageInput): Triage {
   return { issues, actions: buildActions(input, issues), pending, failed, headline };
 }
 
+/** 記号の説明（要注意の行（▲）があるときだけ、見出しに添える。コピーした文・印刷だけを受け取った人にも分かるように） */
+export const TRIAGE_MARKS = "（▲ 要注意・「・」 要確認）";
+
 /** 共有の文・印刷に出す行。extra は次にやることの1つの下に足す行（スマホの一覧のコピーで、確かめた結果を添える） */
 export function triageLines(t: Triage, done: ReadonlySet<string> = new Set(), extra?: (a: Action) => string[]): string[] {
   const lines: string[] = [];
-  lines.push(`【要注意点】${t.headline}`);
+  lines.push(`【要注意点】${t.headline}${t.issues.some((i) => i.level === "warn") ? TRIAGE_MARKS : ""}`);
   // 見出しのすぐ下に、読み込み中だった項目と読めなかったデータ（そのデータの注意は下に無い）
   for (const l of unreadLines(t)) lines.push(`・${l}`);
   for (const i of t.issues) lines.push(`${i.level === "warn" ? "▲" : "・"}${i.title}${i.confirm ? `（${i.confirm}）` : ""}`);

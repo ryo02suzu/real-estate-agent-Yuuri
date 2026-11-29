@@ -83,13 +83,18 @@ describe("書類の文の形（lib/app/doc.ts）", () => {
     foot: ["※参考です。"],
   };
   const text = docText(doc);
-  it("見出しは■、章の間は1行あけ、注意は▲、やることは□と☑", () => {
-    expect(text.startsWith("【テスト】\n物件：どこか\n\n■ 章1\n")).toBe(true);
+  it("見出しは■、章の間は1行あけ、注意は▲、やることは□と☑。▲があるときは題の下に記号の説明（2026-11-29。COPY-22）", () => {
+    expect(text.startsWith("【テスト】\n物件：どこか\n記号：▲ 要注意・【要確認】 自分で確かめる所\n\n■ 章1\n")).toBe(true);
     expect(text).toContain("▲ 注意する所");
     expect(text).toContain("□ やること\n　※電話で\n　・細かい点");
     expect(text).toContain("☑ 済んだこと");
     // 中身の無い章は出さない
     expect(text).not.toContain("空の章");
+  });
+  it("▲の行が無い書類には、記号の説明を足さない", () => {
+    const calm = docText({ title: "テスト", head: ["物件：どこか"], sections: [{ title: "章1", items: [{ label: "建ぺい率", text: "60%", tone: "check" }, { text: "やること", box: "todo" }] }] });
+    expect(calm).not.toContain("記号：");
+    expect(calm.startsWith("【テスト】\n物件：どこか\n\n■ 章1\n")).toBe(true);
   });
   it("要確認は札で付け、「要確認」と書いた行には重ねない", () => {
     expect(text).toContain("・建ぺい率：60%【要確認】");
@@ -122,6 +127,8 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(short).toContain("・地区計画の内容【要確認】");
     expect(short).toContain("・面積：約120㎡（約36.3坪）");
     expect(short).toContain("・用途地域：第一種住居地域（市街化区域）");
+    // 名前を重ねず、値だけで読める字（前は「・防火・高度：防火 準防火地域／高度地区 指定あり」。2026-11-29。COPY-22）
+    expect(short).toContain("・防火・高度地区：準防火地域／高度地区の指定あり");
     expect(short).toContain("■ 次にやること（残り 1件／2件）");
     expect(short).toContain("□ 前面道路の種別と幅員を確かめる：千代田区 建築課 03-0000-0000");
     expect(short).toContain("☑ 謄本・公図を取る：法務局");
@@ -174,6 +181,14 @@ describe("結果の文面（要点・詳しく）", () => {
     const sections = buildDraft(result, { pending: ["最寄り駅"], failed: ["都市計画・法令"] });
     expect(sections.map((s) => s.title).slice(0, 2)).toEqual(["読み込み中だった項目", "読めなかったデータ"]);
     expect(sections[0].rows[0]).toMatchObject({ label: "最寄り駅", value: "読み込み中でした", check: true });
+  });
+
+  it("物件の概要の防火・高度地区：指定が無い・データが無いときも、何のことか分かる字にする（2026-11-29。COPY-22）", () => {
+    const none = docText(buildReport(result, { ...input, zoning: { zoning: { ...zoning, bouka: undefined, koudoti: false }, st } }, { detail: "short", date: day }));
+    expect(none).toContain("・防火・高度地区：防火・準防火地域の指定なし／高度地区の指定なし");
+    const nodata = docText(buildReport(result, { ...input, zoning: { zoning: { ...zoning, bouka: undefined, koudoti: false }, st: { ...st, layers: { ...st.layers, bouka: 0, koudoti: 0 } } } }, { detail: "short", date: day }));
+    expect(nodata).toContain("・防火・高度地区：防火・準防火地域はデータなし／高度地区はデータなし");
+    expect(`${none}${nodata}`).not.toMatch(/防火 (防火|準防火)|防火・高度：/);
   });
 
   it("法令の行：計画道路・用途地域の境目（近いだけ）と盛土規制法の区域は要確認、市街化調整区域・地区計画は▲のまま（2026-11-29。D9）", () => {

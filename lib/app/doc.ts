@@ -66,9 +66,16 @@ export function compactParcels(list: string[]): string[] {
   return order.map((k) => (k ? `${k} ${groups.get(k)!.join("・")}` : groups.get(k)!.join("・")));
 }
 
+/**
+ * 記号の説明（コピーした文だけを受け取った人にも▲が分かるように。注意の行（▲）があるときだけ、題の下の行の最後に添える。
+ * 記号の形は持ち主が決めたまま（docs/features.md の 89：注意は「▲」、確かめる所は【要確認】）
+ */
+export const DOC_MARKS = "記号：▲ 要注意・【要確認】 自分で確かめる所";
+
 /** コピー・共有する文 */
 export function docText(doc: Doc): string {
-  const out: string[] = [`【${doc.title}】`, ...doc.head];
+  const warned = doc.sections.some((s) => s.items.some((it) => !it.box && it.tone === "warn"));
+  const out: string[] = [`【${doc.title}】`, ...doc.head, ...(warned ? [DOC_MARKS] : [])];
   const links: DocLink[] = [];
   const ref = (l: DocLink) => {
     let i = links.findIndex((x) => x.url === l.url);

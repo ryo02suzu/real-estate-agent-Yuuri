@@ -36,7 +36,7 @@ import type { PoiState } from "./poi-card";
 import type { StationState } from "./station-card";
 import { MapPreview } from "./map-preview";
 import type { RoadsState } from "./nearby-roads";
-import type { Triage } from "@/lib/app/triage";
+import { TRIAGE_MARKS, type Triage } from "@/lib/app/triage";
 import { checklistKey, loadDone } from "@/lib/checklist";
 import { RECORD_ITEMS, RECORD_TOPICS, type PropertyRecords } from "@/lib/records";
 import { senderShort, type Sender } from "@/lib/sender";
@@ -633,7 +633,7 @@ function TriageBlock({ triage, done }: { triage: Triage; done: Set<string> }) {
     <section className="mt-2.5 flex gap-4 break-inside-avoid">
       <div className="min-w-0 flex-1">
         <h2 className="mb-1 border-l-[3px] border-[#9a7442] pl-1.5 text-[12.5px] font-bold">
-          問題になりそうな所 <span className="text-[10px] font-normal text-[#7a6a55]">{triage.headline}</span>
+          問題になりそうな所 <span className="text-[10px] font-normal text-[#7a6a55]">{triage.headline}{triage.issues.some((i) => i.level === "warn") ? TRIAGE_MARKS : ""}</span>
         </h2>
         {/* 読み込み中だった項目・読めなかったデータ（コピーの文と同じ。いちばん上に。そのデータは下の欄に無い） */}
         {unreadLines(triage).map((l) => (

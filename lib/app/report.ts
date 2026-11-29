@@ -152,9 +152,12 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
         text: bf.value === "データなし" ? (hint ? `都市計画のデータになし（参考：約${Math.round(hint.distance)}m先の同じ用途地域の${hint.label}は ${hint.bcr}%・${hint.far}%）` : "データなし（市で確認）") : bf.value.replace(" ・ ", "・"),
         tone: bf.value === "データなし" ? "check" : undefined,
       });
+    // 「防火 防火地域」のように名前が重ならないよう、値だけで読める字にする（「防火地域／高度地区の指定なし」）
     const fire = zv("防火・準防火");
     const height = zv("高度地区");
-    if (fire || height) outline.push({ label: "防火・高度", text: [fire && `防火 ${fire.value}`, height && `高度地区 ${height.value}`].filter(Boolean).join("／") });
+    const fireText = (v: string) => (v === "指定なし" ? "防火・準防火地域の指定なし" : v === "データなし" ? "防火・準防火地域はデータなし" : v);
+    const heightText = (v: string) => (v === "データなし" ? "高度地区はデータなし" : `高度地区の${v}`);
+    if (fire || height) outline.push({ label: "防火・高度地区", text: [fire && fireText(fire.value), height && heightText(height.value)].filter(Boolean).join("／") });
   }
   if (roads?.length) {
     const r = roads[0];

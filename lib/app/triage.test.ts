@@ -315,9 +315,14 @@ describe("次にやること", () => {
   it("共有・印刷の行：要注意は▲、要確認は・、やることは済んだものに☑", () => {
     const t = triageOf(loaded());
     const lines = triageLines(t, new Set(["touki"]));
-    expect(lines[0]).toBe("【要注意点】要注意 5件・要確認 4件");
+    // ▲の行があるときは、記号の説明を見出しに添える（コピーだけを受け取った人にも分かるように。2026-11-29。COPY-22）
+    expect(lines[0]).toBe("【要注意点】要注意 5件・要確認 4件（▲ 要注意・「・」 要確認）");
     expect(lines[1]).toBe("▲前面道路が2項道路（幅4m未満）の可能性（セットバックの位置・距離と中心線の確定を窓口で）");
     expect(lines).toContain("□前面道路の種別と幅員を確かめる：渋谷区 都市整備部 建築課 調査係 03-3463-2734");
     expect(lines).toContain("☑謄本・公図を取る：法務局（登記情報提供サービスでも可）");
+    // ▲の行が無いときは添えない
+    const calm = triageOf(loaded({ roads: { status: "ok", roads: [] }, zoning: { status: "ok", zoning: { ...zoning, others: [] }, st }, hazard: { status: "ok", report: { flood: { status: "ok", hits: [] }, naisui: { status: "ok", hits: [] }, takashio: { status: "ok", hits: [] }, tsunami: { status: "ok", hits: [] }, dosha: { status: "ok", hits: [] } }, maps: {}, muniCd: "13113" }, liq: undefined, building: { status: "none" } }));
+    expect(calm.issues.some((i) => i.level === "warn")).toBe(false);
+    expect(triageLines(calm)[0]).toBe(`【要注意点】${calm.headline}`);
   });
 });
