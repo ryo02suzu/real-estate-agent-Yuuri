@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVAC_KINDS, evacSitesNear, evacTileUrl, type JsonFetcher } from "./evac";
+import { EVAC_KINDS, EVAC_NONE, EVAC_NONE_SHEET, EVAC_NONE_SHORT, evacSitesNear, evacTileUrl, type JsonFetcher } from "./evac";
 
 const site = (name: string, lng: number, lat: number, kinds: number[], address = "") => ({
   type: "Feature",
@@ -33,5 +33,18 @@ describe("指定緊急避難場所", () => {
 
   it("タイルの URL", () => {
     expect(evacTileUrl("skhb04", 909, 403)).toBe("https://cyberjapandata.gsi.go.jp/xyz/skhb04/10/909/403.geojson");
+  });
+});
+
+describe("3km 以内に国のデータの避難場所が無いとき（2026-11-29。D6）", () => {
+  it("「なし」と言い切らず、国のデータに無いことと確かめる先を言う（PC・スマホで同じ字）", () => {
+    for (const t of [EVAC_NONE, EVAC_NONE_SHEET]) {
+      expect(t).toContain("国のデータ");
+      expect(t).toContain("見つかりません");
+      expect(t).toMatch(/市区町村のハザードマップ・防災のページ/);
+    }
+    // スマホの札は周辺の施設の札と同じ言い方
+    expect(EVAC_NONE_SHORT).toBe("データになし");
+    expect([EVAC_NONE, EVAC_NONE_SHORT, EVAC_NONE_SHEET].join()).not.toMatch(/以内になし|ありません。$/);
   });
 });

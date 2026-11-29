@@ -11,7 +11,7 @@ import { roadGuide, roadSheetTexts } from "@/lib/app/road-guide";
 import type { RecordTopic } from "@/lib/records";
 import { livingScores, SCORE_METHOD } from "@/lib/app/scores";
 import { chibanzuFor } from "@/lib/roadmap/chibanzu";
-import { EVAC_CREDIT, EVAC_KINDS } from "@/lib/roadmap/evac";
+import { EVAC_CREDIT, EVAC_KINDS, EVAC_NONE_SHEET } from "@/lib/roadmap/evac";
 import { asOfText, changeText, distanceText, kindText, landPriceRows, priceText, tsuboText } from "@/lib/roadmap/land-price";
 import { LIQ_CREDIT } from "@/lib/roadmap/liquefaction";
 import { POI_CREDIT, POI_KINDS, POI_ORDER, POI_SOURCES } from "@/lib/roadmap/poi";
@@ -405,7 +405,7 @@ function EvacSheet({ result, data }: { result: Ok; data: PropertyData }) {
   if (e.status !== "ok") return <Loading state={e} source="evac" />;
   return (
     <div>
-      {e.sites.length === 0 && <p className="text-[13px] text-muted">3km以内に、データにある指定緊急避難場所がありません。</p>}
+      {e.sites.length === 0 && <p className="text-[13px] text-muted">{EVAC_NONE_SHEET}</p>}
       <ul className="divide-y divide-line/70">
         {e.sites.map((s) => (
           <li key={`${s.name}|${s.at.join()}`} className="py-2.5">

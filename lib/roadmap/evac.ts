@@ -15,6 +15,16 @@ export const evacTileUrl = (layer: string, x: number, y: number) => `https://cyb
 
 export const EVAC_CREDIT = "出典：国土地理院「指定緊急避難場所データ」を加工して作成（指定は市町村。最新の指定は市町村の防災のページで確認）";
 
+// 3km 以内に国のデータの場所が無かったときの言い方（PC・スマホで同じ）。市区町村が国にデータを出していないこともあり（久留米市の
+// 市役所のまわりは、国のデータの 8 つの災害の種類のどれにも 3km 以内の場所が無い。2026-11-29）、「近くに無い」とは言い切らない
+/** PC の表の欄 */
+export const EVAC_NONE = "3km以内に国のデータで見つかりません（市区町村のハザードマップ・防災のページで確認）";
+/** スマホの行の札（周辺の施設の札と同じ言い方） */
+export const EVAC_NONE_SHORT = "データになし";
+/** スマホの避難場所の画面 */
+export const EVAC_NONE_SHEET =
+  "国のデータ（国土地理院の指定緊急避難場所データ。洪水・地震の場所）では、3km以内に見つかりません。市区町村が国にデータを出していないこともあります。市区町村のハザードマップ・防災のページで確かめてください。";
+
 export type EvacSite = {
   name: string;
   address?: string;

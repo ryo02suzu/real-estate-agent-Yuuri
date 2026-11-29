@@ -10,6 +10,7 @@ import { hazardTotal } from "@/lib/app/hazard-level";
 import { refLandPoint } from "@/lib/app/ratio-hint";
 import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import { DEALS_CREDIT, DEALS_DATA, DEALS_NOTE, dealKind, totalText, unitPrice, type DealRecord } from "@/lib/roadmap/deals";
+import { EVAC_NONE } from "@/lib/roadmap/evac";
 import { HAZARD_MAP_LABELS, groupHazardMaps, wagamachiUrl, type HazardKind } from "@/lib/roadmap/hazard";
 import { distanceText } from "@/lib/roadmap/land-price";
 import { LIQ_CREDIT } from "@/lib/roadmap/liquefaction";
@@ -365,7 +366,7 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
         <dt>災害履歴</dt>
         <dd>{data.rireki.status === "loading" ? <Wait state={data.rireki} /> : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? <NotRead source="rireki" what="災害履歴" error={data.rireki.error} /> : "—"}</dd>
         <dt>避難場所</dt>
-        <dd>{data.evac.status === "loading" ? <Wait state={data.evac} /> : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? "3km以内になし" : <NotRead source="evac" what="避難場所" error={data.evac.status === "error" ? data.evac.error : undefined} />}</dd>
+        <dd>{data.evac.status === "loading" ? <Wait state={data.evac} /> : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? EVAC_NONE : <NotRead source="evac" what="避難場所" error={data.evac.status === "error" ? data.evac.error : undefined} />}</dd>
       </dl>
       <p className="desk-small">{liq ? LIQ_CREDIT : "国土交通省 不動産情報ライブラリ・国土数値情報など（参考）。"}</p>
       <Row>

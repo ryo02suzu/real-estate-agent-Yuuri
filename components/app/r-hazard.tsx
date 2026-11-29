@@ -9,6 +9,7 @@ import { ChevronRight, SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { cardText, classAt, hazardCards, hazardTotal, type HazardCardInfo, type Tone } from "@/lib/app/hazard-level";
 import { depthFloor } from "@/lib/app/town-model";
+import { EVAC_NONE_SHORT } from "@/lib/roadmap/evac";
 import { groupHazardMaps, HAZARD_MAP_LABELS, HAZARDS, hazardTileUrl, wagamachiUrl } from "@/lib/roadmap/hazard";
 import { G, GBadge, GCard, GNote, GPill, GRow, NUM, TILE, TILE_BLUE } from "./g-ui";
 import { HoldHeight } from "./hold-height";
@@ -174,7 +175,7 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
           icon={<Runner size={20} color="#8ff0c8" />}
           iconBg="rgba(69,211,158,0.14)"
           title={`避難場所${site ? `：${site.name}` : ""}`}
-          right={<GBadge tone={siteM !== undefined && siteM <= EVAC_NEAR_M ? "near" : "none"}>{evac.status === "loading" ? WAIT_CHIP : evac.status === "error" ? "読み込めず" : site ? (site.walk ? `徒歩${site.walk.minutes}分` : `直線${metersText(site.straight)}`) : "3km以内になし"}</GBadge>}
+          right={<GBadge tone={siteM !== undefined && siteM <= EVAC_NEAR_M ? "near" : "none"}>{evac.status === "loading" ? WAIT_CHIP : evac.status === "error" ? "読み込めず" : site ? (site.walk ? `徒歩${site.walk.minutes}分` : `直線${metersText(site.straight)}`) : EVAC_NONE_SHORT}</GBadge>}
           onClick={() => open("evac")}
           minH={52}
         />
