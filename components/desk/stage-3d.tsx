@@ -15,6 +15,9 @@ import { pointOffLot } from "../parcel-card";
 import type { NeighborPlan } from "../app/neighbor-plan";
 import type { PropertyScene, SceneTab } from "../app/property-3d";
 import { PropertyBackdrop } from "../app/property-scene";
+import { useSiteProblem } from "../retry-button";
+import { reloadKeepingSearch } from "@/lib/app/pending-search";
+import { siteProblemText } from "@/lib/diag";
 import type { FrontRoad, HazardPick } from "../app/types";
 import type { Ok, PropertyData } from "../app/use-property";
 import { acquireGoogle3D, GOOGLE_3D_CONFIGURED, googleFailed, onGoogleFail, sessionCreatedAt, type Frame, type GoogleLabel, type GoogleStatus, type GoogleView } from "./google-3d";
@@ -204,6 +207,10 @@ function ModelStage({ result, data, view, neighbors, picked, hazard, tod, sun, d
   const wrap = useRef<HTMLDivElement>(null);
   const scene = useRef<PropertyScene | null>(null);
   const [ready, setReady] = useState(0);
+  // 3D の部品を読めなかった（読み直すと、模型を作り直す）。新しい版が出た・ログインが切れたと分かっていれば「ページを読み込み直す」
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const problem = useSiteProblem();
   const { part, az, alt } = modelLight(tod, sun);
   const desk = useMemo(() => ({ light: { part, az, alt } }), [part, az, alt]);
 
@@ -294,47 +301,71 @@ function ModelStage({ result, data, view, neighbors, picked, hazard, tod, sun, d
   };
 
   return (
-    <div
-      ref={wrap}
-      className="absolute inset-0 outline-none"
-      tabIndex={0}
-      role="application"
-      aria-label="街の模型（地理院のデータ）。左右の矢印キーで回す、＋と−で寄る・引く、0 で元の向き"
-      onPointerDown={pointer}
-      onPointerMove={pointer}
-      onPointerUp={pointer}
-      onPointerCancel={pointer}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={onKey}
-      onClick={() => {
-        const s = scene.current;
-        if (!s) return;
-        if (s.takeLotTap()) return onLot();
-        const nb = s.takeNeighborTap();
-        if (nb) onNeighbor(nb);
-      }}
-    >
-      <PropertyBackdrop
-        result={result}
-        data={data}
-        tab={view}
-        motion={motion}
-        hold={false}
-        neighbors={neighbors}
-        picked={picked}
-        hazard={hazard}
-        visible
-        hazLayer={view === "hazard"}
-        onReady={(api) => {
-          scene.current = api;
-          setReady((n) => n + 1);
+    <>
+      <div
+        ref={wrap}
+        className="absolute inset-0 outline-none"
+        tabIndex={0}
+        role="application"
+        aria-label="街の模型（地理院のデータ）。左右の矢印キーで回す、＋と−で寄る・引く、0 で元の向き"
+        onPointerDown={pointer}
+        onPointerMove={pointer}
+        onPointerUp={pointer}
+        onPointerCancel={pointer}
+        onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={onKey}
+        onClick={() => {
+          const s = scene.current;
+          if (!s) return;
+          if (s.takeLotTap()) return onLot();
+          const nb = s.takeNeighborTap();
+          if (nb) onNeighbor(nb);
         }}
-        onFlat={() => {}}
-        onFront={onFront}
-        flatCenter={300}
-        desk={desk}
-      />
-    </div>
+      >
+        <PropertyBackdrop
+          key={attempt}
+          result={result}
+          data={data}
+          tab={view}
+          motion={motion}
+          hold={false}
+          neighbors={neighbors}
+          picked={picked}
+          hazard={hazard}
+          visible
+          hazLayer={view === "hazard"}
+          onReady={(api) => {
+            scene.current = api;
+            setReady((n) => n + 1);
+          }}
+          onFlat={() => {}}
+          onUnread={() => setUnread(true)}
+          onFront={onFront}
+          flatCenter={300}
+          desk={desk}
+        />
+      </div>
+      {/* 3D の部品を読めなかったとき：平らな地図の上に、読めなかったことと「読み直す」（地図の箱と同じ形。components/map-panel.tsx）。
+          前は黙って平らな地図になっていた。見えている所（左の列とカルテの間）の真ん中に出す */}
+      {unread && (
+        <div role="alert" className="absolute flex items-center justify-center p-4" style={{ left: frame.left, right: frame.right, top: frame.top, bottom: frame.bottom }}>
+          <div className="shadow-soft max-w-[320px] rounded-2xl border border-line bg-white px-4 py-3 text-center text-ink">
+            <p className="text-[13px]">{problem ? `3D を読み込めませんでした。${siteProblemText(problem)}` : "3D を読み込めませんでした"}</p>
+            <button
+              type="button"
+              onClick={() => {
+                if (problem) return reloadKeepingSearch();
+                setUnread(false);
+                setAttempt((n) => n + 1);
+              }}
+              className="mt-2 rounded-full border border-line px-3 py-1 text-[12px] text-brand"
+            >
+              {problem ? "ページを読み込み直す" : "読み直す"}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

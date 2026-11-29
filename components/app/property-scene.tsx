@@ -244,6 +244,8 @@ export type BackdropProps = {
   onReady: (api: PropertyScene | null) => void;
   /** 模型が出せない（平らな地図にした） */
   onFlat: () => void;
+  /** 3D の部品（JS の塊）を読めなかった（WebGL が無いのとは別。PC の舞台は「読み直す」を出す。onFlat も呼ぶ） */
+  onUnread?: () => void;
   /** 土地に接する道路（道路のタブに出す） */
   onFront: (roads: FrontRoad[]) => void;
   /** 平らな地図にしたときの、土地を置く高さ（px） */
@@ -255,7 +257,7 @@ export type BackdropProps = {
 };
 
 /** 物件の画面のいちばん奥（空・街の模型・札・影） */
-export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, picked, hazard, visible, hazLayer, onReady, onFlat, onFront, flatCenter, boxRef, desk }: BackdropProps) {
+export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, picked, hazard, visible, hazLayer, onReady, onFlat, onUnread, onFront, flatCenter, boxRef, desk }: BackdropProps) {
   const host = useRef<HTMLDivElement>(null);
   const labelBox = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<PropertyScene | null>(null);
@@ -268,9 +270,9 @@ export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, p
   const origin = { lat: result.lat, lng: result.lng };
   const key = `${origin.lat},${origin.lng}`;
   // 呼び返しは最新のものを使う（模型を作り直さない）
-  const cb = useRef({ onReady, onFlat, onFront });
+  const cb = useRef({ onReady, onFlat, onUnread, onFront });
   useEffect(() => {
-    cb.current = { onReady, onFlat, onFront };
+    cb.current = { onReady, onFlat, onUnread, onFront };
   });
 
   // 模型を作る（1回。WebGL が使えなければ平らな地図）
@@ -304,6 +306,7 @@ export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, p
         if (!alive) return;
         setFlat(true);
         cb.current.onFlat();
+        cb.current.onUnread?.();
       });
     return () => {
       alive = false;

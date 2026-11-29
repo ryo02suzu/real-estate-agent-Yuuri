@@ -8,6 +8,7 @@
 // 描くのは動いているときだけ。着いたあとのゆっくりした回転と光の揺らぎは、触ってから 20 秒で止める（電池のため）。
 // 動きの演出がオフ・動きを減らす設定では、着地・回転・光の流れをしない。札（HTML）は模型の点に合わせて重ね、見出しやシートに重なれば隠す
 import type * as T from "three";
+import { importRetry } from "@/lib/net";
 import type { SceneFill, SceneShape } from "@/lib/app/scene-lots";
 import type { TownModel, XZ } from "@/lib/app/town-model";
 
@@ -190,7 +191,8 @@ class Bag {
  * opts.desk：PC（調査デスク）の模型。マウスで Shift を押しながら（または右ボタンで）ドラッグすると地面ごと動かせる（スマホは渡さない）
  */
 export async function createPropertyScene(host: HTMLElement, labelHost: HTMLElement, opts: { reduced: boolean; desk?: boolean }): Promise<PropertyScene | null> {
-  const THREE: Three = await import("three");
+  // 3D の部品（three）は遅れて読む JS の塊。読めなければ少し待って読み直し、通信の診断に残す（新しい版が出た・ログインが切れたかも確かめる）
+  const THREE: Three = await importRetry(() => import("three"), 3, "3D の部品");
   let renderer: T.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
