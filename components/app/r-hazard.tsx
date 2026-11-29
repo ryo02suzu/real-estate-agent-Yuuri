@@ -6,7 +6,7 @@
 // 近い避難場所、国のデータのまとめ（MICHILU の目安。区域の中か・近いか・データの無い種類）、市区町村のハザードマップと国の地震の地図。
 // 重要事項説明には市区町村のハザードマップを使うよう、案内を添える。街の模型が出せない端末では、平らな地図に色を重ねる
 import { ChevronRight, SquareArrowOutUpRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cardText, classAt, hazardCards, hazardTotal, type HazardCardInfo, type Tone } from "@/lib/app/hazard-level";
 import { depthFloor } from "@/lib/app/town-model";
 import { EVAC_NONE_SHORT } from "@/lib/roadmap/evac";
@@ -243,13 +243,32 @@ function DepthGauge({ range }: { range: [number, number] }) {
 }
 
 function HazCell({ icon, title, chip, tone, active, onClick, href }: { icon: ReactNode; title: string; chip: string; tone: Tone; active?: boolean; onClick?: () => void; href?: string }) {
-  // 印の字が長い（全角で 7 字分ほど：液状化の「非常にしやすい」、土砂災害の「特別警戒(予定)」）ときは、飾りの絵を外して見出しの字を
-  // 切らない（幅 375〜390px のスマホのマスで、絵があると「液状化」「土砂災害」の字が切れる。2026-11-29 に測った）
-  const long = [...chip].reduce((n, c) => n + (c.charCodeAt(0) > 0xff ? 1 : 0.5), 0) >= 7;
+  // 飾りの絵があると見出しの字が切れるマスでは、絵を外して見出しを切らない。端末の字の幅で測って決める（前は印の字の数だけで決めて
+  // いて見出しの長さを見ず、幅 375px で「土砂災害」と「読み込めず」の組では字が切れ、「警戒(予定)」は 0.7px、液状化の「ややしやすい」
+  // は 1.7px の余りしかなかった。字の幅は端末の字体で違う（字を詰める palt）ので、字の数では決められない）。
+  // 絵を外しているときも「絵があったら入るか」で見る（絵と間で 28px）ので、出す・外すを行ったり来たりしない
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const [bare, setBare] = useState(false);
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const check = () => {
+      // 字の幅は範囲で測る（scrollWidth は字が入るときは箱の幅を返すので、絵を外したあとに測り直せない）
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const need = range.getBoundingClientRect().width;
+      setBare((now) => need > el.getBoundingClientRect().width - (now ? 28 : 0));
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    document.fonts?.ready.then(check).catch(() => {});
+    return () => ro.disconnect();
+  }, [title, chip]);
   const body = (
     <>
-      {!long && <span className="flex w-[22px] shrink-0 justify-center">{icon}</span>}
-      <span className="min-w-0 flex-1 truncate font-semibold leading-none" style={{ fontSize: 14, color: G.text }}>
+      {!bare && <span className="flex w-[22px] shrink-0 justify-center">{icon}</span>}
+      <span ref={titleRef} className="min-w-0 flex-1 truncate font-semibold leading-none" style={{ fontSize: 14, color: G.text }}>
         {title}
       </span>
       <GBadge tone={tone} size={chip.length > 5 ? 10.5 : 11.5}>
