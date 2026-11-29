@@ -205,10 +205,11 @@ export function DocsOverlay({ kind, setKind, result, data, records, checklist, t
             {kind === "memo" && (
               <div className="max-w-[640px] space-y-2 text-[13px]">
                 <p>道路種別・都市計画・法令・ハザード・地番・建物・地価・駅・学区・周辺の施設と、要注意点と次にやること、あなたの確認の記録を A4（2枚）にまとめます。2枚目は窓口で書き込む回答欄です。</p>
+                {/* 「そろっています」は、読み込み中も読めなかったデータも無いときだけ（前は読めなかったデータの真上にも出ていた） */}
                 {data.triage.pending.length > 0 ? (
                   <p className="placenote">読み込み中：{data.triage.pending.join("・")}。終わってから印刷すると全部入ります。</p>
                 ) : (
-                  <p className="placenote">データはそろっています。</p>
+                  !data.triage.failed.length && <p className="placenote">データはそろっています。</p>
                 )}
                 {data.triage.failed.length > 0 && <p className="placenote warn">読めなかったデータ：{data.triage.failed.join("・")}</p>}
                 <p className="hint">画面（地図・3D・カルテ）は印刷しません。印刷の画面で「PDF に保存」を選ぶと PDF になります。</p>

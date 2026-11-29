@@ -274,7 +274,8 @@ export function UnreadNotes({ pending, failed, doing, ready }: { pending: readon
         <li className="rounded-xl bg-[#fff4e5] px-3 py-2 text-[#7a5a2a]">
           読み込み中：{pending.join("・")}。終わってから{doing}すると全部入ります（いま{doing}すると、その欄は「読み込み中だった項目」に入ります）。
         </li>
-      ) : ready ? (
+      ) : ready && !failed.length ? (
+        // 「そろっています」は、読めなかったデータも無いときだけ（前は読めなかったデータの真上にも出ていた）
         <li className="rounded-xl bg-mint px-3 py-2 text-brand">データはそろっています。</li>
       ) : null}
       {failed.length > 0 && (
