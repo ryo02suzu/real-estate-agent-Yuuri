@@ -5,7 +5,9 @@
 // 法令上の判断（再建築の可否など）はしない
 import { ChevronDown, ClipboardCopy, ExternalLink, Phone } from "lucide-react";
 import { useState } from "react";
+import { half } from "@/lib/app/doc";
 import { TRIAGE_NOTE, triageLines, type Action, type Issue, type Triage } from "@/lib/app/triage";
+import { placeSuffix } from "@/lib/roadmap/geocode";
 import type { RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
 import { copyText, Overlay } from "./ui";
@@ -16,7 +18,8 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
   const left = triage.actions.filter((a) => !checklist.done.has(a.id)).length;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    if (await copyText([result.matchedAddress, ...triageLines(triage, checklist.done)].join("\n"))) {
+    // 1 行目の住所は、ほかのコピーと同じ書き方（数字は半角・地図で選んだ地点はそう添える）
+    if (await copyText([`${half(result.matchedAddress)}${placeSuffix(result)}`, ...triageLines(triage, checklist.done)].join("\n"))) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }

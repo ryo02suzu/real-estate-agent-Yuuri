@@ -5,9 +5,11 @@
 // 飾りは最小（文字と並びだけ）で、見た目の色は画面側のテーマ（PC は金色、スマホは紺）に従う
 import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { half } from "@/lib/app/doc";
 import { TRIAGE_NOTE, triageLines, type Action, type Triage } from "@/lib/app/triage";
 import { checklistKey, loadDone, toggleDone } from "@/lib/checklist";
 import type { LookupResult } from "@/lib/roadmap";
+import { placeSuffix } from "@/lib/roadmap/geocode";
 import { CopyIcon, ExternalIcon } from "./icons";
 import { Sheet } from "./sheet";
 import { useCopy } from "./use-copy";
@@ -92,7 +94,7 @@ export function TriageBody({ result, triage }: { result: Ok; triage: Triage }) {
       </section>
 
       <button
-        onClick={() => copy.copy([`${result.matchedAddress}`, ...triageLines(triage, done)].join("\n"))}
+        onClick={() => copy.copy([`${half(result.matchedAddress)}${placeSuffix(result)}`, ...triageLines(triage, done)].join("\n"))}
         className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-light to-brand py-2.5 text-[14px] font-bold text-white shadow-soft dense:py-2 densest:mt-1.5 densest:py-1 densest:text-[13px]"
       >
         <CopyIcon className="h-4 w-4" />
