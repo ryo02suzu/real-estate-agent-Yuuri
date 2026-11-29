@@ -57,6 +57,12 @@ export function rowFailText(e?: NetError): string {
   return cause ? `${FAILED_CHIP}：${cause}` : "読み込めませんでした";
 }
 
+/**
+ * 都市計画と一緒に読む区域のデータの呼び方（components/zoning-card.tsx の useZoning が、読めなかったものを failed に入れる）。
+ * 画面の「読み込めず」の行・要注意点・読めなかったデータの一覧で同じ字にする
+ */
+export const LAW_PARTS = { morido: "盛土規制法の区域", hourei: "砂防指定地・急傾斜地などの区域", tochi: "自然公園・農業振興地域・森林" } as const;
+
 /** 読めなかったデータの一覧の名前（画面・コピー・印刷・書類で同じ） */
 export const UNREAD_LABEL = "読めなかったデータ";
 /** 読み込み中だった項目の一覧の名前（コピー・印刷・書類を作ったときに、まだ読み込み中だったもの） */

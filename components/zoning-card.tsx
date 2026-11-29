@@ -27,7 +27,7 @@ import { Fact } from "./fact";
 import { Notes } from "./notes";
 import { FailNote, ReloadPageButton, RetryButton, useSiteProblem } from "./retry-button";
 import { Wait } from "./wait";
-import { failText, rowFailText } from "@/lib/app/load-words";
+import { failText, LAW_PARTS, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -59,10 +59,10 @@ export type ZoningState =
 const FAILED = "failed" as const;
 /** 一部だけ読めなかったのを読み直すとき、前に読めたものをそのまま使う */
 const KEEP = "keep" as const;
-/** 読み込めなかった区域のデータの呼び方（画面の「読み込めず」の行・要注意点） */
-const MORIDO_NAME = "盛土規制法の区域";
-const HOUREI_NAME = "砂防指定地・急傾斜地などの区域";
-const TOCHI_NAME = "自然公園・農業振興地域・森林";
+/** 読み込めなかった区域のデータの呼び方（画面の「読み込めず」の行・要注意点・読めなかったデータの一覧。lib/app/load-words.ts） */
+const MORIDO_NAME: string = LAW_PARTS.morido;
+const HOUREI_NAME: string = LAW_PARTS.hourei;
+const TOCHI_NAME: string = LAW_PARTS.tochi;
 
 /**
  * 地点の都市計画を読む（市区町村のデータの有無と時点も）。一部だけ読めなかった（区域のデータ・データの時点）のを読み直すときは、

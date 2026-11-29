@@ -31,17 +31,23 @@ import { contactName, NO_CITY_GAS, NO_SEWER, utilitiesFor, type UtilityContact }
 import { youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import type { Zousei } from "../roadmap/zousei";
 import { roadNarrowerThan4 } from "./legal";
-import { unreadLines } from "./load-words";
+import { LAW_PARTS, unreadLines } from "./load-words";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
+
+/** 読み込めなかった区域のデータ（都市計画は読めたとき） */
+const lawUnread = (input: TriageInput): string[] => (input.zoning.status === "ok" ? (input.zoning.failed ?? []) : []);
 
 /** 読み込みの状態（画面の部品の state と同じ形。none はその地点・市区町村にデータが無い） */
 export type State<T> = { status: "loading" } | { status: "error" } | { status: "none" } | ({ status: "ok" } & T);
 
 export type TriageInput = {
   result: Ok;
-  /** stUnread：市区町村ごとのデータの有無と時点を読み込めなかった（「国のデータに無い」とは言わない） */
-  zoning: State<{ zoning: Zoning; st?: ZoningStatus; morido?: Morido; hourei?: Hourei; tochi?: Tochi; stUnread?: true }>;
+  /**
+   * stUnread：市区町村ごとのデータの有無と時点を読み込めなかった（「国のデータに無い」とは言わない）。failed：一緒に読む区域のデータ
+   * （盛土規制法・砂防指定地など・自然公園など。lib/app/load-words.ts の LAW_PARTS の字）のうち読み込めなかったもの
+   */
+  zoning: State<{ zoning: Zoning; st?: ZoningStatus; morido?: Morido; hourei?: Hourei; tochi?: Tochi; stUnread?: true; failed?: string[] }>;
   /**
    * kind：どうやって決めた筆か。neighbors：隣の筆の地番（登記の地番）。approximate：町の中心なので筆を探していない。
    * accepted：地図で選んだ地点の筆で、利用者が「この筆で進める」を押した（隣地のとても多い筆でも物件の筆として扱う）
@@ -522,20 +528,33 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
     } else out.push({ id: "toshi", priority: 3, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what: ["用途地域・建ぺい率・容積率・防火地域の指定値（データは概ねの位置。重説の数値は市の都市計画図で）"] });
   }
 
-  // 5. 盛土規制法・土砂災害等の区域・自然公園など
+  // 5. 盛土規制法・土砂災害等の区域・自然公園など。区域のデータを読めなかったときも、その区域を確かめる項目を残す（前は読めなかった
+  // 区域が、区域の外と同じように次にやることから消えていた）
   {
     const z = input.zoning.status === "ok" ? input.zoning : undefined;
+    const unread = lawUnread(input);
     const md = z?.morido;
-    if (md?.area || !z)
+    const moridoUnread = unread.includes(LAW_PARTS.morido) || input.zoning.status === "error";
+    if (md?.area || !z || moridoUnread)
       out.push({
         id: "morido",
         priority: md?.area ? 1 : 2,
         title: "盛土規制法の区域を確かめる",
         where: `${md?.authority ?? moridoAuthority(m.codes[0])}の盛土規制法の担当課`,
-        what: [md?.area ? `${md.area.kind}の指定（告示）と、工事の許可・届出の要否` : "宅地造成等工事規制区域・特定盛土等規制区域に入るか"],
+        what: [md?.area ? `${md.area.kind}の指定（告示）と、工事の許可・届出の要否` : `宅地造成等工事規制区域・特定盛土等規制区域に入るか${moridoUnread ? "（データを読めなかった）" : ""}`],
         links: md?.link ? [md.link] : undefined,
       });
     const hr = z?.hourei;
+    if (!hr && unread.includes(LAW_PARTS.hourei)) {
+      const kinds = Object.keys(HOUREI_LAWS) as HoureiKind[];
+      out.push({
+        id: "hourei",
+        priority: 2,
+        title: "砂防・急傾斜地・地すべり・災害危険区域を確かめる",
+        where: houreiOfficeAll(kinds, `${m.pref}・${m.name}`),
+        what: [`${kinds.join("・")}に入るか（データを読めなかった）`],
+      });
+    }
     if (hr) {
       const pref = PREF_NAMES[hr.pref];
       const groups = houreiGroups(hr.hits);
@@ -560,7 +579,8 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
         where: check ?? "都道府県・市の担当",
         what: [...(tc.park ? [`自然公園の${tc.park}での建築の許可・届出`] : []), ...(tc.agri ? ["農用地区域かどうか。農地なら転用の許可（農地法）と除外の可否"] : []), ...(tc.forest ? [`${tc.forest}での開発・伐採の許可・届出（林地開発）`] : [])],
       });
-    }
+    } else if (!tc && unread.includes(LAW_PARTS.tochi))
+      out.push({ id: "tochi", priority: 2, title: "自然公園・農地・森林の規制を確かめる", where: "都道府県・市の担当", what: ["自然公園・農業振興地域（農用地区域）・保安林などの森林に入るか（データを読めなかった）"] });
   }
 
   // 6. ハザードマップ（重説で所在地を示す市区町村の地図）
@@ -680,6 +700,18 @@ export function triageOf(input: TriageInput): Triage {
         detail: "市区町村ごとのデータの有無と時点を読み込めませんでした。「データなし」の欄は、指定が無いとは限りません。市の都市計画図で確かめてください。",
         confirm: "市の都市計画図で",
       });
+    // 一緒に読む区域のデータ（盛土規制法・砂防指定地など）を読めなかったときは、その区域を区域の外とは言わず要確認にする
+    // （前は注意が黙って減り、読めなかったデータにも入らず、コピーから区域と確かめる項目が消えていた）
+    const unread = lawUnread(input);
+    if (unread.length)
+      issues.push({
+        id: "law-partial",
+        level: "check",
+        topic: "law",
+        title: `法令の区域の一部（${unread.join("、")}）を読めなかった`,
+        detail: `${unread.join("、")}のデータを読み込めませんでした。区域の外とは限りません。区域を指定した都道府県・市の担当課で確かめてください。`,
+        confirm: "都道府県・市の担当課で",
+      });
   } else if (input.zoning.status === "error") issues.push({ id: "zoning-error", level: "check", topic: "zoning", title: "都市計画のデータを読めなかった", detail: "用途地域・建ぺい率・容積率・防火地域などを読み込めませんでした。市の都市計画図で確かめてください。", confirm: "市の都市計画図で" });
   // 一部の種類を読み込めなかったときは、その種類を区域の外とは言わず要確認にする（要注意の数が減ったのを「問題なし」と読ませない）
   const hazardFailed = input.hazard.status === "ok" ? failedHazardNames(input.hazard.report) : [];
@@ -708,14 +740,16 @@ export function triageOf(input: TriageInput): Triage {
   const pending = PENDING_LABELS.flatMap(([k, l]) =>
     (input[k] as { status?: string } | undefined)?.status === "loading" ? [l] : k === "hazard" && hazardReading.length ? [`ハザード（${hazardReading.join("・")}）`] : [],
   );
-  // 一部の種類だけ読めなかったハザードも、読めなかったデータに入れる（コピー・印刷・下書き・Excel に出る）
+  // 一部の種類だけ読めなかったハザード・一部の区域のデータだけ読めなかった都市計画も、読めなかったデータに入れる（コピー・印刷・
+  // 下書き・Excel に出る）
+  const lawFailed = lawUnread(input);
   const failed = PENDING_LABELS.flatMap(([k, l]) =>
     (input[k] as { status?: string } | undefined)?.status === "error"
       ? [l]
       : k === "hazard" && hazardFailed.length
         ? [`ハザード（${hazardFailed.join("・")}）`]
-        : k === "zoning" && input.zoning.status === "ok" && input.zoning.stUnread
-          ? ["都市計画（データの時点）"]
+        : k === "zoning" && input.zoning.status === "ok"
+          ? [...(input.zoning.stUnread ? ["都市計画（データの時点）"] : []), ...(lawFailed.length ? [`法令（${lawFailed.join("、")}）`] : [])]
           : [],
   );
   const warns = issues.filter((i) => i.level === "warn").length;

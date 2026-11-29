@@ -96,6 +96,38 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.failed).toEqual(["都市計画（データの時点）"]);
   });
 
+  it("都市計画は読めて、一緒に読む区域のデータ（盛土規制法・砂防指定地など・自然公園など）を読めなかったとき：区域の外とは言わず、要確認・読めなかったデータ・次にやることに残す", () => {
+    const parts = ["盛土規制法の区域", "砂防指定地・急傾斜地などの区域", "自然公園・農業振興地域・森林"];
+    const t = triageOf(loaded({ zoning: { status: "ok", zoning, st, failed: parts } }));
+    const i = t.issues.find((x) => x.id === "law-partial")!;
+    expect(i).toMatchObject({ level: "check", topic: "law", title: "法令の区域の一部（盛土規制法の区域、砂防指定地・急傾斜地などの区域、自然公園・農業振興地域・森林）を読めなかった" });
+    expect(i.detail).toContain("区域の外とは限りません");
+    // 読めなかったデータに入り、見出しにその数を添える（前は注意が黙って減り、「読み込めず」も出なかった）
+    expect(t.failed).toEqual(["法令（盛土規制法の区域、砂防指定地・急傾斜地などの区域、自然公園・農業振興地域・森林）"]);
+    expect(t.headline).toBe("要注意 5件・要確認 5件（読み込めず 1件）");
+    // 次にやること：読めなかった区域ごとに、確かめる項目が残る（読めなかったと添える）
+    const by = Object.fromEntries(t.actions.map((a) => [a.id, a]));
+    expect(by.morido).toMatchObject({ title: "盛土規制法の区域を確かめる", what: ["宅地造成等工事規制区域・特定盛土等規制区域に入るか（データを読めなかった）"] });
+    expect(by.hourei.what).toEqual(["砂防指定地・地すべり防止区域・急傾斜地崩壊危険区域・災害危険区域に入るか（データを読めなかった）"]);
+    expect(by.hourei.where).toMatch(/^東京都・渋谷区（.+の担当）$/);
+    expect(by.tochi.what[0]).toContain("（データを読めなかった）");
+    // コピーの文：見出しのすぐ下に読めなかったデータ、要確認の行、確かめる項目
+    const lines = triageLines(t);
+    expect(lines[1]).toBe("・読めなかったデータ：法令（盛土規制法の区域、砂防指定地・急傾斜地などの区域、自然公園・農業振興地域・森林）（読み直してから、作り直してください）");
+    expect(lines).toContain("・法令の区域の一部（盛土規制法の区域、砂防指定地・急傾斜地などの区域、自然公園・農業振興地域・森林）を読めなかった（都道府県・市の担当課で）");
+    expect(lines.some((l) => l.startsWith("□盛土規制法の区域を確かめる："))).toBe(true);
+    // 1つだけ読めなかったときは、その区域だけ（読めた区域の外の砂防などは、次にやることに足さない）
+    const one = triageOf(loaded({ zoning: { status: "ok", zoning, st, failed: ["盛土規制法の区域"] } }));
+    expect(one.failed).toEqual(["法令（盛土規制法の区域）"]);
+    expect(one.actions.map((a) => a.id).filter((id) => ["morido", "hourei", "tochi"].includes(id))).toEqual(["morido"]);
+    // データの時点も読めなかったときは、両方
+    expect(triageOf(loaded({ zoning: { status: "ok", zoning, st, stUnread: true, failed: ["盛土規制法の区域"] } })).failed).toEqual(["都市計画（データの時点）", "法令（盛土規制法の区域）"]);
+    // 全部読めたときは何も足さない（区域の外の盛土規制法・砂防などは、次にやることに出さない）
+    const all = triageOf(loaded());
+    expect(all.issues.some((x) => x.id === "law-partial")).toBe(false);
+    expect(all.actions.some((a) => ["morido", "hourei", "tochi"].includes(a.id))).toBe(false);
+  });
+
   it("ハザードの1つの種類だけ読めなかったとき：要注意から消えたことを「問題なし」にせず、要確認と読めなかったデータに入れる", () => {
     // 洪水の区域の中の地点で、洪水だけ読めなかった（浸水継続時間・家屋倒壊は洪水の区域で読むので読んでいない）
     const partial: HazardReport = { ...report, flood: { status: "error" }, kaoku: undefined, keizoku: undefined };
