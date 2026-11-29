@@ -18,6 +18,7 @@ import { LIQ_CREDIT } from "@/lib/roadmap/liquefaction";
 import { chibanzuFor } from "@/lib/roadmap/chibanzu";
 import { rirekiLine } from "@/lib/roadmap/rireki";
 import { roadShort } from "@/lib/roadmap/road-read";
+import { termsNote } from "@/lib/roadmap/link-texts";
 import { noYoutoSummary, youtoShort } from "@/lib/roadmap/zoning";
 import { zouseiText } from "@/lib/roadmap/zousei";
 import { BuildingCard } from "../building-card";
@@ -259,7 +260,7 @@ function Road({ ctx }: { ctx: SectionCtx }) {
             <MapButton key={l.url} link={l} desktop onOpen={opened(l)} />
           ))}
           <NearbyRoadsBlock state={data.roads} />
-          {result.links.some((l) => l.pinpoint) && <p className="text-[11px] leading-[1.6] text-muted">利用規約に同意すると、物件の場所が地図の中央に出ます。</p>}
+          {termsNote(result.links) && <p className="text-[11px] leading-[1.6] text-muted">{termsNote(result.links)}</p>}
         </div>
       )}
       {/* あなたが確かめた答え（「あなたの確認：道路種別 42条2項、幅員 3.6m（11/29・公式サイト）」と直す）。記録が無く、この物件の地図を
