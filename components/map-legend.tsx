@@ -25,7 +25,7 @@ function Swatch({ item }: { item: LegendItem }) {
  * 凡例の箱。PC は名前を縦に並べる。スマホ（compact）は短い名前を折り返して並べ、地図をなるべく隠さない
  * （短い名前が同じになる種別、例えば豊島区の「1項5号(公道)」と「1項5号(私道)」は、元の名前で出す）
  */
-export function MapLegend({ title, items, compact, foot }: { title: string; items: LegendItem[]; compact?: boolean; foot?: string }) {
+export function MapLegend({ title, items, compact, foot, footLink }: { title: string; items: LegendItem[]; compact?: boolean; foot?: string; /** foot のあとのリンク（「（ライセンスの全文）」。出典が求めるリンク） */ footLink?: { href: string; label: string } }) {
   const shown = compact ? items.slice(0, COMPACT_MAX) : items;
   const dup = new Set(items.map((i) => i.short).filter((s, i, all) => all.indexOf(s) !== i));
   return (
@@ -41,7 +41,20 @@ export function MapLegend({ title, items, compact, foot }: { title: string; item
         ))}
         {items.length > shown.length && <li className="text-muted">ほか{items.length - shown.length}種類</li>}
       </ul>
-      {foot && <p className="mt-1 text-[10px] leading-[1.45] text-muted">{foot}</p>}
+      {foot && (
+        <p className="mt-1 text-[10px] leading-[1.45] text-muted">
+          {foot}
+          {footLink && (
+            <>
+              （
+              <a href={footLink.href} target="_blank" rel="noopener noreferrer" className="underline">
+                {footLink.label}
+              </a>
+              ）
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }

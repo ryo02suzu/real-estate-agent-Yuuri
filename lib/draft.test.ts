@@ -295,3 +295,16 @@ describe("筆の出典", () => {
     expect(parcelCreditLine(true, "13229")).toMatch(/数m(（[^）]*）)?ずれることがあります。どれも法務局の証明ではありません$/);
   });
 });
+
+describe("まわりの道路を読んだ市のデータの出典（柏崎市・CC BY 4.0 JP）", () => {
+  it("下書きの出典の欄に、市の書き方の出典とライセンスの全文の URL を入れる（道路を読んだときだけ）", () => {
+    const kz = findMunicipality("15205")!;
+    const kr = { ...base, lat: 37.3719, lng: 138.5589, municipality: kz, links: buildLinks(kz, 37.3719, 138.5589) };
+    const roads = [{ label: "位置指定道路（法第42条第1項第5号。2026年11月26日時点）", short: "1項5号", direction: "東", distance: 8 } as never];
+    const credits = buildDraft(kr, { roads }).find((x) => x.title === "出典")!.rows;
+    expect(credits.find((r) => r.src === "road")?.value).toBe(
+      "まわりの道路の出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）（MICHILU で加工して表示）（ライセンスの全文：https://creativecommons.org/licenses/by/4.0/deed.ja）",
+    );
+    expect(buildDraft(kr, {}).find((x) => x.title === "出典")?.rows.some((r) => r.src === "road") ?? false).toBe(false);
+  });
+});

@@ -2,7 +2,7 @@
 
 // 物件のまわりの道路の種別（市の地図データを読んだもの）。地図の色を見比べなくても、種別・方角・距離が文字で分かる。
 // 読めるのは公開の ArcGIS レイヤがある市町だけ（lib/roadmap/road-read.ts）。前面道路の判定や接道の判断はしない
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { ResolvedLink } from "@/lib/roadmap";
 import { readRoads, ROAD_RADIUS_M, type NearbyRoad, type RoadRead } from "@/lib/roadmap/road-read";
 import { ChevronRightIcon, MapIcon } from "./icons";
@@ -139,27 +139,37 @@ function NearbyRoadsList({ state, compact }: { state: Extract<RoadsState, { stat
           ))}
         </ul>
       )}
+      {/* 出典とライセンスは、データを出す所でいつも見えるように（前は閉じた「くわしく」の中だけだった。CC BY 4.0 はライセンスの
+          全文の URI かリンクを添えることを求めている。lib/roadmap/road-read-permission.ts） */}
+      {state.credit && <RoadCredit credit={state.credit} licenseUrl={state.licenseUrl} className="mt-1 text-[11px] leading-[1.5] text-muted" />}
       <Notes lead="地図に色の無い道は載っていません。前面道路と幅員は、地図と現地で確かめてください。">
         <p>
           「{state.label}」のデータを読み、物件の地点から{ROAD_RADIUS_M}m以内にある道路を近い順に出しています。地図に色の無い道は載っていません。どれが前面道路か・幅員は地図と現地で確かめ、最終確認は窓口で行ってください。
         </p>
-        {state.credit && (
-          <p>
-            {state.credit}
-            {/* CC BY 4.0 はライセンスの全文の URI かリンクを添えることを求めている（road-read-permission.ts） */}
-            {state.licenseUrl && (
-              <>
-                （
-                <a href={state.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">
-                  ライセンスの全文
-                </a>
-                ）
-              </>
-            )}
-          </p>
-        )}
       </Notes>
     </div>
+  );
+}
+
+/**
+ * 読んだ道路のデータの出典と、ライセンスの全文へのリンク（柏崎市：「出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）
+ * （MICHILU で加工して表示）（ライセンスの全文）」）。データを出す所（PC の近くの道路・スマホの道路のカード・くわしい話）で同じ書き方。
+ * linkClass はリンクの字の形（スマホの暗いカードでは色を変えない）
+ */
+export function RoadCredit({ credit, licenseUrl, className, style, linkClass = "underline" }: { credit: string; licenseUrl?: string; className?: string; style?: CSSProperties; linkClass?: string }) {
+  return (
+    <p className={className} style={style}>
+      {credit}
+      {licenseUrl && (
+        <>
+          （
+          <a href={licenseUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            ライセンスの全文
+          </a>
+          ）
+        </>
+      )}
+    </p>
   );
 }
 

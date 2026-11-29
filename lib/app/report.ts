@@ -19,6 +19,7 @@ import { placeSuffix } from "../roadmap/geocode";
 import { PARCEL_CREDIT } from "../roadmap/parcel-data";
 import { POI_SOURCES, poiLine, type PoiWalk } from "../roadmap/poi";
 import type { NearbyRoad } from "../roadmap/road-read";
+import { roadCreditText } from "../roadmap/road-read-permission";
 import { rosenkaLinks } from "../roadmap/rosenka";
 import { SANKO_NOTE, sankoCredit } from "../roadmap/sanko-data";
 import { schoolCredit, schoolGaps, schoolGapShort, schoolLine, type Schools } from "../roadmap/school";
@@ -324,8 +325,11 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
 
   // 注意と出典（要点では短く1つにまとめる）
   const foot = ["※国・市のデータによる参考情報です。法令上の判断（再建築の可否など）はしていません。重要事項説明などの最終確認は、役所・法務局・現地で行ってください。"];
+  // まわりの道路を読んだ市のデータの出典とライセンスの全文の URL（柏崎市は CC BY 4.0 JP。要点にもまわりの道路が載るので、どちらにも）
+  const roadCredit = roads?.length ? roadCreditText(result.links) : undefined;
   if (full) {
     const credits: string[] = [];
+    if (roadCredit) credits.push(`まわりの道路の${roadCredit}`);
     if (p || withParcels) credits.push(`筆の${PARCEL_CREDIT}。`);
     if (p?.estimated || parcels?.estimated) credits.push(`${KOZU_CREDIT}。`);
     const sanko = p?.sanko ?? parcels?.sanko;
@@ -355,6 +359,7 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
       (stations?.length || pois?.length) && "© OpenStreetMap contributors（ODbL）",
     ].filter(Boolean);
     if (names.length) foot.push(`※出典：${names.join("・")}を加工して作成。くわしい出典は「詳しく」の文面に入ります。`);
+    if (roadCredit) foot.push(`※まわりの道路の${roadCredit}`);
   }
   return { title: "物件調査の結果", head, sections, foot };
 }

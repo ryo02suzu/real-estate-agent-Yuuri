@@ -1096,7 +1096,15 @@ export default function LiveMap({
       />
     ),
     on.roads && legend.roads && roads && (
-      <MapLegend key="roads" title="道路種別の色" items={legend.roads} compact={compact} foot={`${roads.city}の地図データ（参考）。最終確認は窓口で${roads.read.credit ? `。${roads.read.credit}` : ""}`} />
+      // 出典のあとにライセンスの全文へのリンク（柏崎市は CC BY 4.0 JP。前はリンクが閉じた「くわしく」の中だけだった）
+      <MapLegend
+        key="roads"
+        title="道路種別の色"
+        items={legend.roads}
+        compact={compact}
+        foot={`${roads.city}の地図データ（参考）。最終確認は窓口で${roads.read.credit ? `。${roads.read.credit}` : ""}`}
+        footLink={roads.read.credit && roads.read.licenseUrl ? { href: roads.read.licenseUrl, label: "ライセンスの全文" } : undefined}
+      />
     ),
     on.landPrice && (
       <MapLegend

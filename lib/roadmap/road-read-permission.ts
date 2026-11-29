@@ -46,6 +46,16 @@ export const ROAD_READ_PERMITTED: Record<string, RoadReadPermission> = {
   },
 };
 
+/**
+ * 読んだ道路のデータの出典を文字で（結果の文面・調査メモ・重説の下書きに入れる。リンクを押せない紙・文なので、ライセンスの全文の
+ * URL を書く。CC BY 4.0 第3条(a)(1)：ライセンスの全文の URI かリンクを含める）。読んで表示してよい市の地図が無ければ undefined
+ */
+export function roadCreditText(links: readonly { read?: { credit?: string; licenseUrl?: string } }[]): string | undefined {
+  const r = links.find((l) => l.read?.credit)?.read;
+  if (!r?.credit) return undefined;
+  return r.licenseUrl ? `${r.credit}（ライセンスの全文：${r.licenseUrl}）` : r.credit;
+}
+
 /** その市区町村（コードのどれか）の道路種別のデータを、アプリの中に表示してよいか。よければ根拠と出典 */
 export function roadReadPermission(codes: string[]): RoadReadPermission | undefined {
   for (const c of codes) if (ROAD_READ_PERMITTED[c]) return ROAD_READ_PERMITTED[c];

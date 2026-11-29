@@ -15,6 +15,7 @@ import { G, GBadge, GCard, GFaint, GHead, GMain, GNote, GPill, GRow, TILE, TILE_
 import { RoadIcon } from "./icons";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
+import { RoadCredit } from "../nearby-roads";
 import { Wait } from "../wait";
 import { failText } from "@/lib/app/load-words";
 import { proseParts, searchPhrase } from "@/lib/roadmap/prose";
@@ -151,6 +152,9 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
             </li>
           )}
         </ul>
+        {/* 読んだ市の地図のデータの出典とライセンス（柏崎市は CC BY 4.0 JP。出典・ライセンスへのリンク・加工したことを示す決まり。
+            前はスマホのどこにも出ていなかった。lib/roadmap/road-read-permission.ts） */}
+        {roads.status === "ok" && roads.credit && <RoadCredit credit={roads.credit} licenseUrl={roads.licenseUrl} className="mt-[4px] leading-[1.45]" style={{ fontSize: 11, color: G.faint }} />}
         {/* 国土地理院の地図の道路（土地に接する道路の幅の区分） */}
         {front && front.length > 0 && (
           <div className="mt-[6px] rounded-[12px] px-[10px] py-[8px]" style={{ background: "rgba(0,0,0,0.16)" }}>

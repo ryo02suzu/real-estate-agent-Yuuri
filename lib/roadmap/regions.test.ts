@@ -28,7 +28,7 @@ import { OKAYAMA, OKAYAMA_CITIES } from "./data/okayama";
 import { HIROSHIMA, HIROSHIMA_CITIES } from "./data/hiroshima";
 import { MUNI_CODES } from "./muni-codes";
 import { buildLinks, findMunicipality, MUNICIPALITIES, noCityPlanning, type Municipality } from "./municipalities";
-import { ROAD_READ_PERMITTED, roadReadPermission } from "./road-read-permission";
+import { ROAD_READ_PERMITTED, roadReadPermission, roadCreditText } from "./road-read-permission";
 import { ALL_PREF_NAMES, ALL_REGIONS, AREA_LABEL, AREA_SHORT, PREF_NAME_RE, PREF_NAMES, REGION_ORDER, REGIONS, SUPPORTED_BOUNDS, isOpenRegion, isSupportedPref, regionOfMuni, regionOfPref, type RegionKey } from "./regions";
 
 describe("対応している地方と都道府県", () => {
@@ -493,6 +493,10 @@ describe("市の道路種別のデータをアプリの中に表示するのは�
     expect(link.read!.licenseUrl).toBe("https://creativecommons.org/licenses/by/4.0/deed.ja");
     // 週に一度の確かめが利用条件を読むアイテム（市の持ち物）
     expect(ROAD_READ_PERMITTED["15205"].items).toEqual(["482af60833724ba4ab14c555fb2725b9", "ba59dca712ee4e658117f1a7c351a448"]);
+    // 文面・調査メモ・下書きに入れる字（リンクを押せないので、ライセンスの全文の URL を書く）
+    expect(roadCreditText(buildLinks(m, 37.37, 138.56))).toBe("出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）（MICHILU で加工して表示）（ライセンスの全文：https://creativecommons.org/licenses/by/4.0/deed.ja）");
+    // 読んで表示してよい市でなければ無い
+    expect(roadCreditText(buildLinks(findMunicipality("11101")!, 35.86, 139.65))).toBeUndefined();
   });
 });
 

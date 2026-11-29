@@ -25,6 +25,7 @@ import { HazardDetail } from "../hazard-card";
 import { LandPriceDetail } from "../land-price-card";
 import { LegendList } from "../legend";
 import { Notes } from "../notes";
+import { RoadCredit } from "../nearby-roads";
 import { kuikiLabel, kuikiLabelFrom, registryChiban } from "@/lib/roadmap/parcel";
 import { ParcelDetail, type ParcelPick } from "../parcel-card";
 import { SchoolDetail, SchoolGapNote } from "../school-card";
@@ -401,6 +402,8 @@ function RoadsSheet({ result, data }: { result: Ok; data: PropertyData }) {
           ) : (
             <Loading state={roads} source="roads" />
           )}
+          {/* 読んだ市の地図のデータの出典とライセンス（柏崎市は CC BY 4.0 JP。lib/roadmap/road-read-permission.ts） */}
+          {roads.status === "ok" && roads.credit && <RoadCredit credit={roads.credit} licenseUrl={roads.licenseUrl} className="mt-1 text-[11.5px] leading-[1.6] text-muted" />}
         </section>
       )}
       {legends.map((l) => (

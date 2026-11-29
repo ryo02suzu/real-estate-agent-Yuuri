@@ -36,6 +36,7 @@ import type { PoiState } from "./poi-card";
 import type { StationState } from "./station-card";
 import { MapPreview } from "./map-preview";
 import type { RoadsState } from "./nearby-roads";
+import { roadCreditText } from "@/lib/roadmap/road-read-permission";
 import { TRIAGE_MARKS, type Triage } from "@/lib/app/triage";
 import { checklistKey, loadDone } from "@/lib/checklist";
 import { RECORD_ITEMS, RECORD_TOPICS, type PropertyRecords } from "@/lib/records";
@@ -339,6 +340,8 @@ function Memo({
               ) : (
                 <p className="text-[10.5px]">物件から50m以内に、地図で色の付いた道路はありません。</p>
               )}
+              {/* 読んだ市のデータの出典とライセンスの全文の URL（紙ではリンクを押せないので URL を書く。柏崎市は CC BY 4.0 JP） */}
+              {roadCreditText(result.links) && <p className="break-all text-[9.5px] leading-[1.45] text-[#5d5143]">{roadCreditText(result.links)}</p>}
             </div>
           )}
         </Block>

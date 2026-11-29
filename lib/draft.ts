@@ -13,6 +13,7 @@ import { LAND_PRICE_CREDIT } from "./roadmap/land-price-data";
 import { chibanLabel, estimatedNote, kuikiLabel, neighborList, parcelMark, PICKED_LOT_NOTE, pointName, type Estimated } from "./roadmap/parcel";
 import { pickedWord, placeSuffix } from "./roadmap/geocode";
 import type { NearbyRoad } from "./roadmap/road-read";
+import { roadCreditText } from "./roadmap/road-read-permission";
 import { schoolCredit, schoolGaps, schoolGapShort, schoolLine, type Schools } from "./roadmap/school";
 import { POI_NOTE, poiCredit, poiWalkText, type PoiWalk } from "./roadmap/poi";
 import { lineLabel, STATION_CREDIT, TO_LABEL, type StationWalk } from "./roadmap/walk";
@@ -28,7 +29,7 @@ import { ZONING_CREDIT } from "./roadmap/zoning-data";
 import type { ConfirmedItem } from "./app/confirmed";
 
 /** 何のデータの欄か（出典の欄と、法令の区域・土砂災害の欄）。物件概要書の Excel（lib/overview-xlsx.ts）が、載せた欄の出典だけを残すのに使う */
-export type DraftSrc = "parcel" | "zoning" | "hazard" | "building" | "ksj" | "poi" | "notes" | "morido" | "hourei" | "tochi";
+export type DraftSrc = "parcel" | "zoning" | "hazard" | "building" | "ksj" | "poi" | "notes" | "morido" | "hourei" | "tochi" | "road";
 
 /**
  * 下書きの1行。check：役所・法務局・現地で確かめる必要がある（データが無い・参考にとどまる）。confirmed：あなたが確かめた結果（確認の記録から）。
@@ -356,6 +357,9 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
   // 市町村の地番参考図の筆の出典（市町村ごと）も同じ文に
   if (p || parcels) credit(parcelCreditLine(!!(p?.estimated || parcels?.estimated), p?.sanko ?? parcels?.sanko), "parcel");
   if (zoning) credit(`都市計画の${ZONING_CREDIT}`, "zoning");
+  // まわりの道路を読んだ市のデータ（柏崎市は CC BY 4.0 JP。ライセンスの全文の URL も。lib/roadmap/road-read-permission.ts）
+  const roadCredit = roads?.length ? roadCreditText(result.links) : undefined;
+  if (roadCredit) credit(`まわりの道路の${roadCredit}`, "road");
   if (hazard) credit(`災害リスクの${HAZARD_CREDIT}`, "hazard");
   if (hit) credit(`建物の${BUILDING_CREDIT}`, "building");
   const ksj: [string, string][] = [];

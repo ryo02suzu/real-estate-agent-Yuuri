@@ -267,6 +267,17 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(t).not.toContain("砂防指定地・地すべり防止区域・急傾斜地崩壊危険区域・災害危険区域の外");
   });
 
+  it("まわりの道路を柏崎市のデータで読んだときは、要点にも詳しくにも出典とライセンスの全文の URL（CC BY 4.0 JP。前はどちらにも無かった）", () => {
+    const kz = findMunicipality("15205")!;
+    const kr = { ...result, municipality: kz, links: buildLinks(kz, 37.3719, 138.5589), parcel: undefined };
+    const roads = [{ label: "法第42条第2項道路（2026年11月26日時点）", short: "2項道路", direction: "北", distance: 6 } as never];
+    const credit = "まわりの道路の出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）（MICHILU で加工して表示）（ライセンスの全文：https://creativecommons.org/licenses/by/4.0/deed.ja）";
+    for (const detail of ["short", "full"] as const) expect(docText(buildReport(kr, { roads }, { detail, date: day }))).toContain(credit);
+    // 道路を読まなかった（まわりの道路が文面に無い）ときと、読んで表示しない市では書かない
+    expect(docText(buildReport(kr, {}, { detail: "full", date: day }))).not.toContain("柏崎市「位置指定道路」");
+    expect(docText(buildReport(result, { roads }, { detail: "full", date: day }))).not.toContain("ライセンスの全文");
+  });
+
   it("章の間は必ず1行あく（文の塊にしない）", () => {
     for (const t of [short, full]) for (const m of t.matchAll(/\n■ /g)) expect(t[m.index! - 1]).toBe("\n");
   });

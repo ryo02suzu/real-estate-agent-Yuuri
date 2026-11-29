@@ -17,6 +17,7 @@ import { chibanLabel, estimatedNote, kuikiLabel, neighborList, parcelMark, point
 import { placeSuffix } from "./roadmap/geocode";
 import { PARCEL_CREDIT } from "./roadmap/parcel-data";
 import type { NearbyRoad } from "./roadmap/road-read";
+import { roadCreditText } from "./roadmap/road-read-permission";
 import { CHIBANZU_NOTE, chibanzuFor } from "./roadmap/chibanzu";
 import { HOUREI_CREDIT, HOUREI_SHORT, houreiGroups, houreiLine, houreiNotesLine, type Hourei } from "./roadmap/hourei";
 import { TOCHI_CREDIT, tochiCheck, tochiLine, type Tochi } from "./roadmap/tochi";
@@ -80,6 +81,9 @@ export function buildSummary(
   if (roads?.length) {
     lines.push("【物件のまわりの道路（市の地図データ・参考）】");
     for (const r of roads) lines.push(`・${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}`);
+    // 読んだ市のデータの出典とライセンスの全文の URL（柏崎市は CC BY 4.0 JP。lib/roadmap/road-read-permission.ts）
+    const credit = roadCreditText(result.links);
+    if (credit) lines.push(`  （${credit}）`);
   }
   const c = result.contact;
   if (c) {
