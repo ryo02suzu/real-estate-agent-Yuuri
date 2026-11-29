@@ -595,7 +595,8 @@ export function DeskProperty(props: Props) {
             return (
               <div key={s.key} id={`desk-sec-${s.key}`} className="desk-sec" data-open={open} role="listitem">
                 <h3>
-                  <button type="button" aria-expanded={open} aria-controls={`desk-secbody-${s.key}`} onClick={() => setSection(open ? null : s.key)}>
+                  {/* 開くときは上の近道（ctx.go）と同じく、項目の先頭を帯の下へ送る（下の方で開くと金色の地図のボタンが画面の外に出ていた。R1）。閉じるときは動かさない */}
+                  <button type="button" aria-expanded={open} aria-controls={`desk-secbody-${s.key}`} onClick={() => (open ? setSection(null) : ctx.go(s.key))}>
                     <span className="ico" aria-hidden>
                       {s.ico}
                     </span>
