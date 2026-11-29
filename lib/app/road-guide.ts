@@ -14,13 +14,17 @@ export type GuideItem = {
   what: string;
   /** 開いたあとの道順・注意 */
   tip: string;
+  /** 物件が図の境に近いときの隣の図（PDF の図面。PC は地図ボタンの下に出している。R7） */
+  neighbor?: { label: string; url: string };
 };
 
 /** 地図ごとの開き方。物件の場所がそのまま開いて、開いたあとの操作が要らない地図は入れない */
 export function roadGuide(links: ResolvedLink[]): GuideItem[] {
   return links.flatMap((l) => {
     const { sub, tip } = linkTexts(l, false, PHONE_COPY_HINT);
-    return tip ? [{ label: l.label, url: l.url, what: sub, tip }] : [];
+    // 隣の図：ZIP にまとめて配られている図（青森県）は、ZIP の中の図面番号の案内で隣の図も言っているので入れない
+    const n = l.sheet?.neighbor && !l.sheet.zip ? { neighbor: { label: l.sheet.neighbor.label, url: l.sheet.neighbor.url } } : {};
+    return tip ? [{ label: l.label, url: l.url, what: sub, tip, ...n }] : [];
   });
 }
 

@@ -354,6 +354,13 @@ function RoadsSheet({ result, data }: { result: Ok; data: PropertyData }) {
                     <ExternalLink className="h-3 w-3" />
                     この地図を開く（{g.what}）
                   </a>
+                  {/* 物件が図の境に近いときは、隣の図も（位置合わせの誤差を見込む。PC の地図ボタンの下と同じ。R7） */}
+                  {g.neighbor && (
+                    <a href={g.neighbor.url} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 text-[12.5px] text-brand underline">
+                      <ExternalLink className="h-3 w-3" />
+                      隣の図（{g.neighbor.label}）を開く（物件が図の境に近いため）
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

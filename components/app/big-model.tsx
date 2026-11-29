@@ -24,7 +24,7 @@ const HINT_KEY = "michilu:hint:big";
 const LAYER_CHIPS: { key: keyof FreeLayers; label: string }[] = [
   { key: "nb", label: "隣の土地" },
   { key: "lots", label: "筆の線" },
-  { key: "road", label: "前の道路" },
+  { key: "road", label: "前面道路" },
   { key: "zone", label: "用途地域" },
   { key: "haz", label: "ハザード" },
 ];

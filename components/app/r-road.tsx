@@ -31,7 +31,7 @@ const COVER_STEPS: { key: string; label: string }[] = [
 ];
 
 /** 窓口で確かめること（どの物件でも聞くこと） */
-const ASK = ["前の道路が、建築基準法のどの道路か（種別）", "道路の幅（幅員）と、道路の中心から下がる（後退）必要があるか", "道路との境界（官民境界）が決まっているか"];
+const ASK = ["前面道路が、建築基準法のどの道路か（種別）", "道路の幅（幅員）と、道路の中心から下がる（後退）必要があるか", "道路との境界（官民境界）が決まっているか"];
 
 export function RoadTab({ result, data, open, front, pick }: TabProps) {
   const m = result.municipality;
@@ -59,11 +59,11 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
 
   return (
     <div className="flex flex-col gap-[10px]">
-      {/* 前の道路（地図のデータ） */}
+      {/* 前面道路（地図のデータ）。PC・照会文・やることと同じ言葉（前は「前の道路」。D23） */}
       <div className="rounded-[18px] px-[13px] pb-[12px] pt-[12px]" style={TILE_GOLD}>
         <div className="flex items-center justify-between gap-[8px]">
           <p className="font-semibold leading-none" style={{ fontSize: 13, letterSpacing: 0.6, color: "#ffe2a3" }}>
-            前の道路（地図のデータ）
+            前面道路（地図のデータ）
           </p>
           <GBadge tone="map" size={11}>
             参考
@@ -185,6 +185,13 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
                 開き方と注意を全部読む
               </span>
             </button>
+          )}
+          {/* 物件が図の境に近いときは、隣の図も開けるように（PC の地図ボタンの下と同じ。前はスマホでは出ていなかった。R7）。
+              ZIP の図（青森県）は上の図面番号の案内で言っている */}
+          {mapLink.sheet?.neighbor && !mapLink.sheet.zip && (
+            <div className="-mt-[2px] flex">
+              <GPill href={mapLink.sheet.neighbor.url}>隣の図 {mapLink.sheet.neighbor.label} も開く</GPill>
+            </div>
           )}
         </>
       ) : (

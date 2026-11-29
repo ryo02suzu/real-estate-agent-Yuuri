@@ -19,7 +19,7 @@ export type BarAction = {
   href?: string;
   /** 押した状態（★など） */
   pressed?: boolean;
-  /** 読み上げ用の名前（label が空のとき） */
+  /** 読み上げ用の名前（label が空のとき。主役は、label を短くしたときの全体の名前：「さいたま市の道路種別の図を開く（新しいタブ）」） */
   title?: string;
 };
 
@@ -46,11 +46,11 @@ export function ActionBar({ primary, secondary = [], hidden = false, dim = false
         <div className="mx-[14px] mb-[10px] flex items-center gap-[6px] rounded-full p-[5px]" style={DARK_GLASS}>
           {primary &&
             (primary.href ? (
-              <a href={primary.href} target="_blank" rel="noreferrer" className={primaryCls} style={{ fontSize: 15 }}>
+              <a href={primary.href} target="_blank" rel="noreferrer" onClick={primary.onClick} aria-label={primary.title} className={primaryCls} style={{ fontSize: 15 }}>
                 {body(primary, <ExternalLink size={15} strokeWidth={2} absoluteStrokeWidth className="shrink-0 opacity-75" />)}
               </a>
             ) : (
-              <button onClick={primary.onClick} className={primaryCls} style={{ fontSize: 15 }}>
+              <button onClick={primary.onClick} aria-label={primary.title} className={primaryCls} style={{ fontSize: 15 }}>
                 {body(primary, <ChevronRight size={17} strokeWidth={2} absoluteStrokeWidth className="shrink-0 opacity-75" />)}
               </button>
             ))}

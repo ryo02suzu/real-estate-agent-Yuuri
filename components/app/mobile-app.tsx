@@ -2143,9 +2143,11 @@ function PropertyView({
       case "road": {
         const link = result.links[0];
         const offline = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
+        // 字は帯に入る長さにする（前は「さいたま市の道路種別の図」が切れていた。COPY-05）。読み上げは市の名前まで
         return link && !offline
           ? {
-              label: `${m.name}の道路種別の図`,
+              label: "道路種別の図",
+              title: `${m.name}の道路種別の図を開く（新しいタブ）`,
               icon: icon(Route),
               href: link.url,
             }
@@ -2158,7 +2160,8 @@ function PropertyView({
       case "law":
         return data.zoning.status === "ok"
           ? {
-              label: "都市計画のくわしい話",
+              label: "都市計画の詳細",
+              title: "都市計画のくわしい話を開く",
               icon: icon(Landmark),
               onClick: () => setDetail({ kind: "zoning" }),
             }
@@ -2174,7 +2177,8 @@ function PropertyView({
             ? (groupHazardMaps(h.maps)[0]?.url ?? wagamachiUrl(h.muniCd))
             : `https://disaportal.gsi.go.jp/maps/?ll=${result.lat.toFixed(6)},${result.lng.toFixed(6)}&z=16&base=pale&vs=c1j0l0u0t0h0z0`;
         return {
-          label: `${m.name}のハザードマップ`,
+          label: "ハザードマップ",
+          title: `${m.name}のハザードマップを開く（新しいタブ）`,
           icon: icon(Waves),
           href: url,
         };

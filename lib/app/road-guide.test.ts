@@ -41,6 +41,15 @@ describe("スマホの「道路」タブの、地図の開き方（lib/app/road-
     expect(linkTexts(entrance).tip).toBe("上の「住所コピー」を押し、地図の住所検索に貼り付けてください。");
   });
 
+  it("物件が PDF の図の境に近いときは、隣の図も持つ（桐生市役所：L023L と隣の K023R。PC は前から出していた。R7）。ZIP の図（青森県）は入れない", () => {
+    const g = roadGuide(links("10203", 36.405319, 139.330597));
+    expect(g[0]).toMatchObject({ label: "指定道路図（PDF）", tip: expect.stringContaining("物件は図の左下あたり"), neighbor: { label: "K023R", url: expect.stringMatching(/k023r\.pdf$/) } });
+    // 青森県（ZIP の中の図面）：図面番号の案内（「境に近いので隣の 10GD91 も」）で言っているので、隣の図のリンクは作らない
+    const gosho = links("02205", 40.808334, 140.445602);
+    expect(gosho[0].sheet?.zip).toBe(true);
+    expect(roadGuide(gosho).every((x) => !x.neighbor)).toBe(true);
+  });
+
   it("近畿で登録した市（調査中・非公開・区域外を除く）は、道路種別の地図に開き方がある", () => {
     for (const code of ["25201", "25202", "25204", "26204", "29205", "30201", "28201", "28202", "28203", "28204", "28206", "28207", "28210", "28214", "28216", "28217", "28219"]) {
       const m = findMunicipality(code)!;
