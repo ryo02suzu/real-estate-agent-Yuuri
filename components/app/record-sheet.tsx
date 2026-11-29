@@ -5,7 +5,7 @@
 // 全部が済むまで項目は「確認済み」にならない（一部確認）。保存できたかはその場で知らせる。MICHILU は判定しない（メモは自由記述）
 import { Check, ChevronDown, ExternalLink, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
+import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
 import { actionToTick, answerPatch, fieldsOf, fieldValue, sideValue, type ResultField } from "@/lib/app/todo";
 import type { Action } from "@/lib/app/triage";
 import { parsePhones } from "@/lib/phone";
@@ -235,7 +235,8 @@ function RoadLinks({ road, pid }: { road: RoadRecordLinks; pid: string }) {
 
 function RoadMapLink({ link, road, pid }: { link: ResolvedLink; road: RoadRecordLinks; pid: string }) {
   const { href, neighborHref } = useMapHref(link, road.desktop);
-  const opened = () => noteMapOpen(pid, link, "road");
+  // 参考の地図（市道・道路種別の図の無い市町村）は、記録の方法を「公式サイト」にしない（lib/app/map-visit.ts の roadMapKind）
+  const opened = () => noteMapOpen(pid, link, roadMapKind(link, road.unpublished));
   return (
     <>
       <a href={href} target="_blank" rel="noreferrer" onClick={opened} className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-ink active:scale-[0.99]">

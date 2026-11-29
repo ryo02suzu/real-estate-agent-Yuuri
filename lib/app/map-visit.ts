@@ -7,8 +7,18 @@
 // 地図を開いたことは、地図を読んだ・確かめた証拠ではない（方法は選び直せる。判定にも使わない）
 import { useSyncExternalStore } from "react";
 
-/** 開いた地図の種類：road＝道路種別の図、hazard＝ハザードマップ（市区町村のハザードマップ・わがまちハザードマップ・重ねるハザードマップ） */
-export type MapKind = "road" | "hazard";
+/**
+ * 開いた地図の種類：road＝道路種別の図、reference＝公道かどうかの参考の地図（市道の地図や、道路種別の図がネットに無い市町村の地図。
+ * 種別は載っていないので、記録の方法を「公式サイト」にしない）、hazard＝ハザードマップ（市区町村のハザードマップ・わがまちハザードマップ・
+ * 重ねるハザードマップ）
+ */
+export type MapKind = "road" | "reference" | "hazard";
+
+/**
+ * 道路の地図の種類。市道（公道かどうか）の地図と、道路種別の図がネットに無い市町村（非公開・区域外・調査中。offline）の地図は参考の地図
+ * （前は参考の地図を開いても「公式サイト・戸田市 いいとだマップ（道路路線図・認定幅員）」と残り、種別をネットで見たように読めた）
+ */
+export const roadMapKind = (link: { kind?: string }, offline: boolean): MapKind => (offline || link.kind === "public_road" ? "reference" : "road");
 
 /** 開いた地図（物件の鍵ごと。lib/property-id.ts） */
 export type MapVisit = { pid: string; url: string; label: string; kind: MapKind; at: number };

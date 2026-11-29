@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearMapVisits, MAP_VISIT_MS, mapOpenedFor, noteMapOpen } from "./map-visit";
+import { clearMapVisits, MAP_VISIT_MS, mapOpenedFor, noteMapOpen, roadMapKind } from "./map-visit";
 
 describe("公式の地図を開いたこと（lib/app/map-visit.ts。このタブのメモリの中だけ）", () => {
   afterEach(clearMapVisits);
@@ -36,5 +36,17 @@ describe("公式の地図を開いたこと（lib/app/map-visit.ts。このタ�
     noteMapOpen(A, map, "road", 30);
     expect(mapOpenedFor(A, ["hazard"], 40)?.kind).toBe("hazard");
     expect(mapOpenedFor(A, ["road", "hazard"], 40)?.kind).toBe("road");
+  });
+
+  it("市道の地図・道路種別の図の無い市町村の地図は参考の地図（記録の方法の公式サイトに使う道路種別の図には数えない）", () => {
+    expect(roadMapKind({ kind: "designated_only" }, false)).toBe("road");
+    expect(roadMapKind({ kind: "road_type" }, false)).toBe("road");
+    expect(roadMapKind({ kind: "public_road" }, false)).toBe("reference");
+    // 戸田市（非公開）の いいとだマップ・川越市の道路台帳・網図など
+    expect(roadMapKind({ kind: "public_road" }, true)).toBe("reference");
+    expect(roadMapKind({ kind: "road_type" }, true)).toBe("reference");
+    noteMapOpen(A, { url: "https://e-toda.kukanjoho.jp/mp/1", label: "いいとだマップ（道路路線図・認定幅員）" }, roadMapKind({ kind: "public_road" }, true), 10);
+    expect(mapOpenedFor(A, ["road"], 20)).toBeUndefined();
+    expect(mapOpenedFor(A, ["road", "reference"], 20)?.kind).toBe("reference");
   });
 });

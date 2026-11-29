@@ -7,7 +7,7 @@ import { ChevronRight, ClipboardList, ExternalLink, FileText, Map as MapIcon, Pe
 import { useState, type ReactNode } from "react";
 import { DEAL_CHIP, dealFacts, dealWhen } from "@/lib/app/deal-view";
 import { hazardTotal } from "@/lib/app/hazard-level";
-import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
+import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
 import { refLandPoint } from "@/lib/app/ratio-hint";
 import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import { DEALS_CREDIT, DEALS_DATA, DEALS_NOTE, dealKind, totalText, unitPrice, type DealRecord } from "@/lib/roadmap/deals";
@@ -241,8 +241,9 @@ function Road({ ctx }: { ctx: SectionCtx }) {
   const others = result.links.filter((l) => offline || l.kind === "public_road");
   const roads = plan.status === "ok" ? plan.roads : [];
   // 地図を開いたことを覚え（このタブのメモリだけ）、戻ってきたら記録の近道を出す。記録があればその答えを出す（R3）
-  const opened = (l: (typeof result.links)[number]) => () => noteMapOpen(ctx.pid, l, "road");
-  const visited = useMapOpened(ctx.pid, ["road"]);
+  // 参考の地図（市道・道路種別の図の無い市町村）を開いたあとも記録の近道は出すが、記録の方法は「公式サイト」にしない（roadMapKind）
+  const opened = (l: (typeof result.links)[number]) => () => noteMapOpen(ctx.pid, l, roadMapKind(l, offline));
+  const visited = useMapOpened(ctx.pid, ["road", "reference"]);
   const mine = ctx.statuses.find((s) => s.topic === "road");
   return (
     <>

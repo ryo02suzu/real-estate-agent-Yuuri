@@ -7,7 +7,7 @@
 import { deptLabel } from "@/lib/roadmap/dept";
 import { Check, Copy, ListChecks, Pencil, Phone, Route } from "lucide-react";
 import { roadGuide, zipCopyText } from "@/lib/app/road-guide";
-import { noteMapOpen } from "@/lib/app/map-visit";
+import { noteMapOpen, roadMapKind } from "@/lib/app/map-visit";
 import { recordSummary } from "@/lib/app/confirmed";
 import { topicProgress } from "@/lib/records";
 import { parsePhones } from "@/lib/phone";
@@ -80,7 +80,8 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
   // 地番の地図で土地に接する水路の筆（上に道路があっても、建築基準法の道路とは限らない）
   const plan = pick.plan;
   // 公式の地図を開いたことを覚える（このタブのメモリだけ。戻ってきたら記録の近道を出す。lib/app/map-visit.ts）
-  const opened = (l: { url: string; label: string }) => () => noteMapOpen(pid, l, "road");
+  // 参考の地図（市道・道路種別の図の無い市町村）は種類を分けて覚える（記録の方法を「公式サイト」にしない。roadMapKind）
+  const opened = (l: { url: string; label: string; kind?: string }) => () => noteMapOpen(pid, l, roadMapKind(l, offline));
   const waterSides = plan?.status === "ok" ? [...new Set(plan.roads.filter((r) => r.kind === "water" && r.side).map((r) => r.side!.dir))] : [];
 
   // MICHILU が道路の種別を読める市（使ってよいと確かめた市。今は柏崎市）は、今までどおり読んだ道路のカードが先。読めない市町村

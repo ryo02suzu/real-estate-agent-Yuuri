@@ -109,7 +109,7 @@ import { copyHasLot, copyText, loaded } from "../result-view";
 import { useChecklist } from "../triage-sheet";
 import { useCopy } from "../use-copy";
 import { ActionBar, type BarAction } from "./action-bar";
-import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
+import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
 // 前回開いていたシートを戻す期限（公式道路図・電話から戻ったときのため。それより古ければタブとスクロール位置だけ）。確認の記録の
 // シートも同じ書き方・同じ時間で戻す（lib/app/record-resume.ts。PC と同じ）
 import { recordSheetName, RESUME_SHEET_MS, resumeRecordTopic } from "@/lib/app/record-resume";
@@ -1554,7 +1554,7 @@ function PropertyView({
   // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
   const pid = propertyIdOf(query, result);
   // この物件の公式の道路の地図を開いたか（このタブのメモリだけ。lib/app/map-visit.ts）。戻ってきたら下の帯を記録にする（R12）
-  const roadVisit = useMapOpened(pid, ["road"]);
+  const roadVisit = useMapOpened(pid, ["road", "reference"]);
   // 前回見ていた所（7日以内）：タブは戻す。シートは 30 分以内なら戻す（公式道路図・電話から戻ったとき）
   const [resume] = useState(() => loadResume(pid));
   const [tab, setTab] = useState<TabKey>(() => tabOf(resume?.tab) ?? "basic");
@@ -2165,7 +2165,7 @@ function PropertyView({
               title: `${m.name}の道路種別の図を開く（新しいタブ）`,
               icon: icon(Route),
               href: link.url,
-              onClick: () => noteMapOpen(pid, link, "road"),
+              onClick: () => noteMapOpen(pid, link, roadMapKind(link, offline)),
             }
           : {
               label: "問い合わせ先",
