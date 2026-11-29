@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-15",
+ "updated": "2026-11-29",
  "maps": {
   "01100": {
    "flood": "https://www.city.sapporo.jp/kikikanri/higoro/fuusui/ssh_map.html",
@@ -666,6 +666,7 @@
   },
   "01631": {
    "flood": "https://www.town.otofuke.hokkaido.jp/bosai/hinanjo/flood-hazard-map.html",
+   "naisui": "https://www.town.otofuke.hokkaido.jp/bosai/hinanjo/flood-hazard-map.html",
    "dosha": "https://www.town.otofuke.hokkaido.jp/bosai/hinanjo/flood-hazard-map.html"
   },
   "01632": {
@@ -2295,7 +2296,7 @@
   },
   "11225": {
    "flood": "https://www.city.iruma.saitama.jp/kurashi/anzen_anshin/bosai/map/7538.html",
-   "naisui": "https://www.city.iruma.saitama.jp/soshiki/gesuidoshisetsuka/jogesuido/gesuido/koho_event/355.html",
+   "naisui": "https://www.city.iruma.saitama.jp/kurashi/jogesuido/gesuido/kurashi_gesui/7689.html",
    "dosha": "https://www.city.iruma.saitama.jp/kurashi/anzen_anshin/bosai/map/7538.html"
   },
   "11227": {
@@ -2322,8 +2323,7 @@
    "naisui": "https://www.city.okegawa.lg.jp/kurashi/sumai/jogesuido/2632.html"
   },
   "11232": {
-   "flood": "https://www.city.kuki.lg.jp/kurashi/bosai/hazardmap/1007443.html",
-   "naisui": "https://www.city.kuki.lg.jp/kurashi/bosai/map/kuki-hazardmapall.html"
+   "flood": "https://www.city.kuki.lg.jp/kurashi/bosai/hazardmap/1007443.html"
   },
   "11233": {
    "flood": "https://www.city.kitamoto.lg.jp/soshiki/shiminkeizai/kurashi/gyomu/g14/1419506068165.html",
@@ -4858,7 +4858,7 @@
   },
   "25443": {
    "flood": "https://www.town.taga.lg.jp/soshiki/somu/1/1/6/648.html",
-   "naisui": "https://www.town.taga.lg.jp/contents_detail.php?frmId=893",
+   "naisui": "https://www.town.taga.lg.jp/soshiki/somu/1/1/6/648.html",
    "dosha": "https://www.town.taga.lg.jp/soshiki/somu/1/1/6/648.html"
   },
   "26100": {
@@ -6923,6 +6923,10 @@
   "40601": {
    "flood": "https://www.town.kawara.fukuoka.jp/s001/040/010/020/20171112211530.html",
    "dosha": "https://www.town.kawara.fukuoka.jp/s001/040/010/020/20171112211530.html"
+  },
+  "40602": {
+   "flood": "https://www.town.soeda.fukuoka.jp/page/1057.html",
+   "dosha": "https://www.town.soeda.fukuoka.jp/page/1057.html"
   },
   "40604": {
    "flood": "https://www.town.itoda.lg.jp/residents/living/public_safety/page_01131.html",
