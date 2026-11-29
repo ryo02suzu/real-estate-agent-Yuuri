@@ -108,6 +108,7 @@ import { copyHasLot, copyText, loaded } from "../result-view";
 import { useChecklist } from "../triage-sheet";
 import { useCopy } from "../use-copy";
 import { ActionBar, type BarAction } from "./action-bar";
+import { noteMapOpen } from "@/lib/app/map-visit";
 import {
   MapAppsSheet,
   pickSections,
@@ -2150,6 +2151,7 @@ function PropertyView({
               title: `${m.name}の道路種別の図を開く（新しいタブ）`,
               icon: icon(Route),
               href: link.url,
+              onClick: () => noteMapOpen(pid, link),
             }
           : {
               label: "問い合わせ先",
@@ -2595,6 +2597,7 @@ function PropertyView({
           label={title}
           records={records}
           status={statuses.find((s) => s.topic === recordTopic)}
+          road={{ links: result.links, contact: result.contact, city: m.name, unpublished: m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown" }}
           onClose={() => setRecordTopic(null)}
           onChange={setRecords}
         />

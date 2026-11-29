@@ -158,6 +158,15 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     expect(s.find((x) => x.topic === "parcel")).toMatchObject({ hint: "読み直すか、公図で確認", retry: ["parcels"] });
   });
 
+  it("確かめて記録した答えがあれば、行の字をあなたの記録にする（札は一部確認・確認済み。R3）", () => {
+    const at = new Date(2026, 10, 29, 19, 26).getTime();
+    const records = { key: "k", label: "", updatedAt: at, items: { road: { kind: { done: true, method: "公式サイト", note: "42条2項", at }, width: { done: true, method: "公式サイト", note: "3.6m", at } } } } as Parameters<typeof topicStatuses>[2];
+    const road = topicStatuses(result, failedAll, records).find((x) => x.topic === "road")!;
+    expect(road).toMatchObject({ status: "partial", chip: "一部確認 2/4", value: "あなたの確認：道路種別 42条2項、幅員 3.6m（11/29・公式サイト）", recorded: "道路種別 42条2項、幅員 3.6m", hint: "残り：接道の長さ・セットバックの要否" });
+    // 記録の無い項目は今までどおり
+    expect(topicStatuses(result, failedAll, records).find((x) => x.topic === "zoning")!.recorded).toBeUndefined();
+  });
+
   it("駅だけ読めなかったときも「近くに駅なし」と言わず、読めなかったと出す", () => {
     const s = topicStatuses(result, failedAll, undefined).find((x) => x.topic === "around")!;
     expect(s.chip).toBe("読み込めず");

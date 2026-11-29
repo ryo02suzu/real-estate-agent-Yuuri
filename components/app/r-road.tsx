@@ -7,6 +7,7 @@
 import { deptLabel, prefUnit } from "@/lib/roadmap/dept";
 import { ListChecks, Phone, Route } from "lucide-react";
 import { roadGuide } from "@/lib/app/road-guide";
+import { noteMapOpen } from "@/lib/app/map-visit";
 import { parsePhones } from "@/lib/phone";
 import { G, GBadge, GCard, GFaint, GHead, GMain, GNote, GPill, GRow, TILE, TILE_GOLD } from "./g-ui";
 import { RoadIcon } from "./icons";
@@ -33,7 +34,7 @@ const COVER_STEPS: { key: string; label: string }[] = [
 /** 窓口で確かめること（どの物件でも聞くこと） */
 const ASK = ["前面道路が、建築基準法のどの道路か（種別）", "道路の幅（幅員）と、道路の中心から下がる（後退）必要があるか", "道路との境界（官民境界）が決まっているか"];
 
-export function RoadTab({ result, data, open, front, pick }: TabProps) {
+export function RoadTab({ result, data, open, front, pick, pid }: TabProps) {
   const m = result.municipality;
   const roads = data.roads;
   const list = roads.status === "ok" ? roads.roads.slice(0, 3) : [];
@@ -55,6 +56,8 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
   };
   // 地番の地図で土地に接する水路の筆（上に道路があっても、建築基準法の道路とは限らない）
   const plan = pick.plan;
+  // 公式の地図を開いたことを覚える（このタブのメモリだけ。戻ってきたら記録の近道を出す。lib/app/map-visit.ts）
+  const opened = (l: { url: string; label: string }) => () => noteMapOpen(pid, l);
   const waterSides = plan?.status === "ok" ? [...new Set(plan.roads.filter((r) => r.kind === "water" && r.side).map((r) => r.side!.dir))] : [];
 
   return (
@@ -161,7 +164,7 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
       {/* 市町村の道路種別の図（いちばん使う操作） */}
       {mapLink ? (
         <>
-          <GMain href={mapLink.url} icon={<Route size={19} strokeWidth={1.9} absoluteStrokeWidth />} title={offline ? "参考の地図を開く" : `${m.name}の道路種別の図を開く`} sub={mapLink.label} />
+          <GMain href={mapLink.url} onClick={opened(mapLink)} icon={<Route size={19} strokeWidth={1.9} absoluteStrokeWidth />} title={offline ? "参考の地図を開く" : `${m.name}の道路種別の図を開く`} sub={mapLink.label} />
           {/* 図が ZIP にまとめて配られている県（青森県）：物件の位置の図面番号と開き方 */}
           {mapLink.sheet?.zip && (
             <p className="-mt-[2px] rounded-[14px] px-[12px] py-[9px] leading-[1.5]" style={{ fontSize: 12.5, color: G.sub, background: "rgba(0,0,0,0.18)" }}>
@@ -190,7 +193,9 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
               ZIP の図（青森県）は上の図面番号の案内で言っている */}
           {mapLink.sheet?.neighbor && !mapLink.sheet.zip && (
             <div className="-mt-[2px] flex">
-              <GPill href={mapLink.sheet.neighbor.url}>隣の図 {mapLink.sheet.neighbor.label} も開く</GPill>
+              <GPill href={mapLink.sheet.neighbor.url} onClick={opened(mapLink)}>
+                隣の図 {mapLink.sheet.neighbor.label} も開く
+              </GPill>
             </div>
           )}
         </>
@@ -200,7 +205,7 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
       {result.links.length > 1 && (
         <div className="no-scrollbar -mx-[14px] flex gap-[6px] overflow-x-auto px-[14px]">
           {result.links.slice(1).map((l) => (
-            <GPill key={l.url} href={l.url}>
+            <GPill key={l.url} href={l.url} onClick={opened(l)}>
               {l.label}
             </GPill>
           ))}

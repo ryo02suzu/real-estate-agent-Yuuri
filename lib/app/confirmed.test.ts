@@ -3,7 +3,7 @@ import { buildDraft, draftText } from "../draft";
 import type { PropertyRecords } from "../records";
 import { buildLinks, findMunicipality } from "../roadmap";
 import type { Zoning } from "../roadmap/zoning";
-import { confirmedItems } from "./confirmed";
+import { confirmedItems, recordSummary, recordSummaryText } from "./confirmed";
 
 const at = new Date(2026, 10, 3, 10, 0).getTime();
 const records: PropertyRecords = {
@@ -83,5 +83,29 @@ describe("確かめた結果を書類に入れる", () => {
     // コピーした文にも確認済みが入る
     expect(draftText(draft)).toContain("建ぺい率：60%（確認済み 11/3・公式サイト）");
     expect(draftText(draft)).toContain("文化財保護法（埋蔵文化財包蔵地）：包蔵地ではない（確認済み 11/3・電話・教育委員会）");
+  });
+});
+
+describe("あなたの確認の要約（調査の状況の行・確認の記録のシート・PC の道路の項目。R3）", () => {
+  it("確認済みの答えを「名前 答え」で並べ（項目の間は「、」）、日付と方法を添える。確認済みでない記録は入れない", () => {
+    const s = recordSummary(records, "road")!;
+    expect(s.text).toBe("道路種別 42条2項、幅員 3.6m");
+    expect(recordSummaryText(s)).toBe("あなたの確認：道路種別 42条2項、幅員 3.6m（11/3・窓口）");
+    // 1 つに 2 つ書いた確認事項（盛土・砂防）は見出しごと。方法は重ならない順
+    expect(recordSummaryText(recordSummary(records, "law")!)).toBe("あなたの確認：盛土規制法の区域 区域外、砂防・急傾斜地などの区域 区域内、埋蔵文化財 包蔵地ではない（11/3・窓口・電話）");
+  });
+
+  it("答えを書かずに確認済みにしたものは「名前 確認済み」。確認済みが無い・記録が無いときは要約しない", () => {
+    const later = at + 86_400_000;
+    const r: PropertyRecords = { ...records, items: { road: { kind: { done: true, at: later }, setback: { done: false, note: "要", at } } } };
+    expect(recordSummaryText(recordSummary(r, "road")!)).toBe("あなたの確認：道路種別 確認済み（11/4）");
+    expect(recordSummary({ ...records, items: { road: { setback: { done: false, note: "要", at } } } }, "road")).toBeUndefined();
+    expect(recordSummary(undefined, "road")).toBeUndefined();
+  });
+
+  it("自由に書いた長いメモは、頭の 24 字だけにする（全部は確認の記録のシートで見る）", () => {
+    const note = "市の指定道路図で42条2項。中心線から2m後退が要ると窓口で聞いた。";
+    const r: PropertyRecords = { ...records, items: { road: { kind: { done: true, note, at } } } };
+    expect(recordSummary(r, "road")!.text).toBe(`道路種別 ${note.slice(0, 24)}…`);
   });
 });

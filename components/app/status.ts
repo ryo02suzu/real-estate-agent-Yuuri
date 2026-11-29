@@ -1,6 +1,7 @@
 // 調査の状況（概要のタブのカード）：項目ごとに「自動取得済み・公式資料を参照可能・確認済み・一部確認済み・未確認・取得失敗」
 // を決める。自動で取得した情報（データの読み込みの状態）と、あなたの確認の記録（lib/records.ts）は別で、記録があればそちらが勝つ
 // （全部の確認事項が済むまで「確認済み」にはならない）。次にやることの案内は、確認の手順と公式資料への入口だけ（判定はしない）
+import { recordSummary, recordSummaryText } from "@/lib/app/confirmed";
 import { hazardTotal } from "@/lib/app/hazard-level";
 import { FAILED_CHIP, failText, itemList, WAIT_CHIP, waitText } from "@/lib/app/load-words";
 import { rereadable } from "@/lib/app/reload";
@@ -28,6 +29,8 @@ export type TopicStatus = {
   hint: string;
   /** 読めなかったとき、「読み直す」で読み直すデータの種類（lib/app/reload.ts） */
   retry?: string[];
+  /** あなたが確かめて記録した答えの要約（「道路種別 42条2項、幅員 3.6m」。PC の項目の見出しの横に出す。R3） */
+  recorded?: string;
 };
 
 const md = (t: number) => {
@@ -62,7 +65,9 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
   const out: TopicStatus[] = [];
   const push = (topic: RecordTopic, auto: Pick<TopicStatus, "status" | "chip" | "value" | "hint" | "retry">) => {
     const r = recorded(records, topic);
-    out.push({ topic, label: RECORD_ITEMS[topic].label, ...auto, ...(r ?? {}) });
+    // 確かめた答えがあれば、行の字もあなたの記録にする（前は札だけ「一部確認 2/4」になり、字は「道路種別：未確認」のままだった。R3）
+    const sum = recordSummary(records, topic);
+    out.push({ topic, label: RECORD_ITEMS[topic].label, ...auto, ...(r ?? {}), ...(sum ? { value: recordSummaryText(sum), recorded: sum.text } : {}) });
   };
 
   // 道路：市の公開データで種別が読めれば取得済み。読めない市は公式図（リンク）か窓口

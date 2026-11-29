@@ -3,9 +3,15 @@
 // 確認の記録：項目（道路・都市計画・建築の注意点・ハザード・周辺環境・地番・土地）の確認事項を1つずつ、確認済み・確認した方法・
 // 出典・メモとして端末の中に残す（サーバーには送らない）。上に自動で取れた情報と次にやること、その下に確認事項。
 // 全部が済むまで項目は「確認済み」にならない（一部確認）。保存できたかはその場で知らせる。MICHILU は判定しない（メモは自由記述）
-import { Check, ChevronDown, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { noteMapOpen } from "@/lib/app/map-visit";
+import { parsePhones } from "@/lib/phone";
 import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
+import { deptLabel } from "@/lib/roadmap/dept";
+import type { Contact, ResolvedLink } from "@/lib/roadmap/municipalities";
+import { MapIcon } from "../icons";
+import { useMapHref } from "../result-view";
 import { RetryButton } from "../retry-button";
 import { Sheet } from "../sheet";
 import { StatusChip } from "./research";
@@ -18,6 +24,21 @@ const when = (t: number) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
+/**
+ * 道路の記録のシートに出す、公式の地図と窓口（R2b）。調査の状況の「道路：…未確認（〇〇市の公式道路図で）」を押すと、このシートが開く。
+ * 前は記録の欄だけで、地図へも窓口へも行けなかった。ここから地図を開き、戻ってきて同じシートで記録する
+ */
+export type RoadRecordLinks = {
+  /** 物件の地図（先頭が道路種別の図。公道かどうかの参考の地図だけの市もある） */
+  links: ResolvedLink[];
+  contact?: Contact;
+  city: string;
+  /** 道路種別の図がネットに無い市町村（非公開・区域外・調査中）：先頭の地図は「参考の地図」 */
+  unpublished: boolean;
+  /** PC：PDF の図を物件の場所を真ん中にして開く（地図のボタンと同じ。useMapHref） */
+  desktop?: boolean;
+};
+
 export function RecordSheet({
   open,
   topic,
@@ -25,6 +46,7 @@ export function RecordSheet({
   label,
   records,
   status,
+  road,
   onClose,
   onChange,
 }: {
@@ -37,6 +59,8 @@ export function RecordSheet({
   records: PropertyRecords;
   /** 項目の状態（取れた情報・次にやること） */
   status?: TopicStatus;
+  /** 道路の項目のとき：公式の地図と窓口 */
+  road?: RoadRecordLinks;
   onClose: () => void;
   onChange: (records: PropertyRecords) => void;
 }) {
@@ -74,6 +98,7 @@ export function RecordSheet({
           </div>
           <p className="mt-2 text-[14px] leading-[1.6] text-ink">{status.value}</p>
           <p className="mt-1 text-[12.5px] leading-[1.6] text-muted">次にやること：{status.hint}</p>
+          {topic === "road" && road && <RoadLinks road={road} pid={pid} />}
           {/* 読めなかったときは、ここでも読み直せる */}
           {status.status === "failed" && !!status.retry?.length && (
             <p className="mt-2">
@@ -98,7 +123,8 @@ export function RecordSheet({
                 <button onClick={() => setOpenSub(isOpen ? null : s.id)} aria-expanded={isOpen} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 py-1 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-semibold text-ink">{s.label}</span>
-                    <span className="block truncate text-[12px] text-muted">{r ? [on ? `確認済み ${when(r.at)}` : "未確認", r.method, r.source, r.note ? "メモあり" : ""].filter(Boolean).join("・") : "方法・出典・メモを残せます"}</span>
+                    {/* 書いた答え（メモ）を先に出す（前は「メモあり」とだけ出て、何を確かめたかが開かないと分からなかった。R3） */}
+                    <span className="block truncate text-[12px] text-muted">{r ? [r.note?.trim(), on ? `確認済み ${when(r.at)}` : "未確認", r.method, r.source].filter(Boolean).join("・") : "方法・出典・メモを残せます"}</span>
                   </span>
                   <ChevronDown size={16} className={`shrink-0 text-muted transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
                 </button>
@@ -140,5 +166,54 @@ export function RecordSheet({
       </p>
       </div>
     </Sheet>
+  );
+}
+
+/** 道路の記録のシートの、公式の地図（物件の場所で開く）・隣の図・窓口（電話）。地図を開いたら覚える（lib/app/map-visit.ts） */
+function RoadLinks({ road, pid }: { road: RoadRecordLinks; pid: string }) {
+  const contact = road.contact;
+  const phone = contact?.phone ? parsePhones(contact.phone)[0] : undefined;
+  return (
+    <>
+      {road.links[0] && <RoadMapLink link={road.links[0]} road={road} pid={pid} />}
+      {contact && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] leading-[1.6] text-ink">
+          <span>
+            窓口：{deptLabel(road.city, contact.dept)}
+            {contact.noPhoneInquiry ? "（電話では答えてもらえません。窓口で確認）" : ""}
+          </span>
+          {phone && !contact.noPhoneInquiry && (
+            <a href={`tel:${phone.number.replace(/-/g, "")}`} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white px-2 py-1 text-[11.5px] text-brand">
+              <Phone size={12} aria-hidden />
+              電話する
+            </a>
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
+function RoadMapLink({ link, road, pid }: { link: ResolvedLink; road: RoadRecordLinks; pid: string }) {
+  const { href, neighborHref } = useMapHref(link, road.desktop);
+  const opened = () => noteMapOpen(pid, link);
+  return (
+    <>
+      <a href={href} target="_blank" rel="noreferrer" onClick={opened} className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-ink active:scale-[0.99]">
+        <MapIcon className="h-5 w-5 shrink-0 text-brand-light" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13.5px] font-semibold leading-snug">{road.unpublished ? "参考の地図を開く" : `${road.city}の道路種別の図を開く`}</span>
+          <span className="mt-0.5 block truncate text-[11.5px] text-muted">{link.label}</span>
+        </span>
+        <ExternalLink size={15} className="shrink-0 text-muted" aria-hidden />
+      </a>
+      {/* 物件が図の境に近いとき（ZIP の図は図面番号の案内で言うので出さない。R7） */}
+      {neighborHref && link.sheet?.neighbor && !link.sheet.zip && (
+        <a href={neighborHref} target="_blank" rel="noreferrer" onClick={opened} className="mt-1 inline-flex items-center gap-1 text-[12.5px] text-brand underline">
+          <ExternalLink className="h-3 w-3" aria-hidden />
+          隣の図 {link.sheet.neighbor.label} も開く
+        </a>
+      )}
+    </>
   );
 }

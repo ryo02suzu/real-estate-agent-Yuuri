@@ -34,3 +34,35 @@ export function confirmedItems(records: PropertyRecords | undefined): ConfirmedI
     }
   return out;
 }
+
+/** 項目の記録の要約（あなたが確かめた分。R3）。text：「道路種別 42条2項、幅員 3.6m」、at：最後に確かめた時、methods：確かめた方法（重ならない順） */
+export type RecordSummary = { text: string; at: number; methods: string[] };
+
+/** 要約に入れる答えの長さ（自由に書いた長いメモは頭だけ。全部は確認の記録のシートで見る） */
+const SUMMARY_VALUE_MAX = 24;
+const clip = (v: string) => (v.length > SUMMARY_VALUE_MAX ? `${v.slice(0, SUMMARY_VALUE_MAX)}…` : v);
+
+/**
+ * 項目（道路など）の、確認済みの確認事項の要約。答え（メモ）があれば「名前 答え」、無ければ「名前 確認済み」。確認済みが無ければ undefined。
+ * 項目の間は「、」（名前・答えの中に「・」があるので。「建ぺい率・容積率 60%・200%」）。MICHILU の判定ではなく、あなたの記録
+ */
+export function recordSummary(records: PropertyRecords | undefined, topic: RecordTopic): RecordSummary | undefined {
+  if (!records) return undefined;
+  const answers = confirmedItems(records).filter((c) => c.topic === topic);
+  const parts: string[] = [];
+  const methods: string[] = [];
+  let at = 0;
+  for (const s of RECORD_ITEMS[topic].subs) {
+    const r = records.items[topic]?.[s.id];
+    if (!r?.done) continue;
+    at = Math.max(at, r.at);
+    if (r.method && !methods.includes(r.method)) methods.push(r.method);
+    const mine = answers.filter((c) => c.sub === s.id);
+    if (mine.length) for (const c of mine) parts.push(`${c.label} ${clip(c.value)}`);
+    else parts.push(`${s.label} 確認済み`);
+  }
+  return parts.length ? { text: parts.join("、"), at, methods } : undefined;
+}
+
+/** 調査の状況・確認の記録のシートの行：「あなたの確認：道路種別 42条2項、幅員 3.6m（11/29・公式サイト）」 */
+export const recordSummaryText = (s: RecordSummary): string => `あなたの確認：${s.text}（${[md(s.at), ...s.methods].join("・")}）`;

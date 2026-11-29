@@ -809,6 +809,18 @@ function SlimPreview({ result, onFix, onExpand }: { result: Extract<LookupResult
 // 地図ボタンの説明（何が開くか）と、開いたあとの操作の手順は lib/roadmap/link-texts.ts（スマホの「道路」タブと同じ文を使う）
 export { linkTexts };
 
+/**
+ * 地図を開く先。PC：PDF の図は、Chrome・Firefox なら物件の場所を真ん中にして拡大して開く（lib/roadmap/sheet-pdf.ts。測っていない図・
+ * Safari は今までどおり）。隣の図も同じ。確認の記録のシートの地図のリンク（components/app/record-sheet.tsx）も同じ先を開く
+ */
+export function useMapHref(link: ResolvedLink, desktop?: boolean): { href: string; neighborHref?: string; centered: boolean } {
+  const sheet = link.sheet;
+  const pdf = usePdfView();
+  const centered = desktop && sheet && pdf ? centeredPdfUrl(sheet, sheet.bounds, pdf.viewer, pdf.size) : undefined;
+  const neighborUrl = desktop && sheet?.neighbor && pdf ? centeredPdfUrl(sheet.neighbor, sheet.bounds, pdf.viewer, pdf.size) : undefined;
+  return { href: centered ?? link.url, ...(sheet?.neighbor ? { neighborHref: neighborUrl ?? sheet.neighbor.url } : {}), centered: !!centered };
+}
+
 /** 地図を開くボタン（説明と開いたあとの操作。PC は凡例をその下に）。PC の調査デスクのカルテからも使う */
 export function MapButton({
   link,
@@ -816,6 +828,7 @@ export function MapButton({
   row,
   agree,
   desktop,
+  onOpen,
 }: {
   link: ResolvedLink;
   primary?: boolean;
@@ -825,19 +838,19 @@ export function MapButton({
   row?: boolean;
   /** PC：色の見方（凡例）をボタンの下にそのまま出す（スマホは「色の見方」を押すとシートで出す） */
   desktop?: boolean;
+  /** 地図（隣の図も）を開いたとき（物件の地図を開いたことを覚える。lib/app/map-visit.ts） */
+  onOpen?: () => void;
 }) {
   const sheet = link.sheet;
-  // PC：PDF の図は、Chrome・Firefox なら物件の場所を真ん中にして拡大して開く（lib/roadmap/sheet-pdf.ts。測っていない図・Safari は今までどおり）
-  const pdf = usePdfView();
-  const centered = desktop && sheet && pdf ? centeredPdfUrl(sheet, sheet.bounds, pdf.viewer, pdf.size) : undefined;
-  const neighborUrl = desktop && sheet?.neighbor && pdf ? centeredPdfUrl(sheet.neighbor, sheet.bounds, pdf.viewer, pdf.size) : undefined;
-  const { sub, tip } = linkTexts(link, agree, undefined, !!centered);
+  const { href, neighborHref, centered } = useMapHref(link, desktop);
+  const { sub, tip } = linkTexts(link, agree, undefined, centered);
   return (
     <div>
       <a
-        href={centered ?? link.url}
+        href={href}
         target="_blank"
         rel="noreferrer"
+        onClick={onOpen}
         className={
           primary
             ? "bg-gold flex items-center gap-3 rounded-xl px-4 py-2.5 text-white shadow-[0_6px_16px_rgba(138,102,50,0.28)] active:scale-[0.99] snug:py-2"
@@ -874,9 +887,10 @@ export function MapButton({
                 {" "}
                 端に近いので、隣の図
                 <a
-                  href={neighborUrl ?? sheet.neighbor.url}
+                  href={neighborHref}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={onOpen}
                   className="mx-0.5 underline"
                 >
                   {sheet.neighbor.label}

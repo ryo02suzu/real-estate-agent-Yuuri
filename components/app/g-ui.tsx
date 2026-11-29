@@ -207,8 +207,9 @@ export function GMain({ icon, title, sub, onClick, href }: { icon: ReactNode; ti
     </>
   );
   const cls = "docs-main press-soft press relative flex w-full items-center gap-[12px] overflow-hidden rounded-[18px] py-[10px] pl-[12px] pr-[12px] text-left";
+  // 外のページを開くときも onClick を受ける（公式の地図を開いたことを覚える。lib/app/map-visit.ts）
   return href ? (
-    <a href={href} target="_blank" rel="noreferrer" className={cls} style={{ minHeight: 64 }}>
+    <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className={cls} style={{ minHeight: 64 }}>
       {body}
     </a>
   ) : (
@@ -223,7 +224,7 @@ export function GPill({ children, onClick, href, icon, on = false, className = "
   const cls = `press flex h-[36px] shrink-0 items-center gap-[5px] rounded-full px-[12px] font-semibold leading-none ${className}`;
   const style: CSSProperties = on ? { fontSize: 13, background: "rgba(255,255,255,0.94)", color: "#1b3f73", boxShadow: "0 4px 14px rgba(5,15,35,0.22)" } : { fontSize: 13, color: "rgba(255,255,255,0.92)", ...TILE };
   return href ? (
-    <a href={href} target="_blank" rel="noreferrer" className={cls} style={style}>
+    <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className={cls} style={style}>
       {icon}
       {children}
       <ExternalLink size={12} strokeWidth={1.9} absoluteStrokeWidth className="opacity-70" />

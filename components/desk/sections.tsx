@@ -7,6 +7,7 @@ import { ChevronRight, ClipboardList, ExternalLink, FileText, Map as MapIcon, Pe
 import { useState, type ReactNode } from "react";
 import { DEAL_CHIP, dealFacts, dealWhen } from "@/lib/app/deal-view";
 import { hazardTotal } from "@/lib/app/hazard-level";
+import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
 import { refLandPoint } from "@/lib/app/ratio-hint";
 import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import { DEALS_CREDIT, DEALS_DATA, DEALS_NOTE, dealKind, totalText, unitPrice, type DealRecord } from "@/lib/roadmap/deals";
@@ -59,6 +60,8 @@ export type MapLayer = "parcels" | "zoning" | "hazard" | "landPrice" | "places" 
 
 export type SectionCtx = {
   result: Ok;
+  /** 物件の鍵（lib/property-id.ts。公式の地図を開いたことを物件ごとに覚える） */
+  pid: string;
   data: PropertyData;
   statuses: TopicStatus[];
   records: PropertyRecords;
@@ -85,6 +88,9 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
     case "basic":
       return data.triage.pending.length ? WAIT : data.triage.headline;
     case "road": {
+      // あなたが確かめて記録した答えがあれば、それを出す（データより記録が勝つ：51。R3）
+      const recorded = c.statuses.find((s) => s.topic === "road")?.recorded;
+      if (recorded) return `確認：${recorded}`;
       if (data.roads.status === "ok" && data.roads.roads[0]) {
         const r = data.roads.roads[0];
         return `${r.direction}側 ${roadShort(r.label)}${r.width ? `・幅員 ${r.width}` : ""}`;
@@ -232,6 +238,10 @@ function Road({ ctx }: { ctx: SectionCtx }) {
   const primary = result.links.filter((l) => !offline && l.kind !== "public_road");
   const others = result.links.filter((l) => offline || l.kind === "public_road");
   const roads = plan.status === "ok" ? plan.roads : [];
+  // 地図を開いたことを覚え（このタブのメモリだけ）、戻ってきたら記録の近道を出す。記録があればその答えを出す（R3）
+  const opened = (l: (typeof result.links)[number]) => () => noteMapOpen(ctx.pid, l);
+  const visited = useMapOpened(ctx.pid);
+  const mine = ctx.statuses.find((s) => s.topic === "road");
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -243,13 +253,24 @@ function Road({ ctx }: { ctx: SectionCtx }) {
         <div className="paper mt-2 space-y-2">
           <p className="text-[12px] font-semibold">{offline ? "参考：公道（市道）かどうかの地図" : "道路種別の地図を開く（新しいタブ）"}</p>
           {primary.map((l) => (
-            <MapButton key={l.url} link={l} primary desktop />
+            <MapButton key={l.url} link={l} primary desktop onOpen={opened(l)} />
           ))}
           {others.map((l) => (
-            <MapButton key={l.url} link={l} desktop />
+            <MapButton key={l.url} link={l} desktop onOpen={opened(l)} />
           ))}
           <NearbyRoadsBlock state={data.roads} />
           {result.links.some((l) => l.pinpoint) && <p className="text-[11px] leading-[1.6] text-muted">利用規約に同意すると、物件の場所が地図の中央に出ます。</p>}
+        </div>
+      )}
+      {/* あなたが確かめた答え（「あなたの確認：道路種別 42条2項、幅員 3.6m（11/29・公式サイト）」と直す）。記録が無く、この物件の地図を
+          開いて戻ってきたときは、その場で記録できるように（前は記録のボタンが項目のいちばん下にしか無かった。R3） */}
+      {(mine?.recorded || visited) && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="min-w-0 flex-1 text-[12px] leading-[1.55] text-[var(--muted)]">{mine?.recorded ? mine.value : "地図で確かめたら"}</span>
+          <button type="button" className="btn small shrink-0" onClick={() => ctx.openRecord("road")}>
+            <Pencil size={15} aria-hidden />
+            {mine?.recorded ? "直す" : "種別・幅員を記録"}
+          </button>
         </div>
       )}
       {data.roads.status === "ok" && (

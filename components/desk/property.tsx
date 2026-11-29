@@ -325,6 +325,7 @@ export function DeskProperty(props: Props) {
 
   const ctx: SectionCtx = {
     result,
+    pid,
     data,
     statuses,
     records,
@@ -740,6 +741,7 @@ export function DeskProperty(props: Props) {
           label={title}
           records={records}
           status={statuses.find((s) => s.topic === recordTopic)}
+          road={{ links: result.links, contact: result.contact, city: m.name, unpublished: m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown", desktop: true }}
           onClose={() => setRecordTopic(null)}
           onChange={setRecords}
         />
