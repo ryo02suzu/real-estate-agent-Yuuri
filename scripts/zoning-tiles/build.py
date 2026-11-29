@@ -197,7 +197,11 @@ def props(layer: str, p: dict) -> dict:
     return out
 
 
-def features(zip_path: str, out) -> dict[str, int]:
+def features(zip_path: str, out, present: dict[str, set] | None = None) -> dict[str, int]:
+    """
+    タイルに入れる地物を out に書く。present には、市区町村（5桁のコード）ごとに、形のある地物を 1 つでも入れたレイヤを書く
+    （データの有無の一覧の「〇」を、配られているデータで確かめるため。status を見る）
+    """
     counts: dict[str, int] = {}
     outer = zipfile.ZipFile(zip_path)
     for name in outer.namelist():
@@ -217,6 +221,8 @@ def features(zip_path: str, out) -> dict[str, int]:
                 feat = {"type": "Feature", "tippecanoe": {"layer": layer}, "properties": props(layer, f["properties"]), "geometry": f["geometry"]}
                 out.write(json.dumps(feat, ensure_ascii=False, separators=(",", ":")) + "\n")
                 counts[layer] = counts.get(layer, 0) + 1
+                if present is not None:
+                    present.setdefault(m.group(1), set()).add(layer)
         log(f"{base[:2]}: {sum(counts.values())} features so far")
     return counts
 
@@ -256,8 +262,11 @@ def when_text(v) -> str | None:
     return fmt(lo) if lo == hi else f"{fmt(lo)}〜{fmt(hi)}（項目により異なる）"
 
 
-def status(list_path: str) -> dict:
-    """市区町村ごとのデータの有無（〇 あり、× なし、－ 都市計画決定なし）と時点"""
+def status(list_path: str, present: dict[str, set] | None = None) -> dict:
+    """
+    市区町村ごとのデータの有無（〇 あり、× なし、－ 都市計画決定なし）と時点。present（features が書く、市区町村ごとに地物の
+    あったレイヤ）を渡すと、一覧では「〇」でも配られているデータに地物が無いレイヤを 0（データなし）にする
+    """
     ws = openpyxl.load_workbook(list_path, read_only=True).worksheets[0]
     rows = list(ws.iter_rows(values_only=True))
     head_i = next(i for i, r in enumerate(rows) if r and "団体コード" in [str(c) for c in r if c])
@@ -284,6 +293,13 @@ def status(list_path: str) -> dict:
         for layer in unpublished_layers(note):
             if flags.get(layer) == 1:
                 flags[layer] = 0
+        # 一覧で「〇」でも、配られているデータ（GeoJSON）にその種類の地物が無い市区町村がある（令和7年度版・2026年10月更新では、
+        # 東京都の 48 区市町の都市計画道路・42 区市町の地区計画・45 区市町の公園など。留意事項にも書いていない）。タイルに無い
+        # 種類を「指定なし」「近くに無い」と言わないように 0 にする（多いほうには直さない。一覧で × の種類は × のまま）
+        if present is not None:
+            for layer, v in flags.items():
+                if v == 1 and layer not in present.get(code[:5], ()):
+                    flags[layer] = 0
         entry = {"city": r[city_i], "asOf": when, "layers": flags}
         if note:
             entry["note"] = note
@@ -291,10 +307,12 @@ def status(list_path: str) -> dict:
     return dict(sorted(out.items()))
 
 
-def build_tiles(zip_path: str, out_path: str, work: str, minzoom: int) -> None:
+def build_tiles(zip_path: str, out_path: str, work: str, minzoom: int) -> dict[str, set]:
+    """タイルを作り、市区町村ごとに地物を入れたレイヤ（status に渡す）を返す"""
     seq = os.path.join(work, "zoning.geojsons")
+    present: dict[str, set] = {}
     with open(seq, "w", encoding="utf-8") as out:
-        counts = features(zip_path, out)
+        counts = features(zip_path, out, present)
     log("features:", counts)
     # 物件の地点の判定は z15 のタイルで行う（約 0.3m の精度）。地図に色を塗るのも z15 から（関東全体で 30MB ほどに収まる）。
     # 縁の外 8px（約 30m）まで入れて、タイルの端に近い地点でも近くの都市計画道路・用途地域の境目を拾えるようにする
@@ -320,6 +338,7 @@ def build_tiles(zip_path: str, out_path: str, work: str, minzoom: int) -> None:
     )
     os.remove(seq)
     log(f"完成: {out_path} ({os.path.getsize(out_path) / 1e6:.0f} MB)")
+    return present
 
 
 def write_status(st: dict, path: str) -> None:
@@ -361,12 +380,11 @@ def main() -> None:
     if not zip_path or not list_path:
         zip_path, list_path = sources(work, meta if a.install else latest())
 
-    write_status(status(list_path), a.status)
-
+    # データの有無は、タイルに入れた地物で確かめてから書く（タイルを作ったあと）
     if not a.install:
         if not a.out:
             sys.exit("--out を指定してください")
-        build_tiles(zip_path, a.out, work, a.minzoom)
+        write_status(status(list_path, build_tiles(zip_path, a.out, work, a.minzoom)), a.status)
         return
 
     # 版ごとにファイル名を変える（ブラウザやCDNに古いタイルが残っても混ざらない）
@@ -374,7 +392,7 @@ def main() -> None:
     rel = f"data/zoning-{stamp}.pmtiles"
     out_path = os.path.join(a.public, rel)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    build_tiles(zip_path, out_path, work, a.minzoom)
+    write_status(status(list_path, build_tiles(zip_path, out_path, work, a.minzoom)), a.status)
     for old in os.listdir(os.path.dirname(out_path)):
         if old.startswith("zoning-") and old.endswith(".pmtiles") and old != os.path.basename(out_path):
             os.remove(os.path.join(os.path.dirname(out_path), old))
