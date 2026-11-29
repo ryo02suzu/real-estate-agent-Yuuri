@@ -110,6 +110,9 @@ import { useChecklist } from "../triage-sheet";
 import { useCopy } from "../use-copy";
 import { ActionBar, type BarAction } from "./action-bar";
 import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
+// 前回開いていたシートを戻す期限（公式道路図・電話から戻ったときのため。それより古ければタブとスクロール位置だけ）。確認の記録の
+// シートも同じ書き方・同じ時間で戻す（lib/app/record-resume.ts。PC と同じ）
+import { recordSheetName, RESUME_SHEET_MS, resumeRecordTopic } from "@/lib/app/record-resume";
 import {
   MapAppsSheet,
   pickSections,
@@ -1467,8 +1470,6 @@ function Banner({
   );
 }
 
-/** 前回開いていたシートを戻す期限（公式道路図・電話から戻ったときのため。それより古ければタブとスクロール位置だけ） */
-const RESUME_SHEET_MS = 30 * 60e3;
 /** 下部操作バーの分だけ、タブの中身の下を空ける */
 const BAR_PAD = 76;
 
@@ -1577,7 +1578,8 @@ function PropertyView({
     addEventListener(RECORDS_EVENT, reload);
     return () => removeEventListener(RECORDS_EVENT, reload);
   }, [pid]);
-  const [recordTopic, setRecordTopic] = useState<RecordTopic | null>(null);
+  // 確認の記録のシート（公式の地図・電話から戻って 30 分以内なら開き直す。R11）
+  const [recordTopic, setRecordTopic] = useState<RecordTopic | null>(() => (resume ? (resumeRecordTopic(resume.sheet, resume.at) ?? null) : null));
   const statuses = topicStatuses(result, data, records, offline);
   const [mapApps, setMapApps] = useState(false);
   const [triage, setTriage] = useState(false);
@@ -1957,7 +1959,8 @@ function PropertyView({
     };
   }, []);
   // 再開のために、開いているタブ・シートと止まったときのスクロール位置を残す（この物件の鍵があるときだけ）
-  const detailKind = detail?.kind;
+  // 開いているシート（確認の記録のシートは「record:road」。lib/app/record-resume.ts）
+  const detailKind = recordTopic ? recordSheetName(recordTopic) : detail?.kind;
   const ll = plainPoint(query, result) ? `${result.lat},${result.lng}` : "";
   useEffect(() => {
     if (!pid) return;

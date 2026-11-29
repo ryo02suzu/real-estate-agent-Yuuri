@@ -40,6 +40,7 @@ import type { SceneTab } from "../app/property-3d";
 import { loadTown } from "../app/property-scene";
 import { RecordSheet } from "../app/record-sheet";
 import { dataHints } from "@/lib/app/todo";
+import { loadDeskPlace, saveDeskPlace } from "@/lib/app/desk-resume";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
 import { useLoadAnnouncer } from "@/lib/app/announce";
@@ -182,7 +183,10 @@ export function DeskProperty(props: Props) {
     addEventListener(RECORDS_EVENT, reload);
     return () => removeEventListener(RECORDS_EVENT, reload);
   }, [pid]);
-  const [recordTopic, setRecordTopic] = useState<RecordTopic | null>(null);
+  // 読み込み直したとき（Safari がタブを開き直したときなど）、同じ物件で 30 分以内なら、開いていた項目と確認の記録のシートへ戻す
+  // （R11。このタブの sessionStorage だけ。lib/app/desk-resume.ts）。新しいタブ・ほかの物件は今までどおり概要から
+  const [place] = useState(() => loadDeskPlace(pid));
+  const [recordTopic, setRecordTopic] = useState<RecordTopic | null>(() => place?.record ?? null);
   // オフラインの間は、読み込み中の行に「つながると自動で読み直します」と出す
   const offline = useOffline();
   const statuses = topicStatuses(result, data, records, offline);
@@ -351,6 +355,30 @@ export function DeskProperty(props: Props) {
   const warns = data.triage.issues.filter((i) => i.level === "warn").length;
   const checks = data.triage.issues.filter((i) => i.level === "check").length;
   const left = data.triage.actions.filter((a) => !checklist.done.has(a.id)).length;
+
+  // 開いていた項目へ戻す（上の place。開いたときに 1 回だけ）。項目が開いてから、その先頭を帯の下へ送る（開く前に送ると、上の概要が
+  // 閉じた分だけずれる）
+  const restoring = useRef<SectionKey | null>(place?.section && place.section !== "basic" && SECTIONS.some((x) => x.key === place.section) ? (place.section as SectionKey) : null);
+  useEffect(() => {
+    if (place?.section === null) setSection(null);
+    else if (restoring.current) setSection(restoring.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!restoring.current || section !== restoring.current) return;
+    restoring.current = null;
+    requestAnimationFrame(() => document.getElementById(`desk-sec-${section}`)?.scrollIntoView({ block: "start", behavior: "auto" }));
+  }, [section]);
+  // 項目・記録のシートを変えたときと、タブを離れたとき（公式の地図のタブへ行ったときなど。30 分はそこから数える）に残す
+  useEffect(() => {
+    const keep = () => saveDeskPlace({ pid, section, record: recordTopic });
+    keep();
+    const hidden = () => {
+      if (document.visibilityState === "hidden") keep();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [pid, section, recordTopic]);
   const doneN = data.triage.actions.length - left;
 
   // 書類で案内図（地理院の地図）を開いている間は、Google の 3D を隠す

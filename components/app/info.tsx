@@ -193,7 +193,7 @@ export function StorageSheet({ open, onClose, standalone, onImported }: { open: 
   const [pending, setPending] = useState<{ text: string; summary: Extract<BundleSummary, { ok: true }> } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const rows: [string, string][] = [
-    ["どこに残るか", "履歴・お気に入り・確認の記録・済んだ印・現地の写真・書類の差出人・照会の文面（ひな形）・照会の宛先・地図で直した物件の場所・「この筆で進める」を押した筆は、すべてこの端末のブラウザの中にあります。MICHILU のサーバーには送りません。"],
+    ["どこに残るか", "履歴・お気に入り・確認の記録・済んだ印・現地の写真・書類の差出人・照会の文面（ひな形）・照会の宛先・地図で直した物件の場所・「この筆で進める」を押した筆・PC で開いていたカルテの項目と確認の記録のシート（そのタブの中だけ。タブを閉じると消えます）は、すべてこの端末のブラウザの中にあります。MICHILU のサーバーには送りません。"],
     ["Safari とホーム画面のアプリ", "保存場所が別です。片方で調べた物件は、もう片方には出ません。"],
     ["Safari で使っているとき", "Safari を使った日が7日分たまる間に MICHILU を一度も開かないと、Safari が保存データを消すことがあります。カレンダーの7日ではなく、Safari を使わない日は数えません。MICHILU を開けば数え直しです。"],
     ["ホーム画面のアプリで使っているとき", "アプリを開くたびに数え直されるため、この条件では消えない想定です。ただしアプリを削除すると消えます。"],
