@@ -16,6 +16,7 @@ import { useCopy } from "../use-copy";
 import { ART_W, ZOOM } from "./frame";
 import { DARK_GLASS } from "./home";
 import type { CameraView, FreeLayers, FreeTap, PropertyScene } from "./property-3d";
+import { composing } from "@/lib/app/ime";
 
 const HINT_KEY = "michilu:hint:big";
 
@@ -212,7 +213,8 @@ function Overlay({
   }, [scene]);
   // Esc で閉じる
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // 日本語の変換をやめる Esc では閉じない（lib/app/ime.ts）
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [onClose]);

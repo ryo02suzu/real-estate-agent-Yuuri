@@ -11,6 +11,7 @@ import { placeTitle } from "@/lib/app/scene";
 import { historyKey, type HistoryItem } from "@/lib/history";
 import { suggestAddresses, wantsSuggest, type Suggestion } from "@/lib/roadmap/suggest";
 import { Wordmark } from "../header";
+import { composing } from "@/lib/app/ime";
 
 /** 検索欄の下に出す例（入力が空のとき） */
 const EXAMPLES = ["渋谷区神南1-19-11", "地番 熊谷市下奈良391-3", "松戸市古ヶ崎四丁目3556-1"];
@@ -135,7 +136,8 @@ export function Topbar({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onKeyDown={(e) => {
-            if (!listSize) return;
+            // 日本語の変換中（変換を確定する Enter・候補を選ぶ矢印・変換をやめる Esc）は、候補の操作にしない（lib/app/ime.ts）
+            if (!listSize || composing(e)) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               const n = listSize;

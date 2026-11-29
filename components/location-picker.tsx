@@ -15,6 +15,7 @@ import { GLASS, HEAD, LIGHT, TEXT } from "./app/r-ui";
 import { NAVY } from "./app/ui";
 import { lotUnderAt, lotUnderText, type LotUnder } from "./lot-under";
 import { MapPanel } from "./map-panel";
+import { composing } from "@/lib/app/ime";
 
 /** 町名まで読める程度に拡大してから選んでもらう */
 const MIN_ZOOM = 14;
@@ -78,7 +79,8 @@ export function LocationPicker({
   const under: LotUnder | undefined = !key ? undefined : lot?.key === key ? lot.value : LOADING;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // 日本語の変換をやめる Esc では閉じない（lib/app/ime.ts）
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);

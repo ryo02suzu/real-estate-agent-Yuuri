@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon } from "./icons";
+import { composing } from "@/lib/app/ime";
 
 /**
  * 中身が画面に入りきらなければ、data-dense を "1" → "2" → "3" と付けて詰める（globals.css の dense・denser・densest。
@@ -71,7 +72,8 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
   useDense(body, shown);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // 日本語の変換をやめる Esc では閉じない（書きかけのメモが消える。lib/app/ime.ts）
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {

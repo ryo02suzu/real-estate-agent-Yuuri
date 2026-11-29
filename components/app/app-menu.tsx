@@ -38,6 +38,7 @@ import { NEWS } from "./news";
 import { PageTitle, useCountUp } from "./page-head";
 import { TABS, tabOf } from "./result-head";
 import { reducedMotion } from "./tokens";
+import { composing } from "@/lib/app/ime";
 
 /** メニューのページ（下のメニューのページと、その他） */
 export type MenuPage = "history" | "favorites" | "docs" | "account";
@@ -286,7 +287,8 @@ export function AppMenu({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && !coveredRef.current) onClose();
+      // 日本語の変換をやめる Esc では閉じない（lib/app/ime.ts）
+      if (e.key === "Escape" && !coveredRef.current && !composing(e)) onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

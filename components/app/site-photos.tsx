@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { addPhoto, listPhotos, MAX_PHOTOS, reencode, removePhoto } from "@/lib/site-photos";
 import { NAVY } from "./ui";
+import { composing } from "@/lib/app/ime";
 
 export type PhotoItem = { id: string; url: string; at: number };
 export type SitePhotosState = { items: PhotoItem[]; busy: boolean; error: string | null; add: (files: FileList | File[]) => Promise<void>; remove: (id: string) => Promise<void> };
@@ -133,6 +134,8 @@ function Lightbox({ photos, index, onIndex, onClose }: { photos: SitePhotosState
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // 日本語の変換中（メモの変換をやめる Esc・候補を選ぶ矢印）は、閉じたり写真を送ったりしない（lib/app/ime.ts）
+      if (composing(e)) return;
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowLeft") go(-1);
       else if (e.key === "ArrowRight") go(1);

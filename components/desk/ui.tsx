@@ -5,6 +5,7 @@
 import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { composing } from "@/lib/app/ime";
 
 const noop = () => () => {};
 
@@ -34,7 +35,8 @@ export function Overlay({ title, hint, actions, onClose, narrow, children, label
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.isComposing) return;
+      // 日本語の変換をやめる Esc では閉じない（Safari は keydown の前に変換を終えるので、キーの番号 229 も見る。lib/app/ime.ts）
+      if (e.key !== "Escape" || composing(e)) return;
       // 今までのシート（document.body の上の dialog）が開いていれば、そちらが閉じる
       if (document.querySelector("body > [role=dialog], body > div > [role=dialog]")) return;
       e.preventDefault();

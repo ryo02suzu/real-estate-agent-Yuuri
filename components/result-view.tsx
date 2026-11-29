@@ -50,6 +50,7 @@ import { PoiCard, usePois, type PoiState } from "./poi-card";
 import { StationCard, StationLine, useStations, type StationState } from "./station-card";
 import { useCopy } from "./use-copy";
 import { useZoning, ZoningCard, ZoningLine, type ZoningState } from "./zoning-card";
+import { composing } from "@/lib/app/ime";
 
 const CARD = "shadow-soft rounded-2xl border border-white bg-white";
 
@@ -1050,7 +1051,7 @@ function PrintMenu({ result, onDraft, onTriage }: { result: Extract<LookupResult
   useEffect(() => {
     if (!menu) return;
     const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setMenu(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && setMenu(false);
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {

@@ -11,6 +11,7 @@ import { MapPanel } from "./map-panel";
 import { MapPreview } from "./map-preview";
 import { pickKey, type ParcelPick } from "./parcel-card";
 import { useCopy } from "./use-copy";
+import { composing } from "@/lib/app/ime";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -50,7 +51,8 @@ export function FullMap({
   // 重ねた色の濃さ（%）。用途地域・道路種別・ハザードの色を薄くして、下の地図を読む
   const [opacity, setOpacity] = useState(100);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // 日本語の変換をやめる Esc では閉じない（lib/app/ime.ts）
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);

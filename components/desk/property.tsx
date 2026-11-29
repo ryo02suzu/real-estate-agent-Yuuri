@@ -56,6 +56,7 @@ import { DealsBlock, SectionBody, sectionSummary, SECTIONS, type MapLayer, type 
 import { Stage3D, type Engine, type StageControls } from "./stage-3d";
 import { TriageOverlay } from "./triage";
 import { BodyPortal, copyText, Overlay, Ring, RingMini, type Toast } from "./ui";
+import { composing } from "@/lib/app/ime";
 
 export type PropOverlay = "triage" | "docs" | "deals" | "copy";
 /** 3D の層のボタン（Google の 3D：筆・地番と駅・学校。代わりの 3D：見せ方） */
@@ -391,7 +392,7 @@ export function DeskProperty(props: Props) {
       if (!pinRef.current?.contains(e.target as Node)) setNotesOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || composing(e)) return;
       setNotesOpen(false);
       noteBtnRef.current?.focus();
     };

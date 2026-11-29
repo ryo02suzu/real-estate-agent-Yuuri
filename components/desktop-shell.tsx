@@ -37,6 +37,7 @@ import { modelCredit, type Engine, type StageControls } from "./desk/stage-3d";
 import { DeskOpening } from "./desk/opening";
 import { ToastView, useToast } from "./desk/ui";
 import { OFFLINE_NOTE, useOffline } from "./use-offline";
+import { composing } from "@/lib/app/ime";
 
 /** place：地図で選んだ場所を覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
 type PickedPlaceNote = { q: string; at: number; kind: "saved" | "recalled" };
@@ -273,7 +274,7 @@ export function DesktopShell({
       const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
       const k = e.key.toLowerCase();
       if ((k === "k" && (e.metaKey || e.ctrlKey) && !e.altKey) || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
-        if (e.isComposing) return;
+        if (composing(e)) return;
         const field = document.getElementById("address") as HTMLInputElement | null;
         if (!field) return;
         e.preventDefault();
@@ -281,7 +282,7 @@ export function DesktopShell({
         field.select();
         return;
       }
-      if (e.key === "Escape" && wide && !document.querySelector("[role=dialog]")) setWide(false);
+      if (e.key === "Escape" && wide && !composing(e) && !document.querySelector("[role=dialog]")) setWide(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
