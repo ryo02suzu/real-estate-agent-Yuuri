@@ -13,7 +13,7 @@ import { placeSuffix } from "@/lib/roadmap/geocode";
 import { CopyIcon, ExternalIcon } from "./icons";
 import { Sheet } from "./sheet";
 import { useCopy } from "./use-copy";
-import { RetryAllButton } from "./retry-button";
+import { RetryAllButton, useReloadNeeded } from "./retry-button";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -43,6 +43,8 @@ export function useChecklist(result: Ok): { done: Set<string>; toggle: (id: stri
 export function TriageBody({ result, triage }: { result: Ok; triage: Triage }) {
   const { done, toggle } = useChecklist(result);
   const copy = useCopy();
+  // 新しい版が出た・ログインが切れたと分かったら、読めなかったデータの行でそう言う（ボタンは「ページを読み込み直す」）
+  const reload = useReloadNeeded();
   const warns = triage.issues.filter((i) => i.level === "warn");
   const checks = triage.issues.filter((i) => i.level === "check");
   const left = triage.actions.filter((a) => !done.has(a.id)).length;
@@ -59,6 +61,7 @@ export function TriageBody({ result, triage }: { result: Ok; triage: Triage }) {
         {triage.failed.length > 0 && (
           <p className="mt-1 text-[11px] text-[#8a4f3a]">
             読めなかったデータ：{triage.failed.join("・")}
+            {reload && `。${reload.split("。")[0]}`}
             <RetryAllButton count={triage.failed.length} className="ml-1 align-middle" />
           </p>
         )}

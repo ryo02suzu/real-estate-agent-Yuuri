@@ -13,7 +13,7 @@
 // - 同じサイトの読み込みは転送（リダイレクト）を追わない。保護されたプレビューのログイン画面への転送を「ログインが切れている」と分けるため
 // - 1 回読むごとに、結果を「通信の診断」（lib/diag.ts。このタブのメモリの中だけ）に残す。残すのはデータの名前と置き場・結果・時間で、URL は残さない
 // 通信でない処理の読み直しは lib/retry.ts
-import { checkBuild, diagRead, notePart } from "./diag";
+import { checkBuild, diagRead, noteLoginWall, notePart } from "./diag";
 
 /**
  * 失敗の種類。offline：オフライン、noanswer：応答なし（時間切れ・つながらない）、server：サーバーの失敗（status に HTTP の状態）、
@@ -294,6 +294,8 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
       diag.fail(e, !!signal?.aborted);
       if (signal?.aborted) throw signal.reason ?? e;
       if (!(e instanceof NetError)) throw e;
+      // 同じサイトに断られた（保護されたプレビューのログインの切れ）：画面の「読み直す」を「ページを読み込み直す」にする（lib/diag.ts）
+      if (e.login) noteLoginWall();
       // つながらなくなった：読み直しの回数を使わずに、つながるのを待つ
       if (e.kind === "offline" || (e.kind === "noanswer" && isOffline())) {
         if (offline === "fail") throw new NetError("offline", source);

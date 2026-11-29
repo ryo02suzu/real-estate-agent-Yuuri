@@ -22,7 +22,7 @@ import { DOC_BODY, DOC_PANE } from "./doc-size";
 import { DocView, LetterView, PrintLetter, TextLetter } from "./doc-view";
 import { FaxCover, SendPanel, TemplateChips } from "./inquiry-send";
 import { TemplatesSheet } from "./template-editor";
-import { RetryAllButton } from "../retry-button";
+import { RetryAllButton, useReloadNeeded } from "../retry-button";
 
 const NAVY = "#133664";
 const PRIMARY = "flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-light to-brand py-2.5 text-[14px] font-bold text-white shadow-soft dense:py-2";
@@ -267,6 +267,8 @@ function InquiryBody({ onClose, lead, input, pref, contact, note, extra }: Inqui
  * そのまま作ることもできる（ボタンは止めない）。doing は「印刷」「コピー」。ready は、そろっていれば「データはそろっています」を出す
  */
 export function UnreadNotes({ pending, failed, doing, ready }: { pending: readonly string[]; failed: readonly string[]; doing: string; ready?: boolean }) {
+  // 新しい版が出た・ログインが切れたと分かったら、読み直しでは入らないので、そう言う（ボタンは「ページを読み込み直す」）
+  const reload = useReloadNeeded();
   if (!pending.length && !failed.length && !ready) return null;
   return (
     <ul className="mt-2 space-y-1 text-[12px] leading-[1.5]">
@@ -280,7 +282,8 @@ export function UnreadNotes({ pending, failed, doing, ready }: { pending: readon
       ) : null}
       {failed.length > 0 && (
         <li className="rounded-xl bg-[#f6e4dc] px-3 py-2 text-[#8a4f3a]">
-          読めなかったデータ：{failed.join("・")}（読み直すと入ることがあります）。
+          読めなかったデータ：{failed.join("・")}
+          {reload ? `。${reload}。` : "（読み直すと入ることがあります）。"}
           <RetryAllButton count={failed.length} className="ml-1 align-middle" />
         </li>
       )}

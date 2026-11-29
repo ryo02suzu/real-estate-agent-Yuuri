@@ -11,12 +11,14 @@ import { placeSuffix } from "@/lib/roadmap/geocode";
 import type { RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
 import { copyText, Overlay } from "./ui";
-import { RetryAllButton } from "../retry-button";
+import { RetryAllButton, useReloadNeeded } from "../retry-button";
 
 export function TriageOverlay({ result, triage, checklist, title, onClose, onRecord }: { result: Ok; triage: Triage; checklist: { done: Set<string>; toggle: (id: string) => void }; title: string; onClose: () => void; onRecord: (t: RecordTopic) => void }) {
   const warns = triage.issues.filter((i) => i.level === "warn");
   const checks = triage.issues.filter((i) => i.level === "check");
   const left = triage.actions.filter((a) => !checklist.done.has(a.id)).length;
+  // 新しい版が出た・ログインが切れたと分かったら、読めなかったデータの行でそう言う（ボタンは「ページを読み込み直す」）
+  const reload = useReloadNeeded();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     // 1 行目の住所は、ほかのコピーと同じ書き方（数字は半角・地図で選んだ地点はそう添える）
@@ -47,6 +49,7 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
       {triage.failed.length > 0 && (
         <p className="placenote warn mt-2">
           読めなかったデータ：{triage.failed.join("・")}
+          {reload && `。${reload.split("。")[0]}`}
           <RetryAllButton count={triage.failed.length} tone="desk" className="ml-1.5" />
         </p>
       )}

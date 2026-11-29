@@ -26,13 +26,15 @@ import { SenderFields } from "../app/sender-editor";
 import { TemplatesSheet } from "../app/template-editor";
 import type { Ok, PropertyData } from "../app/use-property";
 import { BodyPortal, copyText, Overlay, type Toast } from "./ui";
-import { RetryAllButton } from "../retry-button";
+import { RetryAllButton, useReloadNeeded } from "../retry-button";
 
 /**
  * 作る前の知らせ（PC。スマホの調査メモの印刷と同じ）：読み込み中の項目と、読めなかったデータ（その場で読み直せる）。
  * そのまま作ることもできる（ボタンは止めない）。doing は「コピー」「コピー・印刷」
  */
 export function UnreadCheck({ triage, doing }: { triage: { pending: readonly string[]; failed: readonly string[] }; doing: string }) {
+  // 新しい版が出た・ログインが切れたと分かったら、読み直しでは入らないので、そう言う（ボタンは「ページを読み込み直す」）
+  const reload = useReloadNeeded();
   if (!triage.pending.length && !triage.failed.length) return null;
   return (
     <div className="mb-2">
@@ -43,7 +45,8 @@ export function UnreadCheck({ triage, doing }: { triage: { pending: readonly str
       )}
       {triage.failed.length > 0 && (
         <p className="desk-small">
-          <b>読めなかったデータ：{triage.failed.join("・")}</b>（読み直すと入ることがあります）。
+          <b>読めなかったデータ：{triage.failed.join("・")}</b>
+          {reload ? `。${reload}。` : "（読み直すと入ることがあります）。"}
           <RetryAllButton count={triage.failed.length} tone="desk" className="ml-1.5" />
         </p>
       )}

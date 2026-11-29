@@ -42,7 +42,7 @@ import { RecordSheet } from "../app/record-sheet";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
 import { useLoadAnnouncer } from "@/lib/app/announce";
-import { RetryAllButton } from "../retry-button";
+import { RetryAllButton, useReloadNeeded } from "../retry-button";
 import { DiagLink } from "../diag-sheet";
 import { Wait } from "../wait";
 import { useOffline } from "../use-offline";
@@ -167,6 +167,8 @@ export function DeskProperty(props: Props) {
   useAutoRetry();
   // 読み込みが落ち着いたら、読めなかった項目の数・読み直した結果を画面読み上げに言う（lib/app/announce.ts）
   useLoadAnnouncer(data.triage.pending.length, data.triage.failed.length);
+  // 読み直しでは直らないわけ（新しい版・ログインの切れ）。読めなかったの行で言う
+  const reloadNeeded = useReloadNeeded();
   const sender = useSender();
   const m = result.municipality;
   const pid = propertyIdOf(query, result);
@@ -577,7 +579,11 @@ export function DeskProperty(props: Props) {
         {/* 読めなかったデータ（コピー・書類の「読めなかったデータ」と同じ名前）と、それだけを読み直すボタン（進み具合の行の下） */}
         {data.triage.failed.length > 0 && (
           <div className="flex items-center gap-2 border-b border-[var(--line)] px-[18px] py-[7px] text-[12px] text-[var(--muted)]">
-            <span className="min-w-0 flex-1">読めなかった：{data.triage.failed.join("・")}</span>
+            {/* 新しい版が出た・ログインが切れたと分かったら、そう言う（ボタンは「ページを読み込み直す」になる） */}
+            <span className="min-w-0 flex-1">
+              読めなかった：{data.triage.failed.join("・")}
+              {reloadNeeded && `。${reloadNeeded}`}
+            </span>
             {/* どこで止まったかを見る（components/diag-sheet.tsx） */}
             <DiagLink tone="desk" />
             <RetryAllButton count={data.triage.failed.length} tone="desk" />

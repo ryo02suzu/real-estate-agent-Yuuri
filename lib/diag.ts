@@ -409,6 +409,16 @@ function setProblem(p: SiteProblem): SiteProblem {
   return p;
 }
 const problemListeners = new Set<() => void>();
+
+/**
+ * データの読み込みで、同じサイトに断られた（401・403・ログインの画面への転送。lib/net.ts）。保護されたプレビューのログインが切れたので、
+ * 画面の部品のとき（checkBuild）と同じに覚えて、「読み直す」を「ページを読み込み直す」にする（読み直しても同じ所で断られる）。
+ * 先に分かったわけ（新しい版）があれば、そのまま
+ */
+export function noteLoginWall(): void {
+  if (!problem) setProblem("login");
+}
+
 export function subscribeSiteProblem(onChange: () => void): () => void {
   problemListeners.add(onChange);
   return () => problemListeners.delete(onChange);

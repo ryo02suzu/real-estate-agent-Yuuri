@@ -6,7 +6,7 @@
 import { Building2, CheckCircle2, ChevronRight, Circle, ExternalLink, LandPlot, LoaderCircle, Route, RotateCw, Store, TriangleAlert, Waves, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { RecordTopic } from "@/lib/records";
-import { RetryAllButton } from "../retry-button";
+import { RetryAllButton, useReloadNeeded } from "../retry-button";
 import { DiagLink } from "../diag-sheet";
 import { G, GHead, GSTATUS, TILE } from "./g-ui";
 import type { TopicStatus } from "./status";
@@ -88,12 +88,19 @@ function GStatusIcon({ status, size, color }: { status: StatusKey | "loading"; s
 
 /** 調査の状況：6つの項目の札（3列×2段。すりガラスのシートの中）。押すと確認の記録の画面（取れた情報・次にやること・確認事項） */
 export function ResearchCard({ statuses, summary, onTopic, failed = 0 }: { statuses: TopicStatus[]; summary: string; onTopic: (t: RecordTopic) => void; /** 読めなかったデータの数（「読めなかった N 件を読み直す」） */ failed?: number }) {
+  // 読み直しでは直らないわけ（新しい版・ログインの切れ）。分かったら、そう言って「ページを読み込み直す」（ボタンは RetryAllButton が変える）
+  const reload = useReloadNeeded();
   return (
     <section>
       <GHead title="調査の状況" note={summary} />
       {/* 読めなかったデータだけを読み直す（「読み込めず」の札の上。lib/app/reload.ts） */}
       {failed > 0 && (
         <div className="mb-[6px] flex items-center justify-end gap-[12px] px-[4px]">
+          {reload && (
+            <span className="min-w-0 flex-1 truncate" style={{ fontSize: 12, color: G.faint }}>
+              {reload.split("。")[0]}
+            </span>
+          )}
           {/* どこで止まったかを見る（components/diag-sheet.tsx） */}
           <DiagLink tone="glass" />
           <RetryAllButton count={failed} tone="glass" />

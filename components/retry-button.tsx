@@ -7,8 +7,9 @@ import { useSyncExternalStore } from "react";
 import { failText } from "@/lib/app/load-words";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
 import { retry, retryFailed } from "@/lib/app/reload";
-import { siteProblem, subscribeSiteProblem, type SiteProblem } from "@/lib/diag";
+import { siteProblem, siteProblemText, subscribeSiteProblem, type SiteProblem } from "@/lib/diag";
 import type { NetError } from "@/lib/net";
+import { useOffline } from "./use-offline";
 
 /** 読み直すデータの種類 → 「〈何〉を読み込めませんでした」の〈何〉 */
 export const READ_WHAT: Record<string, string> = {
@@ -56,9 +57,14 @@ function Button({ tone, label, title, onClick, className = "", children }: { ton
   );
 }
 
-/** 1つの項目の「読み直す」。what は読み上げの名前（「都市計画を読み直す」） */
+/**
+ * 1つの項目の「読み直す」。what は読み上げの名前（「都市計画を読み直す」）。新しい版が出た・ログインが切れたと分かっていれば、
+ * 読み直しでは直らないので「ページを読み込み直す」になる（useReloadNeeded）
+ */
 export function RetryButton({ source, what, tone = "paper", className }: { source: string | readonly string[]; what?: string; tone?: Tone; className?: string }) {
+  const reload = useReloadNeeded();
   const sources = typeof source === "string" ? [source] : [...source];
+  if (reload) return <ReloadPageButton tone={tone} className={className} />;
   return (
     <Button tone={tone} label={what ? `${what}を読み直す` : undefined} onClick={() => retry(...sources)} className={className}>
       読み直す
@@ -99,6 +105,17 @@ export const WHERE: Record<string, string> = {
  */
 export const useSiteProblem = (): SiteProblem | null => useSyncExternalStore(subscribeSiteProblem, siteProblem, () => null);
 
+/**
+ * 読み直しでは直らず、ページを読み込み直せば直るときの文（「新しい版が出ています。ページを読み込み直してください」・ログインの切れ）。
+ * そのときは「読み直す」「読めなかった N 件を読み直す」を「ページを読み込み直す」にする（前は一括の読み直しが、押すたびに読めない
+ * 部品を何度も読みに行くだけだった）。オフラインの間は読み込み直すと何も出なくなるので、つながるまでは今までどおり（null）
+ */
+export function useReloadNeeded(): string | null {
+  const problem = useSiteProblem();
+  const offline = useOffline();
+  return problem && !offline ? siteProblemText(problem) : null;
+}
+
 /** 「ページを読み込み直す」（読み直しでは直らないとき。調べていた住所・地点は URL に入れてから読み込み直す。形は「読み直す」と同じ） */
 export function ReloadPageButton({ tone = "paper", className }: { tone?: Tone; className?: string }) {
   return (
@@ -108,9 +125,11 @@ export function ReloadPageButton({ tone = "paper", className }: { tone?: Tone; c
   );
 }
 
-/** 読めなかったものだけを読み直す（「読めなかった N 件を読み直す」） */
+/** 読めなかったものだけを読み直す（「読めなかった N 件を読み直す」）。新しい版が出た・ログインが切れたと分かっていれば「ページを読み込み直す」 */
 export function RetryAllButton({ count, tone = "paper", className }: { count: number; tone?: Tone; className?: string }) {
+  const reload = useReloadNeeded();
   if (count <= 0) return null;
+  if (reload) return <ReloadPageButton tone={tone} className={className} />;
   return (
     <Button tone={tone} title="読めなかったデータだけを、もう一度読みます" onClick={() => void retryFailed()} className={className}>
       {bulkRetryLabel(count)}

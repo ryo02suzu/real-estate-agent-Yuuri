@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { browserName, checkBuild, chunkPathOf, clearDiag, connectionText, datasetOf, diagEntries, diagRead, diagRows, diagText, DIAG_MAX, entryLine, LOGIN_WALL, NEW_BUILD, noteEvent, notePart, outcomeText, runProbes, SITE, siteProblem, type DiagEnv } from "./diag";
+import { browserName, checkBuild, chunkPathOf, clearDiag, connectionText, datasetOf, diagEntries, diagRead, diagRows, diagText, DIAG_MAX, entryLine, LOGIN_WALL, NEW_BUILD, noteEvent, noteLoginWall, notePart, outcomeText, runProbes, SITE, siteProblem, type DiagEnv } from "./diag";
 import { importRetry, NetError, netJson, SOURCE } from "./net";
 import { HAZARDS, hazardTileUrl, type HazardKind } from "./roadmap/hazard";
 
@@ -256,6 +256,21 @@ describe("古いタブ：遅れて読む JS の塊を読めなかったとき、
     expect(await checkBuild(CHUNK)).toBeNull();
     expect(f).not.toHaveBeenCalled();
     expect(siteProblem()).toBeNull();
+  });
+
+  it("データの読み込みで同じサイトに断られたら（lib/net.ts）、ログインの切れとして覚える。R2 などほかの置き場に断られたときは覚えない（M2）", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer(403)));
+    await netJson("https://pub-x.r2.dev/zoning/z.json", { source: SOURCE.store }).catch(() => {});
+    expect(siteProblem()).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => answer(0, "opaqueredirect")));
+    await netJson("/data/stations-2025.json", { source: SOURCE.store }).catch(() => {});
+    expect(siteProblem()).toBe("login");
+    // 新しい版が先に分かっていれば、そのまま
+    clearDiag();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => answer(url === "/" ? 200 : 404)));
+    expect(await checkBuild(CHUNK)).toBe("new");
+    noteLoginWall();
+    expect(siteProblem()).toBe("new");
   });
 
   it("importRetry が最後まで読めなかったら確かめる（読めなかった回は診断に残る）", async () => {

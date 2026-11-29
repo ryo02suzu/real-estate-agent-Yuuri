@@ -40,7 +40,7 @@ import { reducedMotion, STATUS } from "./tokens";
 import { SitePhotos, type SitePhotosState } from "./site-photos";
 import { NAVY } from "./ui";
 import type { Ok } from "./use-property";
-import { RetryAllButton } from "../retry-button";
+import { RetryAllButton, useReloadNeeded } from "../retry-button";
 
 const GREEN = STATUS.confirmed.color;
 /** 要注意（データで制限・危険が見つかった）と要確認（データだけでは分からない）の色 */
@@ -351,6 +351,8 @@ function Summary({
   failed: string[];
   cheer: number;
 }) {
+  // 新しい版が出た・ログインが切れたと分かったら、読めなかったデータの行でそう言う（ボタンは「ページを読み込み直す」）
+  const reload = useReloadNeeded();
   return (
     <div
       className="relative overflow-hidden rounded-[20px] px-4 py-3.5 text-white"
@@ -397,6 +399,7 @@ function Summary({
       {failed.length > 0 && (
         <p className="mt-2 text-[12px] leading-[1.5] text-[#ffc7b0]">
           読めなかったデータ：{failed.join("・")}
+          {reload && `。${reload.split("。")[0]}`}
           <RetryAllButton count={failed.length} tone="glass" className="ml-2" />
         </p>
       )}
