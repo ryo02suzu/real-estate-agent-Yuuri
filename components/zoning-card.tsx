@@ -7,6 +7,7 @@
 // 水道・下水道・都市ガスの照会先（utilities.ts）も添える。
 // スマホのシートは「都市計画」「その他の法令」「上下水道・ガス」のタブに分け（それぞれ1画面に収める）、PC のカードは続けて出す
 import { useEffect, useState } from "react";
+import { importRetry } from "@/lib/net";
 import type { Municipality } from "@/lib/roadmap";
 import { HOUREI_SHORT, houreiAt, houreiCautionAll, houreiChips, houreiGroups, houreiNotesLine, PREF_NAMES, type Hourei } from "@/lib/roadmap/hourei";
 import { pmtilesHoureiSource } from "@/lib/roadmap/hourei-tiles";
@@ -45,6 +46,8 @@ export type ZoningState =
       utilities?: Utilities;
       /** 読み込めなかった区域のデータ（無かったことにしない。画面に「読み込めませんでした」と出す） */
       failed?: string[];
+      /** 市区町村ごとのデータの有無と時点（data/zoning-status.json）を読み込めなかった（都市計画は出す。注だけ「読み込めませんでした」） */
+      stUnread?: true;
     };
 
 /** 地点の都市計画を読む（市区町村のデータの有無と時点も） */
@@ -59,13 +62,17 @@ export function useZoning(lat: number, lng: number, municipality: Municipality):
     let alive = true;
     Promise.all([
       zoningAt(lat, lng, pmtilesZoningSource),
-      import("@/lib/roadmap/data/zoning-status.json"),
+      // 市区町村ごとのデータの有無と時点（大きいので遅れて読む JS の塊）。読めなくても都市計画は出す（RES-06：塊が読めないだけで
+      // 都市計画全体が「読み込めませんでした」になっていた）。読めなければ少し待って読み直す
+      importRetry(() => import("@/lib/roadmap/data/zoning-status.json"))
+        .then((m) => m.default as Record<string, ZoningStatus>)
+        .catch(() => FAILED),
       // 盛土規制法・砂防指定地などの区域は読めなくても都市計画は出す（読めなかったことは覚えて、画面に出す）
       moridoAt(lat, lng, codes.split(",")[0], pmtilesMoridoSource).catch(() => FAILED),
       houreiAt(lat, lng, codes.split(",")[0], pmtilesHoureiSource).catch(() => FAILED),
       (async () => { const src = tochiSourceFor(codes.split(",")[0]); return src ? tochiAt(lat, lng, codes.split(",")[0], src) : null; })().catch(() => FAILED),
     ])
-      .then(([zoning, mod, moridoR, houreiR, tochiR]) => {
+      .then(([zoning, statusR, moridoR, houreiR, tochiR]) => {
         if (!alive) return;
         const failed = [moridoR === FAILED && "盛土規制法の区域", houreiR === FAILED && "砂防指定地・急傾斜地などの区域", tochiR === FAILED && "自然公園・農業振興地域・森林"].filter(
           (x): x is string => !!x,
@@ -73,14 +80,26 @@ export function useZoning(lat: number, lng: number, municipality: Municipality):
         const morido = moridoR === FAILED ? null : moridoR;
         const hourei = houreiR === FAILED ? null : houreiR;
         const tochi = tochiR === FAILED ? null : tochiR;
-        const st = statusFor(codes.split(","), mod.default as Record<string, ZoningStatus>);
+        const st = statusR === FAILED ? undefined : statusFor(codes.split(","), statusR);
         const iseki = isekiFor(municipality, lat, lng);
         const suido = suidoFor(municipality, lat, lng);
         const utilities = utilitiesFor(municipality);
         setState({
           key,
           value: zoning
-            ? { status: "ok", zoning, st, morido: morido ?? undefined, hourei: hourei ?? undefined, tochi: tochi ?? undefined, iseki, suido, utilities, ...(failed.length ? { failed } : {}) }
+            ? {
+                status: "ok",
+                zoning,
+                st,
+                morido: morido ?? undefined,
+                hourei: hourei ?? undefined,
+                tochi: tochi ?? undefined,
+                iseki,
+                suido,
+                utilities,
+                ...(failed.length ? { failed } : {}),
+                ...(statusR === FAILED ? { stUnread: true as const } : {}),
+              }
             : { status: "error" },
         });
       })
@@ -244,7 +263,7 @@ export function ZoningDetail({ state, city, tabs, initial = 0 }: { state: Extrac
 }
 
 /** 都市計画の一覧と、データの時点・出典 */
-function ZoningPart({ state: { zoning, st }, city }: { state: Extract<ZoningState, { status: "ok" }>; city: string }) {
+function ZoningPart({ state: { zoning, st, stUnread }, city }: { state: Extract<ZoningState, { status: "ok" }>; city: string }) {
   const rows = zoningRows(zoning, st);
   return (
     <div>
@@ -267,7 +286,10 @@ function ZoningPart({ state: { zoning, st }, city }: { state: Extract<ZoningStat
         lead={
           st
             ? `${st.city}のデータ（${st.asOf ? `${st.asOf}時点` : "時点の記載なし"}）。区域は概ねの位置です。最終確認は${city}の都市計画図で。`
-            : `${city}は国のデータに載っていません。${city}の都市計画の窓口で確かめてください。`
+            : stUnread
+              ? // 市区町村ごとのデータの有無と時点を読めなかった（「国のデータに載っていない」とは言わない）
+                `データの時点を読み込めませんでした（「データなし」の欄は、指定が無いとは限りません）。区域は概ねの位置です。最終確認は${city}の都市計画図で。`
+              : `${city}は国のデータに載っていません。${city}の都市計画の窓口で確かめてください。`
         }
         source={
           <a href="https://www.mlit.go.jp/toshi/tosiko/toshi_tosiko_tk_000087.html" target="_blank" rel="noreferrer" className="underline">

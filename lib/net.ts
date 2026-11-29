@@ -274,6 +274,27 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
   }
 }
 
+/**
+ * 遅れて読む JS の塊（import()。補助のデータ・画面の部品）を読む。読めなければ、データの読み込みと同じ間（約 0.6 秒・1.8 秒・5 秒）を
+ * あけて読み直し、オフラインの間は回数を使わずにつながるまで待つ（Next.js の読み込みは、失敗した塊を覚えないので、読み直せば読める）。
+ * それでも読めなければ失敗（呼ぶ側で、その部分だけ「読めなかった」にする）
+ */
+export async function importRetry<T>(load: () => Promise<T>, retries = 3): Promise<T> {
+  for (let tries = 0; ; ) {
+    try {
+      return await load();
+    } catch (e) {
+      if (isOffline()) {
+        await waitOnline();
+        continue;
+      }
+      if (tries >= retries) throw e;
+      await sleep(WAITS[Math.min(tries, WAITS.length - 1)] * (0.5 + Math.random()));
+      tries++;
+    }
+  }
+}
+
 /** 読んだ応答（ok か accept の状態）。本文の途中の失敗は読み直さないので、本文まで読み直したいときは netRead を使う */
 export function netFetch(url: string, o: NetOptions): Promise<Response> {
   return request(url, o) as Promise<Response>;

@@ -83,6 +83,17 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.failed).toEqual(["都市計画・法令", "ハザード"]);
   });
 
+  it("市区町村ごとのデータの有無と時点を読めなかったとき：「用途地域が国のデータに無い」と言わず、読めなかったことを要確認にする", () => {
+    // 用途地域が見つからない地点（データの有無が分からない）
+    const noYouto: Zoning = { ...zoning, youto: [] };
+    const known = triageOf(loaded({ zoning: { status: "ok", zoning: noYouto, st: { ...st, layers: { ...st.layers, youto: 0 } } } }));
+    expect(known.issues.some((i) => i.id === "youto-nodata")).toBe(true);
+    const t = triageOf(loaded({ zoning: { status: "ok", zoning: noYouto, stUnread: true } }));
+    expect(t.issues.some((i) => i.id === "youto-nodata")).toBe(false);
+    expect(t.issues.find((i) => i.id === "zoning-status-unread")).toMatchObject({ level: "check", title: "都市計画のデータの時点を読めなかった" });
+    expect(t.failed).toEqual(["都市計画（データの時点）"]);
+  });
+
   it("ハザードの1つの種類だけ読めなかったとき：要注意から消えたことを「問題なし」にせず、要確認と読めなかったデータに入れる", () => {
     // 洪水の区域の中の地点で、洪水だけ読めなかった（浸水継続時間・家屋倒壊は洪水の区域で読むので読んでいない）
     const partial: HazardReport = { ...report, flood: { status: "error" }, kaoku: undefined, keizoku: undefined };

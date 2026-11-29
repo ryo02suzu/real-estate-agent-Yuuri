@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NetError, netErrorOf, netFetch, netJson, SOURCE } from "./net";
+import { importRetry, NetError, netErrorOf, netFetch, netJson, SOURCE } from "./net";
 
 const URL_ = "https://example.test/data.json";
 const res = (status: number, body = "", headers: Record<string, string> = {}) => new Response(NULL.has(status) ? null : body, { status, headers });
@@ -237,6 +237,34 @@ describe("止める合図（新しい検索に置き換わったとき）", () =
     ac.abort();
     expect(((await p) as Error).name).toBe("AbortError");
     expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("遅れて読む JS の塊（import()）", () => {
+  it("読めなければ同じ間をあけて読み直す（Next.js は失敗した塊を覚えない）。それでも読めなければ失敗", async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error("ChunkLoadError")).mockRejectedValueOnce(new Error("ChunkLoadError")).mockResolvedValueOnce({ default: 1 });
+    const p = importRetry(load);
+    await vi.advanceTimersByTimeAsync(600 + 1800);
+    await expect(p).resolves.toEqual({ default: 1 });
+    const never = vi.fn(async () => Promise.reject(new Error("ChunkLoadError")));
+    const q = importRetry(never).catch((e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(600 + 1800 + 5000);
+    expect(await q).toBe("ChunkLoadError");
+    expect(never).toHaveBeenCalledTimes(4);
+  });
+
+  it("オフラインの間は回数を使わずに、つながるのを待つ", async () => {
+    const nav = { onLine: false };
+    vi.stubGlobal("navigator", nav);
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    const load = vi.fn(async () => (nav.onLine ? { default: 2 } : Promise.reject(new Error("ChunkLoadError"))));
+    const p = importRetry(load, 0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(load).toHaveBeenCalledTimes(1);
+    nav.onLine = true;
+    win.dispatchEvent(new Event("online"));
+    await expect(p).resolves.toEqual({ default: 2 });
   });
 });
 

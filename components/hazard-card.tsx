@@ -31,6 +31,7 @@ import { AlertIcon, ChevronRightIcon, ExternalIcon, HazardIcon, MapIcon } from "
 import { Notes } from "./notes";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
+import { importRetry } from "@/lib/net";
 
 export type HazardState =
   | { status: "loading" }
@@ -41,6 +42,8 @@ export type HazardState =
       elevation: Elevation | null;
       /** 市区町村のハザードマップのページ */
       maps: HazardMaps;
+      /** 市区町村のハザードマップのページの一覧（data/hazard-maps.json）を読み込めなかった（「登録が無い」とは言わない） */
+      mapsUnread?: true;
       /** わがまちハザードマップ（国の一覧）を開く市区町村コード */
       muniCd: string;
       /** 重ねるハザードマップで物件の場所に開く、大規模盛土造成地・液状化の発生傾向の地図 */
@@ -60,14 +63,21 @@ export function useHazard(lat: number, lng: number, municipality: Municipality):
       // タイルごとの読み直しは lib/net.ts がする（応答なし・混雑のとき、少し待って読み直す）
       hazardAt(lat, lng, browserTileFetcher),
       elevationAt(lat, lng, browserTileFetcher).catch(() => null),
-      import("@/lib/roadmap/data/hazard-maps.json").then((m) => m.default as HazardMapIndex).catch(() => undefined),
+      // 市区町村のハザードマップのページの一覧（大きいので遅れて読む JS の塊）。読めなければ少し待って読み直す。それでも読めなくても
+      // 災害リスクは出す（一覧の欄だけ「読み込めませんでした」）
+      importRetry(() => import("@/lib/roadmap/data/hazard-maps.json"))
+        .then((m) => m.default as HazardMapIndex)
+        .catch(() => undefined),
     ])
       .then(([report, elevation, index]) => {
         if (!alive) return;
         const read = HAZARD_KINDS.filter((k) => report[k]);
         // どの種類も読めなかったときは「読み込めませんでした」
         if (read.length > 0 && read.every((k) => report[k]?.status === "error")) return setState({ key, value: { status: "error" } });
-        setState({ key, value: { status: "ok", report, elevation, maps: index ? hazardMapsFor(list, index) : {}, muniCd: list[0], ground: groundMaps(lat, lng) } });
+        setState({
+          key,
+          value: { status: "ok", report, elevation, maps: index ? hazardMapsFor(list, index) : {}, ...(index ? {} : { mapsUnread: true as const }), muniCd: list[0], ground: groundMaps(lat, lng) },
+        });
       })
       .catch(() => alive && setState({ key, value: { status: "error" } }));
     return () => {
@@ -254,7 +264,13 @@ export function HazardDetail({ state, city, onShowMap }: { state: Extract<Hazard
             </a>
           </li>
         </ul>
-        {groups.length === 0 && <p className="mt-1 text-[10.5px] text-muted">国の一覧に{city}のページの登録がありません。{city}の防災の窓口で確認してください。</p>}
+        {groups.length === 0 &&
+          (state.mapsUnread ? (
+            // 一覧を読めなかった（登録が無いとは言わない）
+            <p className="mt-1 text-[10.5px] text-muted">市区町村のハザードマップのページの一覧を読み込めませんでした。わがまちハザードマップ（国の一覧）から開いてください。</p>
+          ) : (
+            <p className="mt-1 text-[10.5px] text-muted">国の一覧に{city}のページの登録がありません。{city}の防災の窓口で確認してください。</p>
+          ))}
         {/* 地盤（大規模盛土造成地・液状化）は読み取らず、国の重ねるハザードマップを物件の場所で開く */}
         <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line/70 pt-1.5 text-[13px] leading-[1.6] dense:mt-1 dense:pt-1">
           <span className="text-[12px] text-muted" title={GROUND_NOTE}>

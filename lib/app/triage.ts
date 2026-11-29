@@ -31,7 +31,8 @@ export type State<T> = { status: "loading" } | { status: "error" } | { status: "
 
 export type TriageInput = {
   result: Ok;
-  zoning: State<{ zoning: Zoning; st?: ZoningStatus; morido?: Morido; hourei?: Hourei; tochi?: Tochi }>;
+  /** stUnread：市区町村ごとのデータの有無と時点を読み込めなかった（「国のデータに無い」とは言わない） */
+  zoning: State<{ zoning: Zoning; st?: ZoningStatus; morido?: Morido; hourei?: Hourei; tochi?: Tochi; stUnread?: true }>;
   /**
    * kind：どうやって決めた筆か。neighbors：隣の筆の地番（登記の地番）。approximate：町の中心なので筆を探していない。
    * accepted：地図で選んだ地点の筆で、利用者が「この筆で進める」を押した（隣地のとても多い筆でも物件の筆として扱う）
@@ -627,8 +628,20 @@ export function triageOf(input: TriageInput): Triage {
     issues.push(...roadIssues(input.roads.roads));
     if (!input.roads.roads.length && result.municipality.coverage !== "none") issues.push({ id: "road-none", level: "check", topic: "road", title: "50m以内に道路種別のデータが無い", detail: "市の地図データに、物件のまわりの道路の種別が入っていません。地図を直接見るか、窓口で確かめます。", confirm: "市の地図・建築指導の窓口で" });
   } else if (input.roads.status === "error") issues.push({ id: "road-error", level: "check", topic: "road", title: "道路種別のデータを読めなかった", detail: "市の地図データを読み込めませんでした。市の地図を直接開いて確かめてください。" });
-  if (input.zoning.status === "ok") issues.push(...zoningIssues(result, input.zoning.zoning, input.zoning.st, input.zoning.morido, input.zoning.hourei, input.zoning.tochi, input.ratioRef));
-  else if (input.zoning.status === "error") issues.push({ id: "zoning-error", level: "check", topic: "zoning", title: "都市計画のデータを読めなかった", detail: "用途地域・建ぺい率・容積率・防火地域などを読み込めませんでした。市の都市計画図で確かめてください。", confirm: "市の都市計画図で" });
+  if (input.zoning.status === "ok") {
+    const zi = zoningIssues(result, input.zoning.zoning, input.zoning.st, input.zoning.morido, input.zoning.hourei, input.zoning.tochi, input.ratioRef);
+    // データの有無を読めなかったときは「用途地域が国のデータに無い」と言わず、読めなかったことを要確認にする
+    issues.push(...(input.zoning.stUnread ? zi.filter((i) => i.id !== "youto-nodata") : zi));
+    if (input.zoning.stUnread)
+      issues.push({
+        id: "zoning-status-unread",
+        level: "check",
+        topic: "zoning",
+        title: "都市計画のデータの時点を読めなかった",
+        detail: "市区町村ごとのデータの有無と時点を読み込めませんでした。「データなし」の欄は、指定が無いとは限りません。市の都市計画図で確かめてください。",
+        confirm: "市の都市計画図で",
+      });
+  } else if (input.zoning.status === "error") issues.push({ id: "zoning-error", level: "check", topic: "zoning", title: "都市計画のデータを読めなかった", detail: "用途地域・建ぺい率・容積率・防火地域などを読み込めませんでした。市の都市計画図で確かめてください。", confirm: "市の都市計画図で" });
   // 一部の種類を読み込めなかったときは、その種類を区域の外とは言わず要確認にする（要注意の数が減ったのを「問題なし」と読ませない）
   const hazardFailed = input.hazard.status === "ok" ? failedHazardNames(input.hazard.report) : [];
   if (input.hazard.status === "ok") {
@@ -654,7 +667,13 @@ export function triageOf(input: TriageInput): Triage {
   const pending = PENDING_LABELS.filter(([k]) => (input[k] as { status?: string } | undefined)?.status === "loading").map(([, l]) => l);
   // 一部の種類だけ読めなかったハザードも、読めなかったデータに入れる（コピー・印刷・下書き・Excel に出る）
   const failed = PENDING_LABELS.flatMap(([k, l]) =>
-    (input[k] as { status?: string } | undefined)?.status === "error" ? [l] : k === "hazard" && hazardFailed.length ? [`ハザード（${hazardFailed.join("・")}）`] : [],
+    (input[k] as { status?: string } | undefined)?.status === "error"
+      ? [l]
+      : k === "hazard" && hazardFailed.length
+        ? [`ハザード（${hazardFailed.join("・")}）`]
+        : k === "zoning" && input.zoning.status === "ok" && input.zoning.stUnread
+          ? ["都市計画（データの時点）"]
+          : [],
   );
   const warns = issues.filter((i) => i.level === "warn").length;
   const checks = issues.length - warns;
