@@ -172,13 +172,16 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     for (const r of zr) {
       if (["区域", "用途地域", "建ぺい率・容積率", "防火・準防火", "高度地区"].includes(r.label) && !full) continue;
       if (!full && !r.warn) continue;
-      items.push({ label: r.label, text: half(r.value), tone: r.warn ? "warn" : r.value === "データなし" ? "check" : undefined });
+      // 都市計画道路・用途地域の境目は近いだけ（データの位置の誤差の内）なので、要注意（▲）ではなく要確認（要注意点と同じ分け方）
+      const near = r.label === "都市計画道路" || r.label === "用途地域の境目";
+      items.push({ label: r.label, text: half(r.value), tone: near ? "check" : r.warn ? "warn" : r.value === "データなし" ? "check" : undefined });
     }
     if (zoning.st?.asOf && full) items.push({ label: "データの時点", text: `${zoning.st.city}：${zoning.st.asOf}` });
     if (zoning.morido) {
       const line = moridoLine(zoning.morido);
       const inArea = !/区域外/.test(line);
-      if (full || inArea) items.push({ label: "盛土規制法", text: line, tone: inArea ? "warn" : undefined });
+      // 盛土規制法の区域は広い範囲の一律の指定なので要確認（要注意点と同じ分け方）
+      if (full || inArea) items.push({ label: "盛土規制法", text: line, tone: inArea ? "check" : undefined });
     }
     if (zoning.hourei) {
       const inArea = zoning.hourei.hits.length > 0;

@@ -78,6 +78,18 @@ describe("法令・規制の一般的なルールの目安", () => {
     expect(notes.find((n) => n.title === "法22条区域かの確認")!.body).toContain("指定はありません");
   });
 
+  it("計画道路・用途地域の境目（近いだけ）と盛土規制法の区域（広く一律の指定）は、要注意の数に入れない（並びは今までどおり。2026-11-29）", () => {
+    const notes = buildingNotes({
+      zoning: zoning({ youto: [{ name: "商業地域", code: 10, bcr: 80, far: 400 }], road: 23.6, youtoNear: [{ name: "商業地域", code: 10, distance: 8.2, bcr: 80, far: 500 }], others: [{ layer: "chikukei", label: "地区計画", name: "〇〇地区" }] }),
+      morido: { area: { kind: "宅地造成等工事規制区域", pref: "13" } as never, authority: "東京都" },
+    });
+    const by = Object.fromEntries(notes.map((n) => [n.title, n]));
+    expect(notes.slice(0, 4).map((n) => n.title)).toEqual(["都市計画道路が近い", "建ぺい率・容積率の境目", "地区計画の区域", "宅地造成等工事規制区域"]);
+    expect(notes.filter((n) => n.warn).map((n) => n.title)).toEqual(["地区計画の区域"]);
+    expect(by["都市計画道路が近い"].body).toBe("都市計画道路の中心線まで約24m（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要ります（都市計画法53条）。計画線の位置と事業の段階は都市計画の担当で確認してください。");
+    expect(by["建ぺい率・容積率の境目"].body).toBe("約8m先は商業地域（80%・500%）で、この地点（80%・400%）と数値が違います。敷地がまたがると、面積の割合で建ぺい率・容積率が決まります。");
+  });
+
   it("「都市計画区域の外」は、その市の都市計画区域のデータがあるか、区域が無いと分かっている町村のときだけ言う", () => {
     const empty = zoning({ tokei: false });
     const title = (n: ReturnType<typeof buildingNotes>) => n.map((x) => x.title);

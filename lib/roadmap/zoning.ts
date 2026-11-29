@@ -211,6 +211,22 @@ export function noYoutoSummary(z: Zoning, st: ZoningStatus | undefined): string 
   return zoningArea(z, st) === "データなし" ? "データなし" : "用途地域の指定なし";
 }
 
+/** 近くの別の用途地域の一言（「約8m先は商業地域（80%・500%）」。数値がデータに無ければ名前だけ） */
+export function youtoNearText(near: Youto & { distance: number }): string {
+  const r = near.bcr || near.far ? `（${near.bcr ?? "―"}%・${near.far ?? "―"}%）` : "";
+  return `約${Math.max(1, Math.round(near.distance))}m先は${near.name}${r}`;
+}
+
+/**
+ * 用途地域の境目が近いときの題と一言（要注意点・建築時の注意点）。同じ用途地域で数値だけ違う境目（商業地域の 80%・400% と
+ * 80%・500%）は「建ぺい率・容積率の境目」と言う（前は「商業地域に変わります」と、同じ地域に変わるように書いていた）
+ */
+export function youtoBorder(y: Youto | undefined, near: Youto & { distance: number }): { title: string; text: string } {
+  if (!y || y.name !== near.name) return { title: "用途地域の境目", text: `${youtoNearText(near)}です。` };
+  const here = y.bcr || y.far ? `（${y.bcr ?? "―"}%・${y.far ?? "―"}%）` : "";
+  return { title: "建ぺい率・容積率の境目", text: `${youtoNearText(near)}で、この地点${here}と数値が違います。` };
+}
+
 /** 画面に出す行（区域・用途地域・建ぺい率と容積率・防火・高度地区・地区計画・そのほか・都市計画道路・用途地域の境目） */
 export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[] {
   const none = (l: ZoningLayer) => noneLabel(st, l);
@@ -263,10 +279,9 @@ export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[]
   }
   const near = z.youtoNear[0];
   if (near) {
-    const r = near.bcr || near.far ? `（${near.bcr ?? "―"}%・${near.far ?? "―"}%）` : "";
     rows.push({
       label: "用途地域の境目",
-      value: `約${Math.max(1, Math.round(near.distance))}m先は${near.name}${r}`,
+      value: youtoNearText(near),
       sub: "敷地がまたがるときは市の窓口で確認",
       warn: true,
       color: YOUTO_COLORS[near.code],

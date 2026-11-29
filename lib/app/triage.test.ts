@@ -51,18 +51,19 @@ describe("要注意点（問題になりそうな所）", () => {
   it("データで見つかった制限・危険を要注意、確かめないと分からない所を要確認にして、要注意を先に並べる", () => {
     const t = triageOf(loaded());
     const ids = t.issues.map((i) => `${i.level}:${i.id}`);
+    // 防火地域は区域の建物に一律にかかる決まりなので要確認（2026-11-29。D9）
     expect(ids).toEqual([
       "warn:road-2kou",
       "warn:chikukei",
-      "warn:bouka",
       "warn:hazard-flood",
       "warn:liq",
       "warn:old-building",
+      "check:bouka",
       "check:koudoti",
       "check:hazard-naisui-nodata",
       "check:hazard-tsunami-near",
     ]);
-    expect(t.headline).toBe("要注意 6件・要確認 3件");
+    expect(t.headline).toBe("要注意 5件・要確認 4件");
     expect(t.pending).toEqual([]);
     expect(t.issues[0].detail).toContain("セットバック");
     expect(t.issues.find((i) => i.id === "hazard-flood")!.title).toBe("洪水の浸水想定区域（0.5〜3m）");
@@ -106,7 +107,7 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.failed).toEqual(["ハザード（洪水）"]);
     // 要確認の数に入り、コピーの文にも読めなかったデータとして出る
     // 読めなかったデータがあるときは、その数を見出しに添える
-    expect(t.headline).toBe("要注意 5件・要確認 4件（読み込めず 1件）");
+    expect(t.headline).toBe("要注意 4件・要確認 5件（読み込めず 1件）");
     const lines = triageLines(t);
     expect(lines).toContain("・ハザードの一部（洪水）を読めなかった（市区町村のハザードマップで）");
     expect(lines).toContain("・読めなかったデータ：ハザード（洪水）（読み直してから、作り直してください）");
@@ -210,7 +211,7 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(triageOf(loaded()).issues.find((x) => x.id === "overlap")).toBeUndefined();
   });
 
-  it("市街化調整区域・農用地区域・盛土規制区域は要注意で、確かめる先を添える", () => {
+  it("市街化調整区域・農用地区域は要注意、盛土規制法の区域（広い範囲の一律の指定）は要確認で、確かめる先を添える", () => {
     const t = triageOf(
       loaded({
         zoning: {
@@ -226,7 +227,47 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(by.senbiki.level).toBe("warn");
     expect(by.senbiki.confirm).toContain("開発許可");
     expect(by.morido.title).toBe("宅地造成等工事規制区域");
+    expect(by.morido.level).toBe("check");
+    expect(by.agri.level).toBe("warn");
     expect(by.agri.confirm).toBe("渋谷区の農業委員会で");
+  });
+});
+
+describe("要注意と要確認の分け方（2026-11-29。D9）", () => {
+  const zoned = (over: Partial<Zoning>) => triageOf(loaded({ zoning: { status: "ok", zoning: { ...zoning, ...over }, st } }));
+  it("都市計画道路が近いのは要確認。整備済みの道路も含むと書き、「収用」と言わない", () => {
+    const i = zoned({ road: 23.6 }).issues.find((x) => x.id === "plan-road")!;
+    expect(i.level).toBe("check");
+    expect(i.detail).toBe("中心線まで約24m（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要ります（都市計画法53条）。");
+    expect(i.detail).not.toContain("収用");
+  });
+  it("同じ用途地域で数値だけ違う境目は「建ぺい率・容積率の境目」と、両方の数値を書く（要確認）", () => {
+    const i = zoned({ youto: [{ name: "商業地域", code: 9, bcr: 80, far: 400 }], youtoNear: [{ name: "商業地域", code: 9, bcr: 80, far: 500, distance: 8.2 }] }).issues.find((x) => x.id === "youto-near")!;
+    expect(i).toMatchObject({ level: "check", title: "建ぺい率・容積率の境目が近い" });
+    expect(i.detail).toBe("約8m先は商業地域（80%・500%）で、この地点（80%・400%）と数値が違います。敷地がまたがると、面積の割合で建ぺい率・容積率が決まります。");
+    expect(i.detail).not.toContain("に変わります");
+  });
+  it("別の用途地域の境目は「用途地域の境目」と、相手の数値を書く（要確認）", () => {
+    const i = zoned({ youto: [{ name: "近隣商業地域", code: 8, bcr: 80, far: 300 }], youtoNear: [{ name: "第１種住居地域", code: 5, bcr: 60, far: 200, distance: 3.1 }] }).issues.find((x) => x.id === "youto-near")!;
+    expect(i).toMatchObject({ level: "check", title: "用途地域の境目が近い" });
+    expect(i.detail).toBe("約3m先は第１種住居地域（60%・200%）です。敷地がまたがると、面積の割合で建ぺい率・容積率が決まります。");
+  });
+  it("防火地域は要確認。耐火・準耐火の決まりを書き、「建築費に効きます」と言わない", () => {
+    const i = triageOf(loaded()).issues.find((x) => x.id === "bouka")!;
+    expect(i).toMatchObject({ level: "check", confirm: "市の都市計画図で" });
+    expect(i.detail).toBe("階数3以上か延べ面積100㎡超の建物は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。");
+  });
+  it("本当の注意は要注意のまま（市街化調整区域・2項道路・土砂災害の区域・浸水0.5m以上）", () => {
+    const dosha = HAZARDS.dosha.layers[0];
+    const t = triageOf(
+      loaded({
+        zoning: { status: "ok", zoning: { ...zoning, senbiki: "市街化調整区域", road: 10, youtoNear: [{ name: "第１種住居地域", code: 5, distance: 3 }] }, st, morido: { area: { kind: "特定盛土等規制区域", pref: "13" } as never, authority: "東京都" } },
+        hazard: { status: "ok", report: { ...report, dosha: { status: "ok", hits: [{ layer: dosha, at: dosha.classes[2] }] } }, maps: {}, muniCd: "13113" },
+      }),
+    );
+    const level = (id: string) => t.issues.find((i) => i.id === id)?.level;
+    expect(["senbiki", "road-2kou", "hazard-dosha", "hazard-flood"].map(level)).toEqual(["warn", "warn", "warn", "warn"]);
+    expect(["plan-road", "youto-near", "bouka", "morido"].map(level)).toEqual(["check", "check", "check", "check"]);
   });
 });
 
@@ -274,7 +315,7 @@ describe("次にやること", () => {
   it("共有・印刷の行：要注意は▲、要確認は・、やることは済んだものに☑", () => {
     const t = triageOf(loaded());
     const lines = triageLines(t, new Set(["touki"]));
-    expect(lines[0]).toBe("【要注意点】要注意 6件・要確認 3件");
+    expect(lines[0]).toBe("【要注意点】要注意 5件・要確認 4件");
     expect(lines[1]).toBe("▲前面道路が2項道路（幅4m未満）の可能性（セットバックの位置・距離と中心線の確定を窓口で）");
     expect(lines).toContain("□前面道路の種別と幅員を確かめる：渋谷区 都市整備部 建築課 調査係 03-3463-2734");
     expect(lines).toContain("☑謄本・公図を取る：法務局（登記情報提供サービスでも可）");

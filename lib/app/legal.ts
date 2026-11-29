@@ -5,7 +5,7 @@ import { houreiGroups, type Hourei } from "../roadmap/hourei";
 import type { Morido } from "../roadmap/morido";
 import type { NearbyRoad } from "../roadmap/road-read";
 import type { Tochi } from "../roadmap/tochi";
-import type { Zoning, ZoningStatus } from "../roadmap/zoning";
+import { youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 
 export type ZoneGroup = "low" | "midHigh" | "res" | "nearCom" | "com" | "semiInd" | "ind" | "indOnly" | "none";
 
@@ -88,7 +88,10 @@ export type NoteInput = {
 
 const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
 
-/** 建築時の注意点。区域の指定・計画道路などの注意を先に、防火・容積率・高さのルールをあとに並べる */
+/**
+ * 建築時の注意点。区域の指定・計画道路などの注意を先に、防火・容積率・高さのルールをあとに並べる。warn（要注意の数に入る）は、
+ * 要注意点（lib/app/triage.ts）と同じ分け方：計画道路・用途地域の境目（近いだけ）と盛土規制法の区域（広く一律の指定）は入れない
+ */
 export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, roads, buildingYear }: NoteInput): Note[] {
   const y = z.youto[0];
   const g = zoneGroup(y?.name);
@@ -99,14 +102,19 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, r
     warn.push({ icon: "warn", title: "市街化調整区域", body: "市街化を抑える区域です。原則として、開発や建築に都道府県・市の許可が必要です（都市計画法）。", warn: true });
   if (!z.tokei && !z.jyuntoshi && y === undefined && (outside || st?.layers.tokei === 1))
     warn.push({ icon: "plan", title: "都市計画区域の外", body: "都市計画区域の外では、接道義務（建築基準法43条）や用途地域の制限は原則かかりません。区域は市で確認してください。" });
+  // 計画線（都市計画施設の区域）の中に建てるには許可が要る（都市計画法53条1項。e-Gov で確認）
   if (z.road !== undefined)
-    warn.push({ icon: "road", title: "都市計画道路が近い", body: `都市計画道路の中心線まで${meters(z.road)}。計画線にかかる部分には建築の制限があります（都市計画法53条）。`, warn: true });
+    warn.push({ icon: "road", title: "都市計画道路が近い", body: `都市計画道路の中心線まで${meters(z.road)}（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要ります（都市計画法53条）。計画線の位置と事業の段階は都市計画の担当で確認してください。` });
+  // 敷地が 2 つの地域にまたがると、建ぺい率・容積率は面積の割合で決まる（建築基準法52条7項・53条2項。e-Gov で確認）
   const near = z.youtoNear[0];
-  if (near) warn.push({ icon: "warn", title: "用途地域の境目", body: `${meters(near.distance)}先で${near.name}に変わります。敷地がまたがると、面積の割合で制限が決まります。`, warn: true });
+  if (near) {
+    const b = youtoBorder(y, near);
+    warn.push({ icon: "warn", title: b.title, body: `${b.text}敷地がまたがると、面積の割合で建ぺい率・容積率が決まります。` });
+  }
   for (const p of z.others.filter((o) => o.layer === "chikukei"))
     warn.push({ icon: "plan", title: "地区計画の区域", body: `${p.name ? `「${p.name}」の` : ""}区域内です。用途・高さ・壁面の位置などに独自のルールがあることがあります（市の地区計画の図書で確認）。`, warn: true });
   if (morido?.area)
-    warn.push({ icon: "warn", title: morido.area.kind, body: `盛土・切土などの工事に許可や届出が必要です（盛土規制法）。区域の指定は${morido.authority}が行います。`, warn: true });
+    warn.push({ icon: "warn", title: morido.area.kind, body: `盛土・切土などの工事に許可や届出が必要です（盛土規制法）。区域の指定は${morido.authority}が行います。` });
   for (const h of hourei ? houreiGroups(hourei.hits) : []) warn.push({ icon: "warn", title: h.kind, body: `${h.text}。工事や建築に許可・制限があります。`, warn: true });
   if (tochi?.park && tochi.park !== "普通地域") warn.push({ icon: "warn", title: `自然公園の${tochi.park}`, body: "建物の新築・増築などに許可が必要です（自然公園法）。", warn: true });
   if (tochi?.agri === "農用地区域") warn.push({ icon: "warn", title: "農用地区域", body: "農地以外にすること（転用）は原則できません（農振法）。", warn: true });
