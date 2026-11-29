@@ -185,6 +185,19 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(triageOf(loaded({ hazard: { status: "ok", report: { ...report, dosha: { status: "error" } }, maps: {}, muniCd: "13113", mapsUnread: true } })).failed).toEqual(["ハザード（土砂災害）", "市区町村のハザードマップのページの一覧"]);
   });
 
+  it("家屋倒壊等氾濫想定区域が近く（ほかの種類と同じ約10m以内）にあれば要確認（皆野町のような所。前は要注意点に出なかった）", () => {
+    const kaoku = HAZARDS.kaoku.layers[0];
+    const near: HazardReport = { ...report, kaoku: { status: "ok", hits: [{ layer: kaoku, near: { cls: kaoku.classes[0], distance: 2.2 } }] } };
+    const i = triageOf(loaded({ hazard: { status: "ok", report: near, maps: {}, muniCd: "13113" } })).issues.find((x) => x.id === "hazard-kaoku-near")!;
+    expect(i).toMatchObject({ level: "check", topic: "hazard", title: "家屋倒壊等氾濫想定区域が約2m先", confirm: "市区町村のハザードマップで" });
+    expect(i.detail).toBe("地点は区域の外ですが、約2m先に家屋倒壊等氾濫想定区域（氾濫流）があります。敷地の形や位置の誤差で区域に入ることがあります。");
+    // 区域の中なら要注意だけ（近くの行は出さない）
+    const inside: HazardReport = { ...report, kaoku: { status: "ok", hits: [{ layer: kaoku, at: kaoku.classes[0], near: { cls: kaoku.classes[0], distance: 2 } }] } };
+    const ids = triageOf(loaded({ hazard: { status: "ok", report: inside, maps: {}, muniCd: "13113" } })).issues.map((x) => `${x.level}:${x.id}`);
+    expect(ids).toContain("warn:hazard-kaoku");
+    expect(ids).not.toContain("check:hazard-kaoku-near");
+  });
+
   it("一部だけ読めなかったハザードの種類を読み直している間は、読み込み中に入れ、読めなかったとは言わない", () => {
     const rest: HazardReport = { ...report, flood: undefined, kaoku: undefined, keizoku: undefined };
     const t = triageOf(loaded({ hazard: { status: "ok", report: rest, maps: {}, muniCd: "13113", reading: ["flood"] } }));

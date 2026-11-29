@@ -238,6 +238,12 @@ function hazardIssues(report: HazardReport): Issue[] {
   const kaoku = ok("kaoku");
   if (kaoku?.hits.some((h) => h.at))
     out.push({ id: "hazard-kaoku", level: "warn", topic: "hazard", title: "家屋倒壊等氾濫想定区域", detail: "洪水のとき、家屋が倒壊・流失するおそれがある区域です（氾濫流・河岸侵食）。", confirm: "市区町村のハザードマップで" });
+  else {
+    // 近く（ほかの種類と同じ約10m以内）に区域があれば要確認（前は画面の印にだけ出て、要注意点・コピーに出なかった）
+    const near = kaoku?.hits.filter((h) => h.near).sort((a, b) => a.near!.distance - b.near!.distance)[0]?.near;
+    if (near)
+      out.push({ id: "hazard-kaoku-near", level: "check", topic: "hazard", title: `家屋倒壊等氾濫想定区域が${meters(near.distance)}先`, detail: `地点は区域の外ですが、${meters(near.distance)}先に家屋倒壊等氾濫想定区域（${near.cls.label}）があります。敷地の形や位置の誤差で区域に入ることがあります。`, confirm: "市区町村のハザードマップで" });
+  }
   const keizoku = ok("keizoku");
   const kz = keizoku?.hits.filter((h) => h.at).sort((a, b) => b.at!.rank - a.at!.rank)[0]?.at;
   if (kz && kz.rank >= 4) out.push({ id: "hazard-keizoku", level: "warn", topic: "hazard", title: `浸水継続時間 ${kz.label}`, detail: "洪水のとき、長く浸水が続くと想定されている地点です。", confirm: "市区町村のハザードマップで" });
