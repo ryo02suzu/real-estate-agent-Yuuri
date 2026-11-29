@@ -37,6 +37,9 @@ import { modelCredit, type Engine, type StageControls } from "./desk/stage-3d";
 import { DeskOpening } from "./desk/opening";
 import { BodyPortal, ToastView, useToast } from "./desk/ui";
 import { DiagSheet } from "./diag-sheet";
+import { LiveRegion } from "./live-region";
+import { displayAddress } from "./app/r-ui";
+import { announce, resultMessage } from "@/lib/app/announce";
 import { OFFLINE_NOTE, useOffline } from "./use-offline";
 import { composing } from "@/lib/app/ime";
 
@@ -172,6 +175,10 @@ export function DesktopShell({
   const vp = useViewport();
   // オフラインの間、読み込みはつながるまで待つ（lib/net.ts）ので、そのことを上の帯に出す（スマホと同じ一言）
   const offline = useOffline();
+  // 結果を出したら、画面読み上げに「〈住所〉の結果を出しました」（調べた失敗は上の帯の role=alert が言うので、ここでは言わない）
+  useEffect(() => {
+    if (shown) announce(resultMessage(displayAddress(shown.query)));
+  }, [shown]);
   const reduced = useReduced();
   const motion = useMotionSetting();
   const [mac] = useState(isMac);
@@ -403,6 +410,8 @@ export function DesktopShell({
       <div className="desk-ui">
         {/* ページの見出し（画面には出さない。前はホームの真ん中のカードにあった） */}
         <h1 className="sr-only">MICHILU：住所か地番から、物件のまわりの道路・法令・ハザードを地図と 3D で調べる</h1>
+        {/* 画面読み上げへのお知らせ（見えない。結果を出した・読めなかった・読み直した。lib/app/announce.ts） */}
+        <LiveRegion />
         <Topbar input={input} setInput={setInput} loading={loading} searching={searching} onSearch={onSearch} onPick={onPickAddress} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={onPickHistory} />
         <Rail
           open={overlay}

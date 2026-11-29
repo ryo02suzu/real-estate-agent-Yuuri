@@ -41,6 +41,7 @@ import { loadTown } from "../app/property-scene";
 import { RecordSheet } from "../app/record-sheet";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
+import { useLoadAnnouncer } from "@/lib/app/announce";
 import { RetryAllButton } from "../retry-button";
 import { DiagLink } from "../diag-sheet";
 import { Wait } from "../wait";
@@ -164,6 +165,8 @@ export function DeskProperty(props: Props) {
   const data = useProperty(result);
   // つながったとき・タブに戻ったときに、読めなかったものだけを読み直す（lib/app/reload.ts）
   useAutoRetry();
+  // 読み込みが落ち着いたら、読めなかった項目の数・読み直した結果を画面読み上げに言う（lib/app/announce.ts）
+  useLoadAnnouncer(data.triage.pending.length, data.triage.failed.length);
   const sender = useSender();
   const m = result.municipality;
   const pid = propertyIdOf(query, result);

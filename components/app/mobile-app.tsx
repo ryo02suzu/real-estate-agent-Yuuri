@@ -82,6 +82,8 @@ import { useAutoRetry } from "@/lib/app/reload";
 import { RetryAllButton } from "../retry-button";
 import { DiagSheet, useDiagOpen } from "../diag-sheet";
 import { checkBuild, notePart } from "@/lib/diag";
+import { announce, resultMessage, useLoadAnnouncer } from "@/lib/app/announce";
+import { LiveRegion } from "../live-region";
 import { placeDate, placeOf, plainPoint, unmovedPlace } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
@@ -272,6 +274,13 @@ export function MobileApp(props: MobileAppProps) {
   const [sheet, setSheet] = useState<AppSheet>(null);
   // 通信の診断のシート（メニューの上に重ねて開く。開いている間、メニューは Esc をシートに任せる）
   const diagOpen = useDiagOpen();
+  // 画面読み上げへのお知らせ（lib/app/announce.ts）：結果を出した・調べられなかった（スマホの一言の帯は読み上げの領域ではないので、ここで言う）
+  useEffect(() => {
+    if (shown) announce(resultMessage(displayAddress(shown.query)));
+  }, [shown]);
+  useEffect(() => {
+    if (error) announce(error);
+  }, [error]);
   const [picker, setPicker] = useState<{
     start?: { lat: number; lng: number };
     /** 現在地から開いたとき（青い点） */
@@ -973,6 +982,8 @@ export function MobileApp(props: MobileAppProps) {
       <LaunchIntro />
       {/* その日に最初に開いたときのオープニング「富士の目覚め」（映像。終わったら外れる。components/app/film-intro.tsx） */}
       <FilmIntro />
+      {/* 画面読み上げへのお知らせ（見えない。結果を出した・読めなかった・読み直した。lib/app/announce.ts） */}
+      <LiveRegion />
       {/* ホーム・お気に入り・書類・出力は画面いっぱいの写真（下のメニューの後ろまで） */}
       {showHome && <HomeBackdrop drift={motionOn} />}
       {page === "favorites" && (
@@ -1534,6 +1545,8 @@ function PropertyView({
   const data = useProperty(result);
   // つながったとき・タブに戻ったときに、読めなかったものだけを読み直す（lib/app/reload.ts）
   useAutoRetry();
+  // 読み込みが落ち着いたら、読めなかった項目の数・読み直した結果を画面読み上げに言う（lib/app/announce.ts）
+  useLoadAnnouncer(data.triage.pending.length, data.triage.failed.length);
   // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
   const pid = propertyIdOf(query, result);
   // 前回見ていた所（7日以内）：タブは戻す。シートは 30 分以内なら戻す（公式道路図・電話から戻ったとき）

@@ -13,6 +13,8 @@ import { SLOW } from "./load-state";
 
 /** 読み直しの回数（source → 回数） */
 const attempts = new Map<string, number>();
+/** 読み直した回数の合計（読み上げが「読み直しました」と言うかを決める。lib/app/announce.ts） */
+let generation = 0;
 /** 読めなかったもの（source → 読めなかったフックの数） */
 const failing = new Map<string, number>();
 const listeners = new Set<() => void>();
@@ -26,6 +28,7 @@ function subscribe(onChange: () => void): () => void {
 export function retry(...sources: string[]): void {
   if (!sources.length) return;
   for (const s of sources) attempts.set(s, (attempts.get(s) ?? 0) + 1);
+  generation++;
   for (const l of listeners) l();
 }
 
@@ -53,6 +56,11 @@ export function markFailed(source: string): () => void {
     if (n > 0) failing.set(source, n);
     else failing.delete(source);
   };
+}
+
+/** 読み直した回数の合計（「読み直す」・「読めなかった N 件を読み直す」・つながったとき・タブに戻ったときに増える） */
+export function useRetryCount(): number {
+  return useSyncExternalStore(subscribe, () => generation, () => 0);
 }
 
 /** フックの effect の key（地点など）に、読み直しの回数を足す。読み直していなければ base のまま（今までと同じ key） */

@@ -5,7 +5,8 @@
 // スマホは ≡ のメニューの「このアプリ」と、調査の状況の「読めなかった N 件を読み直す」の横から開く（openDiag）。枠は今あるシート
 // （components/sheet.tsx）、中の字と枠は要注意点のシート（components/triage-sheet.tsx）と同じ。出すのはデータの名前と置き場・結果だけで、
 // 調べた住所・座標・タイルの番号は出さない（残してもいない）。開いたかどうかはメモリの中だけ
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { announce } from "@/lib/app/announce";
 import { clock, diagEntries, diagEnv, diagRows, diagText, diagVersion, entryLine, msText, rowDetail, runProbes, siteProblemText, subscribeDiag, type ProbeResult } from "@/lib/diag";
 import { CopyIcon } from "./icons";
 import { ReloadPageButton, useSiteProblem } from "./retry-button";
@@ -60,10 +61,17 @@ function DiagBody() {
     try {
       lastProbes = { at: Date.now(), list: await runProbes() };
       setProbes(lastProbes);
+      // 画面読み上げに、終わったことと、つながらない所の数（lib/app/announce.ts）
+      const bad = lastProbes.list.filter((p) => p.bad).length;
+      announce(`接続テストが終わりました。${bad ? `つながらない所が ${bad} か所あります` : "どこもつながります"}`);
     } finally {
       setBusy(false);
     }
   };
+  // コピーしたことも言う（ボタンの字が「コピーしました」に変わるだけでは、読み上げに伝わらない）
+  useEffect(() => {
+    if (copy.done) announce("診断の内容をコピーしました");
+  }, [copy.done]);
   return (
     <div className="text-ink">
       <p className="text-[11px] leading-[1.6] text-muted">読み込めなかったときに、どこで止まったかを見る画面です。出すのはデータの名前と通信の結果だけで、調べた住所・場所は出しません。どこにも送らず、このタブを閉じると消えます。</p>
