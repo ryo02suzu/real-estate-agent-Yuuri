@@ -50,3 +50,18 @@ export function failText(what: string, e?: NetError): string {
   const cause = failCause(e);
   return `${what}を読み込めませんでした。${cause ? `${cause}。` : ""}`;
 }
+
+/** 1 行の欄（PC の概要の行など）の言い方：「読み込めず：〈わけ〉」（わけが言えなければ「読み込めませんでした」） */
+export function rowFailText(e?: NetError): string {
+  const cause = failCause(e);
+  return cause ? `${FAILED_CHIP}：${cause}` : "読み込めませんでした";
+}
+
+/** 読めなかったデータの一覧の名前（画面・コピー・印刷・書類で同じ） */
+export const UNREAD_LABEL = "読めなかったデータ";
+/** 読み込み中だった項目の一覧の名前（コピー・印刷・書類を作ったときに、まだ読み込み中だったもの） */
+export const PENDING_LABEL = "読み込み中だった項目";
+/** 画面の「読めなかったデータ」に添える一言（その場の「読み直す」で読み直せる） */
+export const UNREAD_SCREEN_NOTE = "「読み直す」で読み直せます";
+/** コピー・印刷・書類の「読めなかったデータ」「読み込み中だった項目」に添える一言（作ったあとでは読み直せない） */
+export const UNREAD_DOC_NOTE = "読み直してから、作り直してください";

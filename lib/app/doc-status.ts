@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 export type DocStatus = {
   /** 物件の鍵（lib/favorites.ts の favoriteKey） */
   key: string;
-  /** 「要注意 2件・要確認 5件」「確認中」（lib/app/triage.ts の headline） */
+  /** 「要注意 2件・要確認 5件」「読み込み中」（lib/app/triage.ts の headline） */
   headline: string;
   /** まだ読んでいるデータの名前 */
   pending: string[];

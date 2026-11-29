@@ -53,7 +53,7 @@ export function PoiList({ state }: { state: PoiState }) {
         <Wait state={state} text="周辺の施設を読み込んでいます…" />
       </p>
     );
-  if (state.status === "error") return <FailNote what="施設のデータ" source="around" className="py-2 text-[13px] leading-[1.6] text-muted" />;
+  if (state.status === "error") return <FailNote what="施設のデータ" source="around" error={state.error} className="py-2 text-[13px] leading-[1.6] text-muted" />;
   if (!state.pois.length) return <p className="py-2 text-[13px] text-muted">歩いて行ける範囲（約1.2km）に、データにある施設がありません。</p>;
   return (
     <div>

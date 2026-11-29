@@ -203,7 +203,7 @@ export function ParcelButton({
           label={withBuilding ? "地番・建物" : "地番"}
           onClick={() => setOpen(true)}
           disabled={info.status !== "ok"}
-          value={info.status !== "ok" ? "確認中…" : <TileChiban info={info} />}
+          value={info.status !== "ok" ? "読み込み中…" : <TileChiban info={info} />}
         />
       ) : (
       <button
@@ -265,7 +265,7 @@ export function ParcelCard({ info, chibanzu }: { info: ParcelInfo; chibanzu?: Ch
           <Wait state={info} text="筆を読み込んでいます…" />
         </p>
       ) : info.status === "error" ? (
-        <FailNote what="地番の地図データ" source="parcels" />
+        <FailNote what="地番の地図データ" source="parcels" error={info.error} />
       ) : info.status === "none" ? (
         <>
           <p className="mb-2 text-[12px] leading-[1.6] text-muted">

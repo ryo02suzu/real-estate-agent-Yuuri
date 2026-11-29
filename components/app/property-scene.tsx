@@ -485,7 +485,7 @@ export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, p
       const at = classAt(hazReport, hazard);
       const card = hazardCards(hazReport).find((x) => x.kind === hazard);
       const none = card?.tone === "none";
-      const state = at ? at.label : card?.chip === "区域外" ? "想定区域の外" : (card?.chip ?? "確認中");
+      const state = at ? at.label : card?.chip === "区域外" ? "想定区域の外" : (card?.chip ?? "読み込み中");
       labels.push({
         key: "haz",
         title: `${HAZARDS[hazard].short}　${state}`,

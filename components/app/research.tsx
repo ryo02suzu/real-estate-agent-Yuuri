@@ -21,7 +21,7 @@ function HalfCircle({ size, color }: { size: number; color: string }) {
   );
 }
 
-/** 状態の印（自動取得済み ✓、公式図を確認 ↗、確認済み ✓、一部確認 ◐、未確認 ○、読み込めず ↻、確認中は回る） */
+/** 状態の印（自動取得済み ✓、公式図を確認 ↗、確認済み ✓、一部確認 ◐、未確認 ○、読み込めず ↻、読み込み中は回る） */
 export function StatusIcon({ status, size = 14 }: { status: StatusKey | "loading"; size?: number }) {
   if (status === "loading") return <LoaderCircle size={size} strokeWidth={2} absoluteStrokeWidth className="animate-spin" color="#6b7890" />;
   const c = STATUS[status].color;

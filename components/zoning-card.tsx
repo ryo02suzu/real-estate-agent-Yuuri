@@ -26,6 +26,7 @@ import { Fact } from "./fact";
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
 import { Wait } from "./wait";
+import { failText, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -170,7 +171,7 @@ export function ZoningLine({ state, city, onOpen, tile }: { state: ZoningState; 
           disabled={state.status !== "ok"}
           value={
             state.status === "loading"
-              ? "確認中…"
+              ? "読み込み中…"
               : state.status === "error"
                 ? "読み込めませんでした"
                 : chips.map((c, i) => (
@@ -200,7 +201,11 @@ export function ZoningLine({ state, city, onOpen, tile }: { state: ZoningState; 
             <Wait state={state} />
           </span>
         )}
-        {state.status === "error" && <span className="truncate text-muted">データを読み込めませんでした</span>}
+        {state.status === "error" && (
+          <span className="truncate text-muted" title={failText("都市計画のデータ", state.error)}>
+            {rowFailText(state.error)}
+          </span>
+        )}
         {state.status === "ok" && (
           // 1行に収まる分だけ出す（入らない印は折り返して隠れる。全部は押して開く一覧で見る）
           <span className="flex h-[18px] min-w-0 flex-1 flex-wrap items-center gap-x-1 overflow-hidden">
@@ -241,7 +246,7 @@ export function ZoningCard({ state, city }: { state: ZoningState; city: string }
           <Wait state={state} text="都市計画のデータを読み込んでいます…" />
         </p>
       )}
-      {state.status === "error" && <FailNote what="都市計画のデータ" source="zoning" />}
+      {state.status === "error" && <FailNote what="都市計画のデータ" source="zoning" error={state.error} />}
       {state.status === "ok" && <ZoningDetail state={state} city={city} />}
     </section>
   );

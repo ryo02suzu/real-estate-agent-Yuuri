@@ -108,7 +108,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
                 <GFaint>{pendingText(zoning, undefined, offline)}</GFaint>
               )
             }
-            sub={bcr || far ? `建ぺい${bcr ?? "―"}・容積${far ?? "―"}` : z ? (z.senbiki ?? "都市計画で確認") : ""}
+            sub={bcr || far ? `建ぺい${bcr ?? "―"}・容積${far ?? "―"}` : z ? (z.senbiki ?? "区域は市町村で確認") : ""}
             onClick={() => go("law")}
             action={zoning.status === "error" && <RetryButton source="zoning" what="用途地域" tone="glass" />}
           />
@@ -152,8 +152,19 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
           />
           <GCell
             label="小学校区"
-            value={schools.status === "loading" ? <GFaint><Wait state={schools} /></GFaint> : school ? schoolLabel(school) : <GFaint>{schools.status === "error" ? "読み込めず" : "データなし"}</GFaint>}
-            sub={school ? (school.walk ? `徒歩${school.walk.minutes}分` : school.owner ? `${school.owner}立` : "小学校区") : schoolWhy ? schoolGapShort(schoolWhy, result.municipality.name) : ""}
+            value={
+              schools.status === "loading" ? (
+                <GFaint>
+                  <Wait state={schools} />
+                </GFaint>
+              ) : school ? (
+                schoolLabel(school)
+              ) : (
+                // 状態の字：読み込めず・国のデータなし（国のデータに無い市区町村）・該当なし（地点の区域がデータに無い）。利用条件で出せない市はデータなし
+                <GFaint>{schools.status === "error" ? "読み込めず" : schoolWhy === "absent" ? "国のデータなし" : schoolWhy === "outside" ? "該当なし" : "データなし"}</GFaint>
+              )
+            }
+            sub={school ? (school.walk ? `徒歩${school.walk.minutes}分` : school.owner ? `${school.owner}立` : "小学校区") : schoolWhy === "absent" || schoolWhy === "outside" ? "教育委員会で確認" : schoolWhy ? schoolGapShort(schoolWhy, result.municipality.name) : ""}
             onClick={schools.status === "ok" || schools.status === "none" ? () => open("schools") : undefined}
             action={schools.status === "error" && <RetryButton source="schools" what="学区" tone="glass" />}
           />
@@ -221,6 +232,8 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
   const warns = triage.issues.filter((i) => i.level === "warn");
   const checks = triage.issues.filter((i) => i.level === "check");
   const loading = triage.pending.length > 0 && !triage.issues.length;
+  // 読み込み中・読めなかったデータがあるときは、要注意が 0 でも「0」と言い切らない（「要注意 —」と、読めなかった数）
+  const unread = triage.pending.length + triage.failed.length > 0;
   const titles = triage.issues
     .slice(0, 2)
     .map((i) => i.title)
@@ -238,8 +251,11 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
               <b className="font-semibold">{WAIT}</b>
             ) : (
               <>
-                <b className="font-bold">{`要注意 ${warns.length}`}</b>
-                <span style={{ color: G.sub }}>・要確認 {checks.length}</span>
+                <b className="font-bold">{`要注意 ${!warns.length && unread ? "—" : warns.length}`}</b>
+                {/* 読めなかった数は要注意のすぐ横に（狭い画面で行の終わりが切れても見えるように） */}
+                <span style={{ color: G.sub }}>
+                  {triage.failed.length > 0 && `（読み込めず ${triage.failed.length}）`}・要確認 {checks.length}
+                </span>
               </>
             )}
           </span>

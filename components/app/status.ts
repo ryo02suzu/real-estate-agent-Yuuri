@@ -2,7 +2,7 @@
 // を決める。自動で取得した情報（データの読み込みの状態）と、あなたの確認の記録（lib/records.ts）は別で、記録があればそちらが勝つ
 // （全部の確認事項が済むまで「確認済み」にはならない）。次にやることの案内は、確認の手順と公式資料への入口だけ（判定はしない）
 import { hazardTotal } from "@/lib/app/hazard-level";
-import { WAIT_CHIP, waitText } from "@/lib/app/load-words";
+import { FAILED_CHIP, failText, WAIT_CHIP, waitText } from "@/lib/app/load-words";
 import { failedHazardNames } from "@/lib/roadmap/hazard";
 import { RECORD_ITEMS, topicProgress, type PropertyRecords, type RecordTopic } from "@/lib/records";
 import { chibanLabel, isLotChiban } from "@/lib/roadmap/parcel";
@@ -63,7 +63,7 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const offline = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
     const hint = offline ? "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
     if (roads.status === "loading") push("road", { status: "loading", chip: WAIT_CHIP, value: waitText(roads, offline, "市の道路データを読み込んでいます…"), hint });
-    else if (roads.status === "error") push("road", { status: "failed", chip: "読み込めず", value: "市の道路データを読めませんでした", hint: "再試行、または公式図で確認", retry: ["roads"] });
+    else if (roads.status === "error") push("road", { status: "failed", chip: FAILED_CHIP, value: failText("市の道路データ", roads.error), hint: "読み直すか、公式図で確認", retry: ["roads"] });
     else if (roads.status === "ok" && roads.roads[0]) {
       const r = roads.roads[0];
       push("road", { status: "auto", chip: "取得済み", value: `${r.direction}側・${roadShort(r.label)}${r.width ? `・幅員 約${r.width}` : ""}（市の地図データ）`, hint: "幅員・接道は現地と窓口で確認" });
@@ -75,7 +75,7 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const { zoning } = data;
     const hint = "都市計画図・窓口で確認";
     if (zoning.status === "loading") push("zoning", { status: "loading", chip: WAIT_CHIP, value: waitText(zoning, offline, "都市計画のデータを読み込んでいます…"), hint });
-    else if (zoning.status === "error") push("zoning", { status: "failed", chip: "読み込めず", value: "都市計画のデータを読めませんでした", hint: "再試行、または都市計画図で確認", retry: ["zoning"] });
+    else if (zoning.status === "error") push("zoning", { status: "failed", chip: FAILED_CHIP, value: failText("都市計画のデータ", zoning.error), hint: "読み直すか、都市計画図で確認", retry: ["zoning"] });
     else if (zoning.status === "ok") {
       const z = zoning.zoning;
       const y = z.youto[0];
@@ -97,9 +97,9 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const warn = issues.filter((i) => i.level === "warn").length;
     const hint = "区域の該当を担当課で確認 → 上下水道・ガスは台帳で";
     if (zoning.status === "loading") push("law", { status: "loading", chip: WAIT_CHIP, value: waitText(zoning, offline, "区域のデータを読み込んでいます…"), hint });
-    else if (zoning.status === "error") push("law", { status: "failed", chip: "読み込めず", value: "区域のデータを読めませんでした", hint: "再試行、または担当課で確認", retry: ["zoning"] });
+    else if (zoning.status === "error") push("law", { status: "failed", chip: FAILED_CHIP, value: failText("区域のデータ", zoning.error), hint: "読み直すか、担当課で確認", retry: ["zoning"] });
     else if (zoning.status === "ok" && zoning.failed?.length)
-      push("law", { status: "failed", chip: "一部読めず", value: `${zoning.failed.join("・")}のデータを読めませんでした${issues.length ? `。要注意 ${warn}・要確認 ${issues.length - warn}` : ""}`, hint: "再試行、または担当課で確認", retry: ["zoning"] });
+      push("law", { status: "failed", chip: "一部読めず", value: `${zoning.failed.join("・")}のデータを読み込めませんでした${issues.length ? `。要注意 ${warn}・要確認 ${issues.length - warn}` : ""}`, hint: "読み直すか、担当課で確認", retry: ["zoning"] });
     else push("law", { status: "auto", chip: "取得済み", value: issues.length ? `要注意 ${warn}・要確認 ${issues.length - warn}：${issues.slice(0, 2).map((i) => i.title).join("・")}` : "データで見つかった注意はありません", hint });
   }
   // ハザード
@@ -107,13 +107,13 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const { hazard } = data;
     const hint = `${m.name}のハザードマップで確認（重要事項説明はこちらで）`;
     if (hazard.status === "loading") push("hazard", { status: "loading", chip: WAIT_CHIP, value: waitText(hazard, offline, "国のハザードマップを読み込んでいます…"), hint });
-    else if (hazard.status === "error") push("hazard", { status: "failed", chip: "読み込めず", value: "国のハザードマップを読めませんでした", hint: "再試行、または市のハザードマップで確認", retry: ["hazard"] });
+    else if (hazard.status === "error") push("hazard", { status: "failed", chip: FAILED_CHIP, value: failText("国のハザードマップ", hazard.error), hint: "読み直すか、市のハザードマップで確認", retry: ["hazard"] });
     else if (hazard.status === "ok") {
       // 種類のどれかがまだ読めていなければ総合の目安は出ない（読み込み中。一部の種類を読み直している間も）
       const t = hazardTotal(hazard.report);
       // 種類のどれかを読み込めなかったときは「取得済み」と言わない（区域にかかる種類があっても）
       if (t && (t.tone === "none" || failedHazardNames(hazard.report).length))
-        push("hazard", { status: "failed", chip: "一部読めず", value: t.tone === "none" ? t.comment : `総合の目安：${t.level}。${t.comment}`, hint: "再試行、または市のハザードマップで確認", retry: ["hazard"] });
+        push("hazard", { status: "failed", chip: "一部読めず", value: t.tone === "none" ? t.comment : `総合の目安：${t.level}。${t.comment}`, hint: "読み直すか、市のハザードマップで確認", retry: ["hazard"] });
       else if (t) push("hazard", { status: "auto", chip: "取得済み", value: `総合の目安：${t.level}。${t.comment}`, hint });
       else push("hazard", { status: "loading", chip: WAIT_CHIP, value: waitText({ status: "loading" }, offline, "国のハザードマップを読み込んでいます…"), hint });
     } else push("hazard", { status: "unconfirmed", chip: "未確認", value: "国のデータなし", hint });
@@ -130,8 +130,8 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
       push("around", {
         status: "failed",
         chip: "読み込めず",
-        value: `${[stations.status === "error" && "駅", around.status === "error" && "施設"].filter(Boolean).join("・")}のデータを読めませんでした`,
-        hint: "再試行",
+        value: failText(`${[stations.status === "error" && "駅", around.status === "error" && "施設"].filter(Boolean).join("・")}のデータ`, stations.status === "error" ? stations.error : around.status === "error" ? around.error : undefined),
+        hint: "読み直すか、現地で確認",
         retry: [...(stations.status === "error" ? ["stations"] : []), ...(around.status === "error" ? ["around"] : [])],
       });
     else push("around", { status: "auto", chip: "取得済み", value: `${st ? `${st.name}駅${st.routed ? ` 徒歩${st.minutes}分` : ""}` : "近くに駅なし"}・施設 ${around.status === "ok" ? around.all.length : 0}件`, hint });
@@ -141,7 +141,7 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const { parcels } = data;
     const hint = "法務局の公図・登記で地番と面積を確認";
     if (parcels.status === "loading") push("parcel", { status: "loading", chip: WAIT_CHIP, value: waitText(parcels, offline, "登記所の地図データを読み込んでいます…"), hint });
-    else if (parcels.status === "error") push("parcel", { status: "failed", chip: "読み込めず", value: "地番の地図データを読めませんでした", hint: "再試行、または公図で確認", retry: ["parcels"] });
+    else if (parcels.status === "error") push("parcel", { status: "failed", chip: FAILED_CHIP, value: failText("地番の地図データ", parcels.error), hint: "読み直すか、公図で確認", retry: ["parcels"] });
     else if (parcels.status === "ok") push("parcel", parcelStatus(parcels));
     else push("parcel", { status: "unconfirmed", chip: "未確認", value: parcels.approximate ? "場所を直すと筆が出ます" : "この地点の筆が地図データにありません", hint });
   }

@@ -86,7 +86,7 @@ const confirmText = (c: string) => (/[でを]$/.test(c) ? `${c}確認` : c);
 function issueItems(triage: Triage, withNote: boolean): DocItem[] {
   const items: DocItem[] = triage.issues.length
     ? triage.issues.map((i) => ({ text: i.title, tone: i.level === "warn" ? "warn" : "check", note: withNote && i.confirm ? confirmText(i.confirm) : undefined }))
-    : [{ text: triage.pending.length ? `${triage.pending.join("・")}を確認中` : "データで見つかった注意はありません（下の「次にやること」は確かめてください）" }];
+    : [{ text: triage.pending.length ? `${triage.pending.join("・")}を読み込み中` : "データで見つかった注意はありません（下の「次にやること」は確かめてください）" }];
   if (triage.failed.length) items.push({ text: `読めなかったデータ：${triage.failed.join("・")}`, tone: "check" });
   return items;
 }

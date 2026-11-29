@@ -3,7 +3,9 @@
 // 読めなかったデータの「読み直す」（その項目だけを、この場で読み直す。lib/app/reload.ts）。形は今ある小さなボタンのもの：
 // paper は白いカード・シートの中（ハザードの表の「地図」と同じ形。PC・スマホ）、desk は PC の調査デスクの小さなボタン（app/desk.css の
 // .btn.small）、glass はスマホの暗いすりガラスの上（「隣の土地」の「すべて選ぶ」と同じ形）
+import { failText } from "@/lib/app/load-words";
 import { retry, retryFailed } from "@/lib/app/reload";
+import type { NetError } from "@/lib/net";
 
 /** 読み直すデータの種類 → 「〈何〉を読み込めませんでした」の〈何〉 */
 export const READ_WHAT: Record<string, string> = {
@@ -62,17 +64,31 @@ export function RetryButton({ source, what, tone = "paper", className }: { sourc
 }
 
 /**
- * 白いカード・シートの「〈何〉を読み込めませんでした。」と「読み直す」（PC のカード・スマホの白いシート）。
- * where は公式に確かめる先（「都市計画図で確認できます」）
+ * 白いカード・シートの「〈何〉を読み込めませんでした。〈わけ〉。〈確かめる先〉。」と「読み直す」（PC のカード・スマホの白いシート）。
+ * error は読めなかったわけ（lib/net.ts の NetError。lib/app/load-words.ts の言い方）、where は公式に確かめる先（「都市計画図で確認できます」）
  */
-export function FailNote({ what, source, where, className = "text-[12px] leading-[1.6] text-muted" }: { what: string; source: string | readonly string[]; where?: string; className?: string }) {
+export function FailNote({ what, source, error, where = WHERE[typeof source === "string" ? source : source[0]], className = "text-[12px] leading-[1.6] text-muted" }: { what: string; source: string | readonly string[]; error?: NetError; where?: string; className?: string }) {
   return (
     <p className={className}>
-      {what}を読み込めませんでした。{where ? `${where}。` : ""}
+      {failText(what, error)}
+      {where ? `${where}。` : ""}
       <RetryButton source={source} what={what} className="ml-1 align-middle" />
     </p>
   );
 }
+
+/** 読めなかったときに公式に確かめる先（データの種類ごと。無いものは読み直すだけ） */
+export const WHERE: Record<string, string> = {
+  zoning: "市区町村の都市計画図で確認できます",
+  parcels: "法務局の公図で確認できます",
+  hazard: "市区町村のハザードマップで確認できます",
+  building: "建築計画概要書・登記で確認できます",
+  schools: "市区町村の教育委員会で確認できます",
+  evac: "市区町村のハザードマップで確認できます",
+  liq: "市区町村のハザードマップで確認できます",
+  zousei: "市区町村の資料で確認できます",
+  rireki: "市区町村の資料で確認できます",
+};
 
 /** 読めなかったものだけを読み直す（「読めなかった N 件を読み直す」） */
 export function RetryAllButton({ count, tone = "paper", className }: { count: number; tone?: Tone; className?: string }) {

@@ -583,7 +583,7 @@ function MenuBody({
           </button>
           <button onClick={onHere} aria-busy={locating || undefined} aria-label="現在地で調べる（今いる場所のまわりの地図を開きます）" className="press flex items-center justify-center gap-[7px] rounded-full font-semibold" style={{ ...GLASS_BTN, height: 48, fontSize: 14.5, color: INK }}>
             {locating ? <LoaderCircle size={17} strokeWidth={2} absoluteStrokeWidth color={SKY_BLUE} className="animate-spin" /> : <LocateFixed size={17} strokeWidth={1.9} absoluteStrokeWidth color={SKY_BLUE} />}
-            {locating ? "位置を確認中…" : "現在地で調べる"}
+            {locating ? "現在地を読み込み中…" : "現在地で調べる"}
           </button>
         </div>
       </div>

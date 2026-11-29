@@ -208,7 +208,7 @@ function ReportBody({
                         <span className="size-[6px] rounded-full bg-[#ffcb6b]" />
                         要確認 {todo.checks}
                       </span>
-                      {todo.pending && <span className="text-white/60">確認中あり</span>}
+                      {todo.pending && <span className="text-white/60">読み込み中あり</span>}
                     </span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-white/70" />

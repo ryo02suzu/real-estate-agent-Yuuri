@@ -22,6 +22,7 @@ import { DOC_BODY, DOC_PANE } from "./doc-size";
 import { DocView, LetterView, PrintLetter, TextLetter } from "./doc-view";
 import { FaxCover, SendPanel, TemplateChips } from "./inquiry-send";
 import { TemplatesSheet } from "./template-editor";
+import { RetryAllButton } from "../retry-button";
 
 const NAVY = "#133664";
 const PRIMARY = "flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-light to-brand py-2.5 text-[14px] font-bold text-white shadow-soft dense:py-2";
@@ -275,7 +276,12 @@ export function MemoSheet({ open, onClose, pending, failed, records, photos = 0,
           ) : (
             <li className="rounded-xl bg-mint px-3 py-2 text-brand">データはそろっています。</li>
           )}
-          {failed.length > 0 && <li className="rounded-xl bg-[#f6e4dc] px-3 py-2 text-[#8a4f3a]">読めなかったデータ：{failed.join("・")}（時間をおいて調べ直すと入ることがあります）。</li>}
+          {failed.length > 0 && (
+            <li className="rounded-xl bg-[#f6e4dc] px-3 py-2 text-[#8a4f3a]">
+              読めなかったデータ：{failed.join("・")}（読み直すと入ることがあります）。
+              <RetryAllButton count={failed.length} className="ml-1 align-middle" />
+            </li>
+          )}
         </ul>
         <button onClick={onPrint} className={`${PRIMARY} mt-2.5 w-full py-3 text-[15px] dense:mt-2`}>
           <PrintIcon className="h-4 w-4" />

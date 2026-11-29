@@ -23,7 +23,7 @@ export function Fact({
 }: {
   icon: React.ReactNode;
   label: string;
-  /** 値（読み込み中は「確認中…」など） */
+  /** 値（読み込み中は「読み込み中…」など） */
   value: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;

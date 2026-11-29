@@ -2,8 +2,9 @@
 // カードの印（区域外・注意・やや高い・高い）と一言にする。総合の目安は区域にかかる種類と深さから MICHILU が出したもので、
 // 公的な評価ではない（画面に「目安」と書き、根拠の画面で読んだ値をすべて出す）
 import { HAZARDS, type HazardClass, type HazardKind, type HazardReport, type KindReport, type LayerHit } from "../roadmap/hazard";
+import { failCause, WAIT_CHIP } from "./load-words";
 
-/** 印の種類。tone は色（区域外=緑、注意=淡い黄、やや高い=黄、高い=赤、データなし・確認中=灰、地図で確認=青） */
+/** 印の種類。tone は色（区域外=緑、注意=淡い黄、やや高い=黄、高い=赤、データなし・読み込み中=灰、地図で確認=青） */
 export type Tone = "out" | "caution" | "mid" | "high" | "none" | "map" | "near";
 
 export type HazardCardInfo = {
@@ -18,6 +19,15 @@ export type HazardCardInfo = {
 };
 
 const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
+
+/**
+ * 読めなかった種類のカードの説明：わけ（失敗の種類。言えるときだけ）と、確かめ方。前は「通信のよい所で開き直してください」
+ * （サーバーの混雑でも利用者の電波のせいにし、開き直しても読み直さなかった）
+ */
+function failLines(r: Extract<KindReport, { status: "error" }>): string[] {
+  const cause = failCause(r.error);
+  return [...(cause ? [`${cause}。`] : []), "読み直すか、市区町村のハザードマップで確かめてください。"];
+}
 
 /** 浸水深（ランク）→ 印。0.5m 未満は注意、0.5〜3m はやや高い、3m 以上は高い */
 function depthTone(rank: number): { chip: string; tone: Tone } {
@@ -38,8 +48,8 @@ const nearestNear = (hits: LayerHit[]) => hits.filter((h) => h.near).sort((a, b)
 /** 浸水の種類（洪水・内水・高潮・津波）のカード */
 function depthCard(kind: "flood" | "naisui" | "takashio" | "tsunami", r: KindReport | undefined): HazardCardInfo {
   const title = HAZARDS[kind].short;
-  if (!r) return { kind, title, chip: "確認中", tone: "none", lines: ["読み込んでいます"] };
-  if (r.status === "error") return { kind, title, chip: "読み込めず", tone: "none", lines: ["通信のよい所で開き直してください"] };
+  if (!r) return { kind, title, chip: WAIT_CHIP, tone: "none", lines: ["読み込んでいます"] };
+  if (r.status === "error") return { kind, title, chip: "読み込めず", tone: "none", lines: failLines(r) };
   const hit = worstAt(r.hits);
   const near = nearestNear(r.hits);
   const scale = kind === "naisui" ? "" : "想定最大規模で";
@@ -55,8 +65,8 @@ function depthCard(kind: "flood" | "naisui" | "takashio" | "tsunami", r: KindRep
 /** 土砂災害のカード（特別警戒区域は高い、警戒区域はやや高い） */
 function doshaCard(r: KindReport | undefined): HazardCardInfo {
   const title = "土砂災害";
-  if (!r) return { kind: "dosha", title, chip: "確認中", tone: "none", lines: ["読み込んでいます"] };
-  if (r.status === "error") return { kind: "dosha", title, chip: "読み込めず", tone: "none", lines: ["通信のよい所で開き直してください"] };
+  if (!r) return { kind: "dosha", title, chip: WAIT_CHIP, tone: "none", lines: ["読み込んでいます"] };
+  if (r.status === "error") return { kind: "dosha", title, chip: "読み込めず", tone: "none", lines: failLines(r) };
   const hit = worstAt(r.hits);
   if (hit?.at) {
     const special = hit.at.rank >= 3;
@@ -98,7 +108,7 @@ export type HazardTotal = {
 /** 総合の目安（MICHILU の目安）。区域にかかる種類のうちいちばん強い印で決める。家屋倒壊等氾濫想定区域は高い */
 export function hazardTotal(report: HazardReport): HazardTotal | null {
   const cards = hazardCards(report);
-  if (cards.some((c) => c.chip === "確認中")) return null;
+  if (cards.some((c) => c.chip === WAIT_CHIP)) return null;
   // 読み込めなかった種類があるときは、その種類を「区域の外」「国のデータが無い」とは言わない。どの種類も区域にかからなければ、
   // 総合の目安は出せない（「低い」と言わない）
   // 家屋倒壊等・浸水継続時間（洪水の区域で読む。カードは無い）を読めなかったときも、読めなかったと書く
@@ -110,8 +120,9 @@ export function hazardTotal(report: HazardReport): HazardTotal | null {
   if (kaoku) worst = "high";
   const hit = cards.filter((c) => c.tone === "caution" || c.tone === "mid" || c.tone === "high").map((c) => c.title);
   if (kaoku) hit.unshift("家屋倒壊等氾濫");
-  const failedNote = failed.length ? `${failed.join("・")}は国のデータを読み込めませんでした（通信のよい所で開き直すか、市区町村のハザードマップで確認してください）。` : "";
-  if (failed.length && !hit.length) return { level: "確認できず", tone: "none", needle: undefined, comment: failedNote };
+  const failedNote = failed.length ? `${failed.join("・")}は国のデータを読み込めませんでした（読み直すか、市区町村のハザードマップで確認してください）。` : "";
+  // 「確認」は人がすることなので、目安を出せないときは「出せず」（読めなかった種類と確かめる先は comment に）
+  if (failed.length && !hit.length) return { level: "出せず", tone: "none", needle: undefined, comment: failedNote };
   const level = { out: "低い", caution: "注意", mid: "やや高い", high: "高い" }[worst as "out" | "caution" | "mid" | "high"];
   const needle = { out: 0.15, caution: 0.42, mid: 0.66, high: 0.88 }[worst as "out" | "caution" | "mid" | "high"];
   // データの無い種類（内水など）は「区域外」と言わない。読み込めなかった種類は「データが無い」とも言わない

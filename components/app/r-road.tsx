@@ -13,6 +13,7 @@ import { RoadIcon } from "./icons";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
+import { failText } from "@/lib/app/load-words";
 
 /** 市町村の道路種別の地図が、ネットでどこまで見られるか */
 export const COVER: Record<string, string> = {
@@ -108,7 +109,7 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
           )}
           {roads.status === "error" && (
             <li className="py-[8px] leading-[1.5]" style={{ fontSize: 13, color: G.sub }}>
-              市町村の道路の地図を読み込めませんでした。
+              {failText("市町村の道路の地図", roads.error)}
               <RetryButton source="roads" what="道路の地図" tone="glass" className="ml-[8px]" />
             </li>
           )}

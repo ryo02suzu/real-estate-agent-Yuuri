@@ -111,8 +111,8 @@ describe("地図で選ぶ前の、印の下の筆", () => {
     expect(new Set(texts).size).toBe(4);
     expect(texts[0]).toBe("この地点は筆のデータなし（このまま調べられます）");
     expect(texts[1]).toBe("この辺りは筆のデータなし（このまま調べられます）");
-    expect(texts[2]).toBe("筆のデータを読めませんでした（このまま調べられます）");
-    expect(texts[3]).toBe("この地点の筆：確認中…");
+    expect(texts[2]).toBe("筆のデータを読み込めませんでした（このまま調べられます）");
+    expect(texts[3]).toBe("この地点の筆：読み込み中…");
   });
 
   it("公図から推定した筆・地番参考図の筆は印を付け、面積は 10㎡ 単位の目安", () => {

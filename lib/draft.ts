@@ -74,7 +74,7 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
   const sections: DraftSection[] = [];
 
   // 読めなかったデータ（先頭に。読めなかった欄は「要確認」や「無し」に見えるので、作り直す前に気づけるように）
-  if (failed?.length) sections.push({ title: FAILED_SECTION, rows: failed.map((f) => ({ label: f, value: "読み込めませんでした", note: "時間をおいて調べ直してから、作り直してください", check: true })) });
+  if (failed?.length) sections.push({ title: FAILED_SECTION, rows: failed.map((f) => ({ label: f, value: "読み込めませんでした", note: "読み直してから、作り直してください", check: true })) });
 
   // 物件の表示
   const place: DraftRow[] = [

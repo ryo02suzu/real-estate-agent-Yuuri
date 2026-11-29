@@ -16,6 +16,7 @@ import { manYen, yen } from "./r-ui";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
+import { failText } from "@/lib/app/load-words";
 
 type KindFilter = "all" | "公示" | "調査";
 const SORTS = ["近い順", "高い順", "安い順"] as const;
@@ -77,7 +78,7 @@ export function DealsSection({ result, data, open }: TabProps) {
           )}
           {lp.status === "error" && (
             <Msg>
-              地価のデータを読み込めませんでした。
+              {failText("地価のデータ", lp.error)}
               <RetryButton source="landPrice" what="地価" tone="glass" className="ml-[8px]" />
             </Msg>
           )}
@@ -158,7 +159,7 @@ function Transactions({ data, town }: { data: TabProps["data"]; town: string }) 
         <p className="flex items-center gap-[6px] font-semibold leading-none" style={{ fontSize: 14, color: G.text }}>
           実際の取引価格・成約価格
           <span className="rounded-full px-[7px] py-[4px] font-bold" style={{ fontSize: 11, color: "#2a1a04", background: "#ffd36b" }}>
-            {DEALS_DATA.url ? "データなし" : "準備中"}
+            {DEALS_DATA.url ? "国のデータなし" : "MICHILU 未対応"}
           </span>
         </p>
         <p className="mt-[8px] leading-[1.5]" style={{ fontSize: 12.5, color: G.sub }}>
@@ -169,7 +170,7 @@ function Transactions({ data, town }: { data: TabProps["data"]; town: string }) 
   if (d.status !== "ok")
     return (
       <div className="rounded-[18px] px-[14px] py-[14px]" style={{ ...TILE, fontSize: 13, color: G.sub }}>
-        {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : "取引事例を読み込めませんでした。"}
+        {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : failText("取引事例", d.error)}
         {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="glass" className="ml-[8px]" />}
       </div>
     );

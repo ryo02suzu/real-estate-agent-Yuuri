@@ -11,6 +11,7 @@ import { placeSuffix } from "@/lib/roadmap/geocode";
 import type { RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
 import { copyText, Overlay } from "./ui";
+import { RetryAllButton } from "../retry-button";
 
 export function TriageOverlay({ result, triage, checklist, title, onClose, onRecord }: { result: Ok; triage: Triage; checklist: { done: Set<string>; toggle: (id: string) => void }; title: string; onClose: () => void; onRecord: (t: RecordTopic) => void }) {
   const warns = triage.issues.filter((i) => i.level === "warn");
@@ -40,10 +41,15 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
       {triage.pending.length > 0 && (
         <p className="desk-note mt-2 flex items-center gap-2">
           <span className="desk-loading" aria-hidden />
-          {triage.pending.join("・")}を確認しています…
+          {triage.pending.join("・")}を読み込んでいます…
         </p>
       )}
-      {triage.failed.length > 0 && <p className="placenote warn mt-2">読めなかったデータ：{triage.failed.join("・")}（時間をおいて調べ直してください）</p>}
+      {triage.failed.length > 0 && (
+        <p className="placenote warn mt-2">
+          読めなかったデータ：{triage.failed.join("・")}
+          <RetryAllButton count={triage.failed.length} tone="desk" className="ml-1.5" />
+        </p>
+      )}
 
       <p className="desk-datehead mt-4">要注意（データで分かった注意点）</p>
       {warns.length ? (
@@ -54,7 +60,7 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
         </div>
       ) : (
         <p className="desk-empty py-4">
-          <b>{triage.pending.length ? "確認しています" : "要注意はありません"}</b>
+          <b>{triage.pending.length ? "読み込んでいます" : "要注意はありません"}</b>
           {triage.pending.length ? "読み込みが終わると、ここに出ます。" : "データで分かる範囲では、注意する点は見つかっていません。"}
         </p>
       )}

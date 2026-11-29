@@ -326,7 +326,7 @@ function Section<T>({ title, data, state, cautions, credit, children }: { title:
         <span className="text-[11px] font-normal text-slate-400">{asOfText(data) ? `${asOfText(data)}に取得` : ""}</span>
       </h2>
       <div className="mt-1">
-        {state.status === "ok" ? children(state.value) : state.status === "none" ? <p className="text-slate-500">まだデータがありません（取り込み待ち）</p> : state.status === "error" ? <p className="text-red-700">読み込めませんでした</p> : <p className="text-slate-500">読んでいます…</p>}
+        {state.status === "ok" ? children(state.value) : state.status === "none" ? <p className="text-slate-500">まだデータがありません（取り込み待ち）</p> : state.status === "error" ? <p className="text-red-700">読み込めませんでした</p> : <p className="text-slate-500">読み込み中…</p>}
       </div>
       <ul className="mt-2 list-disc pl-5 text-[11px] text-slate-500">
         {cautions.map((c) => (

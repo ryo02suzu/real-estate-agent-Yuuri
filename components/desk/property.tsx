@@ -401,7 +401,10 @@ export function DeskProperty(props: Props) {
       document.removeEventListener("keydown", onKey);
     };
   }, [notesOpen]);
-  const statusLabel = `調査の進み具合 ${doneN}/${data.triage.actions.length}。要注意${warns}件・要確認${checks}件・次にやること${left}件。押すと要注意点と次にやることを開く`;
+  // 読み込み中・読めなかったデータがあるときは、要注意が 0 でも「0」と言い切らない（「要注意 —」と、読めなかった数）
+  const unread = data.triage.pending.length + data.triage.failed.length > 0;
+  const failedN = data.triage.failed.length;
+  const statusLabel = `調査の進み具合 ${doneN}/${data.triage.actions.length}。要注意${!warns && unread ? "は未確定" : `${warns}件`}・要確認${checks}件${failedN ? `・読み込めず${failedN}件` : ""}・次にやること${left}件。押すと要注意点と次にやることを開く`;
 
   const karte = (
     <aside className="desk-karte glass is-new" aria-label="物件のカルテ">
@@ -491,8 +494,9 @@ export function DeskProperty(props: Props) {
               {data.triage.pending.length > 0 && <span className="hint ml-2">読み込み中：{data.triage.pending.slice(0, 2).join("・")}</span>}
             </span>
             <span className="chips">
-              <span className={`chip ${warns ? "warn" : "ok"}`}>要注意 {warns}</span>
-              <span className={`chip ${checks ? "gold" : "ok"}`}>要確認 {checks}</span>
+              <span className={`chip ${warns ? "warn" : unread ? "" : "ok"}`}>要注意 {!warns && unread ? "—" : warns}</span>
+              <span className={`chip ${checks ? "gold" : unread ? "" : "ok"}`}>要確認 {checks}</span>
+              {failedN > 0 && <span className="chip warn">読み込めず {failedN}</span>}
               <span className="chip info">次にやること {left}</span>
             </span>
           </span>

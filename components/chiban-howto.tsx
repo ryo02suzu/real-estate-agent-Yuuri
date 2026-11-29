@@ -32,7 +32,7 @@ export function ChibanHowto({ chibanzu, lead }: { chibanzu?: ChibanzuLink; lead:
 
 /** 「地番の確かめ方」を出すときの、最初の一言（出さないときは undefined） */
 export function chibanHowtoLead(p: { status: string; kind?: string; approximate?: boolean }): string | undefined {
-  if (p.status === "error") return "地番の地図データを読み込めませんでした。開き直すか、次の方法で確かめてください。";
+  if (p.status === "error") return "地番の地図データを読み込めませんでした。読み直すか、次の方法で確かめてください。";
   if (p.status === "none")
     return p.approximate
       ? "番地まで見つからず町の中心を表示しているので、筆は探していません。次の方法で地番を確かめられます。"

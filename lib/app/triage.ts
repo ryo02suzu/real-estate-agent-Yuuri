@@ -112,7 +112,7 @@ export type Triage = {
   pending: string[];
   /** 読めなかったデータ */
   failed: string[];
-  /** 「要注意 2件・要確認 5件」「確認中」 */
+  /** 「要注意 2件・要確認 5件」「読み込み中」。読み込み中・読めなかったデータがあって要注意が 0 のときは「要注意 —」（0 と言い切らない） */
   headline: string;
 };
 
@@ -364,7 +364,7 @@ function placeIssues(input: TriageInput): Issue[] {
   } else if (parcels.status === "none" && !parcels.approximate && !result.parcelMiss) {
     const chibanzu = chibanzuFor(m, result.lat, result.lng);
     out.push({ id: "no-parcel", level: "check", topic: "place", title: "この地点の筆が地図データに無い", detail: `登記所の地図データにこの地点の筆がありません（データの無い地域か、道路・河川など）。${chibanzu ? `${chibanzu.name}で地番を確かめられます。` : ""}`, confirm: "法務局の公図で" });
-  } else if (parcels.status === "error") out.push({ id: "parcel-error", level: "check", topic: "place", title: "地番の地図データを読めなかった", detail: "通信の問題で筆を読めませんでした。時間をおいて調べ直してください。" });
+  } else if (parcels.status === "error") out.push({ id: "parcel-error", level: "check", topic: "place", title: "地番の地図データを読めなかった", detail: "地番の地図データを読み込めませんでした（筆が無いという意味ではありません）。読み直すか、法務局の公図で確かめてください。" });
   return out;
 }
 
@@ -699,7 +699,9 @@ export function triageOf(input: TriageInput): Triage {
   );
   const warns = issues.filter((i) => i.level === "warn").length;
   const checks = issues.length - warns;
-  const headline = pending.length && !issues.length ? "確認中" : `要注意 ${warns}件・要確認 ${checks}件${pending.length ? "（確認中あり）" : ""}`;
+  // 読めていないものがあるときは、要注意が 0 でも「0」と言い切らない（読めなかったデータの数を添える）
+  const warnText = !warns && (pending.length || failed.length) ? "要注意 —" : `要注意 ${warns}件`;
+  const headline = pending.length && !issues.length ? "読み込み中" : `${warnText}・要確認 ${checks}件${pending.length ? "（読み込み中あり）" : ""}${failed.length ? `（読み込めず ${failed.length}件）` : ""}`;
   return { issues, actions: buildActions(input, issues), pending, failed, headline };
 }
 
@@ -708,7 +710,7 @@ export function triageLines(t: Triage, done: ReadonlySet<string> = new Set(), ex
   const lines: string[] = [];
   lines.push(`【要注意点】${t.headline}`);
   for (const i of t.issues) lines.push(`${i.level === "warn" ? "▲" : "・"}${i.title}${i.confirm ? `（${i.confirm}）` : ""}`);
-  if (!t.issues.length) lines.push(t.pending.length ? `・${t.pending.join("・")}を確認中` : "・データで見つかった注意はありません（確かめる所は下の「次にやること」）");
+  if (!t.issues.length) lines.push(t.pending.length ? `・${t.pending.join("・")}を読み込み中` : "・データで見つかった注意はありません（確かめる所は下の「次にやること」）");
   if (t.failed.length) lines.push(`・読めなかったデータ：${t.failed.join("・")}`);
   lines.push("【次にやること】");
   for (const a of t.actions) lines.push(`${done.has(a.id) ? "☑" : "□"}${a.title}：${a.where}${a.phone ? ` ${a.phone}` : ""}`, ...a.what.map((w) => `  ・${w}`), ...(extra?.(a) ?? []));

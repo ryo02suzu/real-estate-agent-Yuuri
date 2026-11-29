@@ -232,7 +232,8 @@ function CatCell({ title, icon, poi, loading, failed, noData, onClick }: { title
       </span>
       <span className="mt-[5px] block truncate font-semibold leading-[1.15]" style={{ fontSize: 13.5, color: poi ? G.text : G.faint }}>
         {/* 施設は OpenStreetMap にあるものだけ（載っていない店もある）ので、「無い」とは言い切らない */}
-        {poi ? shortName(poi.name) : loading ? WAIT : failed ? "読み込めず" : noData ? "準備中" : "データになし"}
+        {/* 状態の字は 3 つを混ぜない：該当なし（読んで、近くに無い）・MICHILU 未対応（データを持っていない）・読み込めず */}
+        {poi ? shortName(poi.name) : loading ? WAIT : failed ? "読み込めず" : noData ? "MICHILU 未対応" : "該当なし"}
       </span>
       <span className="mt-[3px] block truncate leading-none" style={{ fontSize: 10.5, color: poi?.routed ? G.gold : G.faint, minHeight: 11 }}>
         {poi ? `${walkText(poi)}・${metersText(wayMeters(poi))}` : loading || failed ? "" : "約1.2km以内"}

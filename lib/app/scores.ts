@@ -107,7 +107,7 @@ export function livingScores({ stations, pois, diningCount, schools }: ScoreInpu
         basis: [`${s.name}駅 ${way(s)}`, ...(lines.size ? [`徒歩15分以内の駅の路線：${lines.size}路線`] : [])],
       });
     } else out.push({ key: "transport", label: SCORE_LABELS.transport, value: 1, basis: ["近くに駅がありません"] });
-  } else out.push({ key: "transport", label: SCORE_LABELS.transport, value: null, basis: ["確認中"] });
+  } else out.push({ key: "transport", label: SCORE_LABELS.transport, value: null, basis: ["読み込み中"] });
 
   // 買い物：スーパー・コンビニ・ドラッグストア
   if (pois) {
@@ -119,11 +119,11 @@ export function livingScores({ stations, pois, diningCount, schools }: ScoreInpu
     const v = parts.reduce((sum, [k, w]) => sum + w * minuteScore(poi(k) && minutesOf(poi(k)!)), 0);
     const basis = parts.map(([k]) => poi(k)).filter((p): p is PoiWalk => !!p).map((p) => `${p.label}：${p.name} ${way(p)}`);
     out.push({ key: "shopping", label: SCORE_LABELS.shopping, value: round1(v), basis: basis.length ? basis : ["歩いて行ける範囲にお店がありません"] });
-  } else out.push({ key: "shopping", label: SCORE_LABELS.shopping, value: null, basis: ["確認中"] });
+  } else out.push({ key: "shopping", label: SCORE_LABELS.shopping, value: null, basis: ["読み込み中"] });
 
   // 飲食店：半径500m以内の数
   if (diningCount !== undefined) out.push({ key: "dining", label: SCORE_LABELS.dining, value: round1(countScore(diningCount)), basis: [`半径500m以内の飲食店：${diningCount}軒`] });
-  else out.push({ key: "dining", label: SCORE_LABELS.dining, value: null, basis: [HAS_DINING_DATA ? "確認中" : "飲食店のデータを準備中です"] });
+  else out.push({ key: "dining", label: SCORE_LABELS.dining, value: null, basis: [HAS_DINING_DATA ? "読み込み中" : "飲食店のデータを準備中です"] });
 
   // 医療：病院・診療所のうち近い方
   if (pois) {
@@ -134,7 +134,7 @@ export function livingScores({ stations, pois, diningCount, schools }: ScoreInpu
       value: round1(minuteScore(med[0] && minutesOf(med[0]))),
       basis: med.length ? med.map((p) => `${p.label}：${p.name} ${way(p)}`) : ["歩いて行ける範囲に病院・診療所がありません"],
     });
-  } else out.push({ key: "medical", label: SCORE_LABELS.medical, value: null, basis: ["確認中"] });
+  } else out.push({ key: "medical", label: SCORE_LABELS.medical, value: null, basis: ["読み込み中"] });
 
   // 子育て：保育園・幼稚園、学区の小学校、公園の平均
   if (pois) {
@@ -150,7 +150,7 @@ export function livingScores({ stations, pois, diningCount, schools }: ScoreInpu
       park ? `公園：${park.name} ${way(park)}` : "歩いて行ける範囲に公園がありません",
     ];
     out.push({ key: "childcare", label: SCORE_LABELS.childcare, value: round1(parts.reduce((a, b) => a + b, 0) / parts.length), basis });
-  } else out.push({ key: "childcare", label: SCORE_LABELS.childcare, value: null, basis: ["確認中"] });
+  } else out.push({ key: "childcare", label: SCORE_LABELS.childcare, value: null, basis: ["読み込み中"] });
 
   out.push({ key: "safety", label: SCORE_LABELS.safety, value: null, basis: ["治安のデータはまだありません（警察が公表している犯罪の件数の取り込みを準備中）"] });
   return out;
@@ -165,7 +165,7 @@ export function totalScore(scores: Score[]): number | null {
 
 /** 総合の目安の一言 */
 export function totalComment(total: number | null): string {
-  if (total === null) return "周辺の施設を確認しています。";
+  if (total === null) return "周辺の施設を読み込んでいます。";
   if (total >= 4.5) return "駅・お店・病院が歩いて行ける範囲にそろったエリアです。";
   if (total >= 3.8) return "日常の買い物や交通が比較的便利なエリアです。";
   if (total >= 3.0) return "生活施設はひととおりありますが、少し距離があります。";

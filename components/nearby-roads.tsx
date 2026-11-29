@@ -61,7 +61,7 @@ export function NearbyRoadsLine({ state, onShowMap }: { state: RoadsState; onSho
             <Wait state={state} text="地図のデータを読み込んでいます…" />
           </span>
         )}
-        {state.status === "error" && <span className="truncate text-muted">地図のデータを読めませんでした</span>}
+        {state.status === "error" && <span className="truncate text-muted">地図のデータを読み込めませんでした</span>}
         {state.status === "ok" && !first && <span className="truncate text-muted">{ROAD_RADIUS_M}m以内に色の付いた道路はありません</span>}
         {first && (
           <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap">

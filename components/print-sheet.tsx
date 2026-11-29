@@ -644,10 +644,10 @@ function TriageBlock({ triage, done }: { triage: Triage; done: Set<string> }) {
             ))}
           </ul>
         ) : (
-          <p className="text-[10.5px] text-[#7a6a55]">{triage.pending.length ? `${triage.pending.join("・")}を確認中に印刷しました` : "データで見つかった注意はありません"}</p>
+          <p className="text-[10.5px] text-[#7a6a55]">{triage.pending.length ? `${triage.pending.join("・")}を読み込んでいる間に印刷しました` : "データで見つかった注意はありません"}</p>
         )}
         {/* 読めなかったデータ（コピーの文と同じ。読めなかったものを「注意なし」と読ませない） */}
-        {triage.failed.length > 0 && <p className="mt-0.5 text-[10.5px] leading-[1.5] text-[#a3321a]">読めなかったデータ：{triage.failed.join("・")}（時間をおいて調べ直してください）</p>}
+        {triage.failed.length > 0 && <p className="mt-0.5 text-[10.5px] leading-[1.5] text-[#a3321a]">読めなかったデータ：{triage.failed.join("・")}（読み直してから、作り直してください）</p>}
       </div>
       <div className="min-w-0 flex-1">
         <h2 className="mb-1 border-l-[3px] border-[#9a7442] pl-1.5 text-[12.5px] font-bold">次にやること</h2>

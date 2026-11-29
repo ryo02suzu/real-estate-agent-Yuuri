@@ -40,6 +40,7 @@ import { reducedMotion, STATUS } from "./tokens";
 import { SitePhotos, type SitePhotosState } from "./site-photos";
 import { NAVY } from "./ui";
 import type { Ok } from "./use-property";
+import { RetryAllButton } from "../retry-button";
 
 const GREEN = STATUS.confirmed.color;
 /** 要注意（データで制限・危険が見つかった）と要確認（データだけでは分からない）の色 */
@@ -254,7 +255,7 @@ function TodoBody({ result, triage, done, onToggle, pid, label, records, onRecor
             >
               {triage.pending.length ? <span className="td-spin size-5 rounded-full border-2 border-[#133664]/25 border-t-[#133664]" /> : <Check size={22} strokeWidth={3} />}
             </span>
-            <p className="mt-3 text-[15px] font-semibold">{triage.pending.length ? `${triage.pending.join("・")}を確認しています` : "データで見つかった注意はありません"}</p>
+            <p className="mt-3 text-[15px] font-semibold">{triage.pending.length ? `${triage.pending.join("・")}を読み込んでいます` : "データで見つかった注意はありません"}</p>
             <p className="mt-1 text-[13px] leading-[1.6] text-muted">確かめる所は「次にやること」にまとめています。</p>
           </div>
         ) : (
@@ -390,13 +391,13 @@ function Summary({
       {pending.length > 0 && (
         <p className="mt-3 flex items-center gap-2 text-[12px] leading-[1.5] text-white/80">
           <span className="td-spin size-3.5 shrink-0 rounded-full border-2 border-white/25 border-t-white" />
-          {pending.join("・")}を確認しています。わかり次第ここに足します
+          {pending.join("・")}を読み込んでいます。わかり次第ここに足します
         </p>
       )}
       {failed.length > 0 && (
         <p className="mt-2 text-[12px] leading-[1.5] text-[#ffc7b0]">
           読めなかったデータ：{failed.join("・")}
-          （時間をおいて調べ直してください）
+          <RetryAllButton count={failed.length} tone="glass" className="ml-2" />
         </p>
       )}
     </div>

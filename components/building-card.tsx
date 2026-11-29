@@ -70,7 +70,7 @@ export function BuildingDetail({ state }: { state: Exclude<BuildingState, { stat
         <Wait state={state} text="建物のデータを読み込んでいます…" />
       </p>
     );
-  if (state.status === "error") return <FailNote what="建物のデータ" source="building" />;
+  if (state.status === "error") return <FailNote what="建物のデータ" source="building" error={state.error} />;
   const { hit, others } = state.result;
   return (
     <div>

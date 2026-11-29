@@ -16,6 +16,7 @@ import { manYen, yen } from "./r-ui";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
+import { failText } from "@/lib/app/load-words";
 
 /** 「3.02億円」「12.4億円」「8,500万円」 */
 export function okuText(v: number): string {
@@ -119,7 +120,7 @@ export function PriceTab(props: TabProps) {
         </>
       ) : (
         <div className="rounded-[18px] px-[14px] py-[16px] leading-[1.6]" style={{ ...TILE, fontSize: 14, color: G.sub }}>
-          {landPrice.status === "loading" ? <Wait state={landPrice} text="地価公示・地価調査の地点を読み込んでいます…" /> : landPrice.status === "error" ? "地価のデータを読み込めませんでした。" : "4km以内に地価公示・地価調査の地点がありません。"}
+          {landPrice.status === "loading" ? <Wait state={landPrice} text="地価公示・地価調査の地点を読み込んでいます…" /> : landPrice.status === "error" ? failText("地価のデータ", landPrice.error) : "4km以内に地価公示・地価調査の地点がありません。"}
           {landPrice.status === "error" && (
             <span className="mt-[8px] flex justify-end">
               <RetryButton source="landPrice" what="地価" tone="glass" />

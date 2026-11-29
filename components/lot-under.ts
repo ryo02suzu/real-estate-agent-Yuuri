@@ -46,8 +46,8 @@ export async function lotUnderAt(lat: number, lng: number, source: ParcelSource 
  * 道路らしい筆の地番・面積は書かない（物件の土地の数字に見えるので。結果の画面と同じ）
  */
 export function lotUnderText(u: LotUnder, { aim, kuiki = false }: { aim: string; kuiki?: boolean }): string {
-  if (u.status === "loading") return "この地点の筆：確認中…";
-  if (u.status === "error") return "筆のデータを読めませんでした（このまま調べられます）";
+  if (u.status === "loading") return "この地点の筆：読み込み中…";
+  if (u.status === "error") return "筆のデータを読み込めませんでした（このまま調べられます）";
   if (u.status === "no_data") return "この辺りは筆のデータなし（このまま調べられます）";
   if (u.status === "none") return "この地点は筆のデータなし（このまま調べられます）";
   if (u.off === "large") return `道路などの筆の可能性（${aim}）`;

@@ -68,12 +68,12 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.issues.find((i) => i.id === "hazard-flood")!.title).toBe("洪水の浸水想定区域（0.5〜3m）");
   });
 
-  it("読んでいる途中は「確認中」と言い、問題なしとは言わない", () => {
+  it("読んでいる途中は「読み込み中」と言い（「確認」は人がすること）、問題なしとは言わない", () => {
     const t = triageOf(loaded({ zoning: { status: "loading" }, hazard: { status: "loading" }, roads: { status: "loading" }, parcels: { status: "loading" }, building: { status: "loading" }, liq: { status: "loading" }, rireki: undefined, zousei: undefined }));
     expect(t.pending).toEqual(["都市計画・法令", "地番", "道路種別", "ハザード", "建物", "液状化"]);
     expect(t.issues).toEqual([]);
-    expect(t.headline).toBe("確認中");
-    expect(triageLines(t)[1]).toBe("・都市計画・法令・地番・道路種別・ハザード・建物・液状化を確認中");
+    expect(t.headline).toBe("読み込み中");
+    expect(triageLines(t)[1]).toBe("・都市計画・法令・地番・道路種別・ハザード・建物・液状化を読み込み中");
   });
 
   it("読めなかったデータは要確認にし、読めなかったデータの一覧にも入れる", () => {
@@ -104,7 +104,8 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(i.detail).toContain("区域の外とは限りません");
     expect(t.failed).toEqual(["ハザード（洪水）"]);
     // 要確認の数に入り、コピーの文にも読めなかったデータとして出る
-    expect(t.headline).toBe("要注意 5件・要確認 4件");
+    // 読めなかったデータがあるときは、その数を見出しに添える
+    expect(t.headline).toBe("要注意 5件・要確認 4件（読み込めず 1件）");
     const lines = triageLines(t);
     expect(lines).toContain("・ハザードの一部（洪水）を読めなかった（市区町村のハザードマップで）");
     expect(lines).toContain("・読めなかったデータ：ハザード（洪水）");
@@ -121,6 +122,14 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.failed).toEqual(["最寄り駅", "学区", "取引事例"]);
     // 読めた・データの無い市区町村（none）は入れない
     expect(triageOf(loaded({ landPrice: { status: "ok" }, deals: { status: "none" } })).failed).toEqual([]);
+  });
+
+  it("読めていないものがあるときは、要注意が 0 でも「0」と言い切らない（「要注意 —」と読めなかった数）", () => {
+    const calm: HazardReport = { flood: { status: "ok", hits: [] }, naisui: { status: "ok", hits: [] }, takashio: { status: "ok", hits: [] }, tsunami: { status: "ok", hits: [] }, dosha: { status: "error" } };
+    const t = triageOf(loaded({ hazard: { status: "ok", report: calm, maps: {}, muniCd: "13113" }, building: { status: "none" }, zoning: { status: "error" }, roads: { status: "ok", roads: [] }, liq: undefined, zousei: undefined, rireki: undefined }));
+    expect(t.issues.some((i) => i.level === "warn")).toBe(false);
+    expect(t.headline).toMatch(/^要注意 —・要確認 \d+件（読み込めず 2件）$/);
+    expect(triageLines(t)[0]).toContain("要注意 —");
   });
 
   it("一部だけ読めなかったハザードの種類を読み直している間は、読み込み中に入れ、読めなかったとは言わない", () => {

@@ -25,6 +25,7 @@ import { ChevronRightIcon, ExternalIcon, LandPriceIcon, MapIcon } from "./icons"
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
 import { Wait } from "./wait";
+import { failText, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -104,7 +105,7 @@ export function LandPriceLine({
             ) : state.status === "error" ? (
               "読み込めませんでした"
             ) : (
-              "確認中…"
+              "読み込み中…"
             )
           }
         />
@@ -117,7 +118,11 @@ export function LandPriceLine({
         <LandPriceIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />
         <span className={compact ? "sr-only" : "shrink-0 text-muted"}>近くの地価</span>
         {state.status === "loading" && <span className="truncate text-muted">{compact ? "地価…" : <Wait state={state} />}</span>}
-        {state.status === "error" && <span className="truncate text-muted">{compact ? "地価" : "データを読み込めませんでした"}</span>}
+        {state.status === "error" && (
+          <span className="truncate text-muted" title={failText("地価のデータ", state.error)}>
+            {compact ? "地価" : rowFailText(state.error)}
+          </span>
+        )}
         {top && (
           <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap">
             {!compact && <span className="h-2 w-2 shrink-0 rounded-full border border-black/10" style={{ background: LAND_USAGE_COLORS[top.usage] }} />}
@@ -268,7 +273,7 @@ export function LandPriceCard({ state, onShowMap }: { state: LandPriceState; onS
           <Wait state={state} text="地価公示・地価調査の地点を読み込んでいます…" />
         </p>
       )}
-      {state.status === "error" && <FailNote what="地価のデータ" source="landPrice" />}
+      {state.status === "error" && <FailNote what="地価のデータ" source="landPrice" error={state.error} />}
       {state.status === "ok" && <LandPriceDetail hits={state.hits} rosenka={state.rosenka} onShowMap={onShowMap} />}
     </section>
   );

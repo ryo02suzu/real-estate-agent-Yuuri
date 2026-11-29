@@ -13,6 +13,7 @@ import { placeSuffix } from "@/lib/roadmap/geocode";
 import { CopyIcon, ExternalIcon } from "./icons";
 import { Sheet } from "./sheet";
 import { useCopy } from "./use-copy";
+import { RetryAllButton } from "./retry-button";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -54,8 +55,13 @@ export function TriageBody({ result, triage }: { result: Ok; triage: Triage }) {
           問題になりそうな所
           <span className="text-[11px] font-normal text-muted">{triage.headline}</span>
         </h3>
-        {triage.pending.length > 0 && <p className="mt-1 text-[11px] text-muted">{triage.pending.join("・")}を確認しています…</p>}
-        {triage.failed.length > 0 && <p className="mt-1 text-[11px] text-[#8a4f3a]">読めなかったデータ：{triage.failed.join("・")}（時間をおいて調べ直してください）</p>}
+        {triage.pending.length > 0 && <p className="mt-1 text-[11px] text-muted">{triage.pending.join("・")}を読み込んでいます…</p>}
+        {triage.failed.length > 0 && (
+          <p className="mt-1 text-[11px] text-[#8a4f3a]">
+            読めなかったデータ：{triage.failed.join("・")}
+            <RetryAllButton count={triage.failed.length} className="ml-1 align-middle" />
+          </p>
+        )}
         {!triage.issues.length && !triage.pending.length && <p className="mt-1 text-[11.5px] text-muted">データで見つかった注意はありません。確かめる所は下の「次にやること」です。</p>}
         {warns.length > 0 && (
           <ul className="mt-1.5 space-y-1.5 dense:space-y-1">

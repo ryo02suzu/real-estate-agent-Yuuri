@@ -13,6 +13,7 @@ import { ChevronRightIcon, SchoolIcon } from "./icons";
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
 import { Wait } from "./wait";
+import { failText, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -139,7 +140,9 @@ export function SchoolButton({ state, onOpen, tile, className }: { state: School
         <button disabled className={`flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-line bg-[#fcfaf6] px-2 py-1 text-left text-[12px] leading-[1.5] lg:py-1.5 lg:text-[13px] text-ink disabled:text-muted`}>
           <SchoolIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />
           <span className="shrink-0 text-muted">学区</span>
-          <span className="truncate">読み込めず</span>
+          <span className="truncate" title={failText("学区のデータ", state.error)}>
+            {rowFailText(state.error)}
+          </span>
         </button>
         <RetryButton source="schools" what="学区" className="self-center" />
       </>
@@ -155,7 +158,7 @@ export function SchoolButton({ state, onOpen, tile, className }: { state: School
           onClick={() => setOpen(true)}
           disabled={!s}
           className={className}
-          value={<span className="min-w-0 flex-1 truncate">{s ? names || "学区" : "確認中…"}</span>}
+          value={<span className="min-w-0 flex-1 truncate">{s ? names || "学区" : "読み込み中…"}</span>}
         />
       ) : (
       <button
@@ -198,7 +201,7 @@ export function SchoolCard({ state }: { state: SchoolState }) {
           <Wait state={state} text="学区を読み込んでいます…" />
         </p>
       )}
-      {state.status === "error" && <FailNote what="学区のデータ" source="schools" />}
+      {state.status === "error" && <FailNote what="学区のデータ" source="schools" error={state.error} />}
       {state.status === "ok" && <SchoolDetail schools={state.schools} />}
     </section>
   );

@@ -579,7 +579,7 @@ export default function LiveMap({
         if (onRef.current.buildings && map.getZoom() >= BUILDING_MIN_ZOOM) {
           const l = document.createElement("p");
           l.className = "max-w-[16em] text-center text-[12px] font-semibold text-ink";
-          l.textContent = "建物：確認中…";
+          l.textContent = "建物：読み込み中…";
           box.append(l);
           buildingAt(e.lngLat.lat, e.lngLat.lng, pmtilesBuildingSource)
             .then((r) => (l.textContent = r?.hit ? `建物：${buildingSummary(r.hit.building)}` : "建物：この地点には無し"))
@@ -590,7 +590,7 @@ export default function LiveMap({
         if (hk) {
           const l = document.createElement("p");
           l.className = "text-[12px] font-semibold text-ink";
-          l.textContent = `${HAZARDS[hk].short}：確認中…`;
+          l.textContent = `${HAZARDS[hk].short}：読み込み中…`;
           box.append(l);
           hazardAt(e.lngLat.lat, e.lngLat.lng, browserTileFetcher, [hk])
             .then((r) => (l.textContent = hazardPointLabel(hk, r[hk]) ?? ""))
@@ -1027,7 +1027,7 @@ export default function LiveMap({
         : note === "loading"
           ? ["読み込んでいます…"]
           : note === "error"
-            ? ["読み込めませんでした", "通信の状態を確かめてください"]
+            ? ["読み込めませんでした"]
             : note === "partial"
               ? ["道路が多いので一部だけ表示しています", "地図を拡大すると全部表示されます"]
               : o.none;

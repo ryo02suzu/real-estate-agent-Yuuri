@@ -31,6 +31,9 @@ import { Sheet } from "../sheet";
 import { StationList } from "../station-card";
 import { ZoningDetail } from "../zoning-card";
 import { FailNote, READ_WHAT } from "../retry-button";
+import { Wait } from "../wait";
+import { failText } from "@/lib/app/load-words";
+import type { NetError } from "@/lib/net";
 import { RecordEntry } from "./research";
 import { KIND_STYLE, metersText } from "./shared";
 import type { TopicStatus } from "./status";
@@ -58,9 +61,13 @@ const TITLES: Record<SheetKind, string> = {
 const TOPIC_OF: Partial<Record<SheetKind, RecordTopic>> = { parcel: "parcel", zoning: "zoning", hazard: "hazard", roads: "road", notes: "law", pois: "around", scores: "around", evac: "hazard", contact: "road" };
 
 /** 読み込み中・読めなかった（その場で読み直せる）・この地点のデータが無い。source は読み直すデータの種類（lib/app/reload.ts） */
-function Loading({ state, source }: { state: { status: string }; source?: string }) {
-  if (state.status === "error" && source) return <FailNote what={READ_WHAT[source] ?? "データ"} source={source} className="py-2 text-[13px] leading-[1.6] text-muted" />;
-  return <p className="py-2 text-[13px] text-muted">{state.status === "loading" ? "読み込んでいます…" : state.status === "error" ? "読み込めませんでした。時間をおいて調べ直してください。" : "この地点のデータはありません。"}</p>;
+function Loading({ state, source }: { state: { status: string; error?: NetError }; source?: string }) {
+  if (state.status === "error" && source) return <FailNote what={READ_WHAT[source] ?? "データ"} source={source} error={state.error} className="py-2 text-[13px] leading-[1.6] text-muted" />;
+  return (
+    <p className="py-2 text-[13px] text-muted">
+      {state.status === "loading" ? <Wait state={state} text="読み込んでいます…" /> : state.status === "error" ? failText("データ", state.error) : "この地点のデータはありません。"}
+    </p>
+  );
 }
 
 export function DetailSheet({

@@ -25,6 +25,7 @@ import {
   type HazardMapIndex,
   type HazardMaps,
   type HazardReport,
+  type KindReport,
 } from "@/lib/roadmap/hazard";
 import { browserTileFetcher } from "@/lib/roadmap/hazard-tiles";
 import { Fact } from "./fact";
@@ -32,6 +33,7 @@ import { AlertIcon, ChevronRightIcon, ExternalIcon, HazardIcon, MapIcon } from "
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
 import { Wait } from "./wait";
+import { failCause, failText, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { importRetry, type NetError } from "@/lib/net";
@@ -64,6 +66,9 @@ const KEEP = "keep" as const;
 
 /** 一部だけ読めなかった（読み直す）か：読めなかった種類か、市区町村のハザードマップのページの一覧 */
 const partialOf = (v: HazardState) => v.status === "ok" && (failedHazardKinds(v.report).length > 0 || !!v.mapsUnread);
+
+/** 読めなかった種類のわけ（「国土交通省（ハザードマップ）から応答がありません」など。言えなければ undefined） */
+const failCauseOf = (r?: KindReport) => (r?.status === "error" ? failCause(r.error) : undefined);
 
 /** 一緒に読む種類のまとまり（洪水は、洪水の区域で読む浸水継続時間・家屋倒壊等と一緒）。先頭の種類が画面の「読み込み中」の名前 */
 function unitsOf(kinds: readonly HazardKind[]): HazardKind[][] {
@@ -214,7 +219,7 @@ export function HazardLine({
           disabled={state.status !== "ok"}
           value={
             state.status === "loading"
-              ? "確認中…"
+              ? "読み込み中…"
               : state.status === "error"
                 ? "読み込めませんでした"
                 : chips.map((c) => (
@@ -238,7 +243,11 @@ export function HazardLine({
             <Wait state={state} />
           </span>
         )}
-        {state.status === "error" && <span className="truncate text-muted">データを読み込めませんでした</span>}
+        {state.status === "error" && (
+          <span className="truncate text-muted" title={failText("ハザードマップのデータ", state.error)}>
+            {rowFailText(state.error)}
+          </span>
+        )}
         {state.status === "ok" && (
           // 1行に収まる分だけ出す（入らない印は折り返して隠れる。全部は押して開く一覧で見る）
           <span className="flex h-[18px] min-w-0 flex-1 flex-wrap items-center gap-x-1 overflow-hidden">
@@ -290,7 +299,7 @@ export function HazardCard({ state, city, onShowMap }: { state: HazardState; cit
           <Wait state={state} text="国のハザードマップのデータを読み込んでいます…" />
         </p>
       )}
-      {state.status === "error" && <FailNote what="ハザードマップのデータ" source="hazard" />}
+      {state.status === "error" && <FailNote what="ハザードマップのデータ" source="hazard" error={state.error} />}
       {state.status === "ok" && <HazardDetail state={state} city={city} onShowMap={onShowMap} />}
     </section>
   );
@@ -317,7 +326,10 @@ export function HazardDetail({ state, city, onShowMap }: { state: Extract<Hazard
                 {r.warn && !r.color && <AlertIcon className="mt-[3px] h-4 w-4 shrink-0 densest:mt-[2px]" />}
                 <span>{r.value}</span>
               </span>
-              {r.sub && <span className="mt-0.5 block text-[11.5px] leading-[1.55] text-muted dense:mt-0 denser:text-[11px] densest:leading-[1.35]">{r.sub}</span>}
+              {/* 読めなかった種類は、わけ（失敗の種類。lib/app/load-words.ts）を添える */}
+              {(r.failed ? failCauseOf(state.report[r.kind as HazardKind]) : r.sub) && (
+                <span className="mt-0.5 block text-[11.5px] leading-[1.55] text-muted dense:mt-0 denser:text-[11px] densest:leading-[1.35]">{r.failed ? failCauseOf(state.report[r.kind as HazardKind]) : r.sub}</span>
+              )}
             </dd>
             {/* 読めなかった種類は、その場で読み直せる（読み直すのは読めなかった種類だけ） */}
             {r.failed && <RetryButton source="hazard" what={r.name} className="densest:py-0.5" />}

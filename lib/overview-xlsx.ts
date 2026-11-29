@@ -56,7 +56,7 @@ export function overviewParts(sections: DraftSection[]): { parts: OverviewPart[]
 
   // 読めなかったデータ（下書きの先頭の欄）：いちばん上に載せる（区域に入るものだけを載せる欄で、読めなかったものが「入らない」に見えないように）
   const unread = sections.find((s) => s.title === FAILED_SECTION);
-  if (unread?.rows.length) parts.push({ title: `${FAILED_SECTION}（時間をおいて調べ直してから、作り直してください）`, items: unread.rows.map((row) => ({ row })) });
+  if (unread?.rows.length) parts.push({ title: `${FAILED_SECTION}（読み直してから、作り直してください）`, items: unread.rows.map((row) => ({ row })) });
   const place = rowsOf(/^物件の表示/).filter((r) => !/^(緯度・経度|隣地の地番|地番の参考図)$/.test(r.label));
   const address = place.filter((r) => r.label === "所在（住所）");
   const land = place.filter((r) => r.label !== "所在（住所）").map(lotRow);

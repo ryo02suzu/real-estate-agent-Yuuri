@@ -30,7 +30,8 @@ import { PoiCard } from "../poi-card";
 import { MapButton } from "../result-view";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
-import { WAIT } from "@/lib/app/load-words";
+import { failText, rowFailText, WAIT } from "@/lib/app/load-words";
+import type { NetError } from "@/lib/net";
 import { SchoolButton, SchoolCard } from "../school-card";
 import { StationCard, StationLine } from "../station-card";
 import { ZoningCard, ZoningLine } from "../zoning-card";
@@ -103,6 +104,8 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
     case "around": {
       const st = data.stations.status === "ok" ? data.stations.stations[0] : undefined;
       const es = data.schools.status === "ok" ? data.schools.schools.elementary : undefined;
+      // 読めなかったときは「—」でなく「読み込めず」（ほかの項目と同じ字）
+      if (!st && !es && (data.stations.status === "error" || data.schools.status === "error" || data.around.status === "error")) return "読み込めず";
       return [st ? `${st.name}駅${st.routed ? ` 徒歩${st.minutes}分` : ""}` : data.stations.status === "loading" ? WAIT : "", es?.name ?? ""].filter(Boolean).join("・") || "—";
     }
     case "price": {
@@ -318,12 +321,11 @@ function Law({ ctx }: { ctx: SectionCtx }) {
   );
 }
 
-/** 読み込めなかった（「なし」とは言わない）。その場で読み直せる */
-const NOT_READ = "読み込めませんでした（開き直すか、市区町村の資料で確認）";
-function NotRead({ source, what }: { source: string; what: string }) {
+/** 読み込めなかった（「なし」とは言わない）。わけ（失敗の種類）と確かめる先を言い、その場で読み直せる */
+function NotRead({ source, what, error }: { source: string; what: string; error?: NetError }) {
   return (
     <>
-      {NOT_READ}
+      {rowFailText(error)}（市区町村の資料で確認）
       <RetryButton source={source} what={what} tone="desk" className="ml-1.5" />
     </>
   );
@@ -356,13 +358,13 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
       <p className="desk-subhead">国の地点データ</p>
       <dl className="desk-kv">
         <dt>液状化の発生傾向</dt>
-        <dd>{data.liq.status === "loading" ? <Wait state={data.liq} /> : liq ? `${liq.label}（${liq.landform}）` : data.liq.status === "none" ? "データ準備中" : data.liq.status === "error" ? <NotRead source="liq" what="液状化の発生傾向" /> : "データなし"}</dd>
+        <dd>{data.liq.status === "loading" ? <Wait state={data.liq} /> : liq ? `${liq.label}（${liq.landform}）` : data.liq.status === "none" ? "MICHILU 未対応（市区町村で確認）" : data.liq.status === "error" ? <NotRead source="liq" what="液状化の発生傾向" error={data.liq.error} /> : "データなし"}</dd>
         <dt>大規模盛土造成地</dt>
-        <dd>{data.zousei.status === "loading" ? <Wait state={data.zousei} /> : zousei ? zouseiText(zousei) : data.zousei.status === "none" ? "データ準備中" : data.zousei.status === "error" ? <NotRead source="zousei" what="大規模盛土造成地" /> : "—"}</dd>
+        <dd>{data.zousei.status === "loading" ? <Wait state={data.zousei} /> : zousei ? zouseiText(zousei) : data.zousei.status === "none" ? "MICHILU 未対応（市区町村で確認）" : data.zousei.status === "error" ? <NotRead source="zousei" what="大規模盛土造成地" error={data.zousei.error} /> : "—"}</dd>
         <dt>災害履歴</dt>
-        <dd>{data.rireki.status === "loading" ? <Wait state={data.rireki} /> : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? <NotRead source="rireki" what="災害履歴" /> : "—"}</dd>
+        <dd>{data.rireki.status === "loading" ? <Wait state={data.rireki} /> : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? <NotRead source="rireki" what="災害履歴" error={data.rireki.error} /> : "—"}</dd>
         <dt>避難場所</dt>
-        <dd>{data.evac.status === "loading" ? <Wait state={data.evac} /> : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? "3km以内になし" : <NotRead source="evac" what="避難場所" />}</dd>
+        <dd>{data.evac.status === "loading" ? <Wait state={data.evac} /> : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? "3km以内になし" : <NotRead source="evac" what="避難場所" error={data.evac.status === "error" ? data.evac.error : undefined} />}</dd>
       </dl>
       <p className="desk-small">{liq ? LIQ_CREDIT : "国土交通省 不動産情報ライブラリ・国土数値情報など（参考）。"}</p>
       <Row>
@@ -485,7 +487,7 @@ export function DealsBlock({ data, limit }: { data: PropertyData; limit?: number
   if (d.status !== "ok")
     return (
       <p className="desk-small">
-        {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : "取引事例を読み込めませんでした。"}
+        {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : failText("取引事例", d.error)}
         {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="desk" className="ml-1.5" />}
       </p>
     );
