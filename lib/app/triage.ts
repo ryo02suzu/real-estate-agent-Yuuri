@@ -516,7 +516,8 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
     const needs = !z || ["outside", "plan-road", "youto-near", "chikukei", "koudoti", "ratio", "youto-nodata"].some(has);
     if (needs) {
       const what: string[] = [];
-      if (!z) what.push("用途地域・建ぺい率・容積率・防火地域・高度地区（データを読めなかったので一式）");
+      // まだ読み込み中のときは「読めなかった」と言わない（読み込み中のままコピーしたときも、そのとおりに書く）
+      if (!z) what.push(`用途地域・建ぺい率・容積率・防火地域・高度地区（${input.zoning.status === "loading" ? "データを読み込み中なので一式" : "データを読めなかったので一式"}）`);
       if (has("ratio")) what.push("建ぺい率・容積率の指定値");
       if (has("youto-nodata")) what.push("用途地域と建ぺい率・容積率");
       if (has("koudoti")) what.push("高度地区の種類と高さの制限");

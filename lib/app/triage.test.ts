@@ -74,6 +74,9 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.pending).toEqual(["都市計画・法令", "地番", "道路種別", "ハザード", "建物", "液状化"]);
     expect(t.issues).toEqual([]);
     expect(t.headline).toBe("読み込み中");
+    // 次にやることでも、読み込み中を「読めなかった」と言わない（読めなかったときだけそう言う）
+    expect(t.actions.find((a) => a.id === "toshi")!.what[0]).toBe("用途地域・建ぺい率・容積率・防火地域・高度地区（データを読み込み中なので一式）");
+    expect(triageOf(loaded({ zoning: { status: "error" } })).actions.find((a) => a.id === "toshi")!.what[0]).toBe("用途地域・建ぺい率・容積率・防火地域・高度地区（データを読めなかったので一式）");
     // コピーの文では、見出しのすぐ下に「読み込み中だった項目」（そのデータの注意は下に無い）
     expect(triageLines(t)[1]).toBe("・読み込み中だった項目：都市計画・法令・地番・道路種別・ハザード・建物・液状化（読み込みが終わってから、作り直してください）");
   });
