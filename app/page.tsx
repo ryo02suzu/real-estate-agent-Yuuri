@@ -9,7 +9,7 @@ import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory,
 import { propertyIdOf } from "@/lib/property-id";
 import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, ReverseGeocoderUnavailable, type AddressFix, type LookupResult } from "@/lib/roadmap";
 import { netErrorOf } from "@/lib/net";
-import { buildHash, pageUrl, readUrlState } from "@/lib/app/url";
+import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
 import { clearLotOk } from "@/lib/app/lot-ok";
 import { clearPlaces, fixBaseOf, forgetPlace, keepablePoint, placeFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
@@ -135,17 +135,15 @@ export default function Home() {
       // 端末の「戻る」でひとつ前の画面に戻れるよう、結果画面を履歴に積む。物件は URL の「#」の後ろに入れる
       // （「#」以降はサーバーに送られないので、リロード・共有リンクでも住所が外に出ない。lib/app/url.ts）
       const url = pageUrl(window.location, buildHash("q" in target || filed ? { q: query } : { ll: target.ll }, window.location.hash));
-      // いまの画面の URL と同じなら積まない（場所を直したあとは入れた住所の URL のままなので、積むと、端末の「戻る」を 1 回押しても
-      // 同じ結果が出るだけだった。同じ住所を調べ直したときも同じ）
-      const here = pageUrl(window.location, buildHash(readUrlState(window.location), window.location.hash));
+      const now = readUrlState(window.location);
+      const here = pageUrl(window.location, buildHash(now, window.location.hash));
+      // 積む・書き換える・そのまま（lib/app/url.ts の historyStep）。いまの画面と同じ URL なら積まない。画面の「◯◯で探す」や候補を
+      // 押したときは、いまの画面の URL を出した物件に書き換える（読み込み直しても同じ物件が出る）。ホームからは、積まずに出すときも積む
+      // （ホームの画面を物件の URL に書き換えない）。URL・戻る操作から開いたときは、もうその URL なので変わらない
+      const step = historyStep({ push, literal: !!literal, url, here, home: !now.q && !now.ll });
       // depth: ホームから何画面進んだか（ロゴで一度にホームへ戻るのに使う）
-      if (push) {
-        if (url !== here) window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
-      }
-      // 画面を積まずに出し直したとき（覚えた場所を取り消して別の地点として出す・画面の「◯◯で探す」や候補を押す）：いまの画面の URL を、
-      // 出した物件に書き換える（読み込み直しても同じ物件が出る。前は、「地番 ◯◯ で探す」を押しても URL が前の住所のままだった）。
-      // URL・戻る操作から開いたときは、もうその URL なので変わらない。入れたとおりに探したとき（literal）は、URL を変えない
-      else if (!literal && url !== here) window.history.replaceState(window.history.state, "", url);
+      if (step === "push") window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
+      else if (step === "replace") window.history.replaceState(window.history.state, "", url);
       window.scrollTo(0, 0);
     } catch (e) {
       // 新しい検索に置き換わった検索の失敗（止めた）は出さない

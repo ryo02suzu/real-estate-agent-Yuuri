@@ -45,3 +45,21 @@ export function buildHash(state: UrlState, currentHash = ""): string {
 export function pageUrl(loc: { pathname: string }, hash: string): string {
   return `${loc.pathname}${hash}`;
 }
+
+/**
+ * 結果を出したあと、端末の履歴（「戻る」で戻る画面）をどうするか（app/page.tsx の run）。
+ * push：結果画面を積む。replace：いまの画面の URL を、出した物件に書き換える。none：変えない。
+ * push は積んで出すとき（入れて調べた・履歴やお気に入りから開いた・地図で選んだ）、url は出した物件の URL、
+ * here はいまの画面の URL、home はいまの画面がホーム（URL に物件が無い）か。
+ * - いまの画面と同じ URL なら積まない（場所を直したあとは入れた住所の URL のままなので、積むと「戻る」1 回で同じ結果が出るだけ）
+ * - 積まずに出し直したとき（画面の「◯◯で探す」・候補を押した・覚えた場所を取り消した）は、URL を書き換える。
+ *   入れたとおりに探したとき（literal）は変えない
+ * - ただしホームからは、積まずに出すとき（PC の検索欄の例・候補、スマホのホームの例）も積む（ホームを物件の URL に書き換えると、
+ *   ロゴ・「ホームに戻る」・端末の「戻る」で、ホームでなくその物件が開いていた）
+ */
+export function historyStep(o: { push: boolean; literal?: boolean; url: string; here: string; home: boolean }): "push" | "replace" | "none" {
+  if (o.url === o.here) return "none";
+  if (o.push) return "push";
+  if (o.literal) return "none";
+  return o.home ? "push" : "replace";
+}
