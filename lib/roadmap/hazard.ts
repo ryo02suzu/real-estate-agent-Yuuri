@@ -436,7 +436,8 @@ const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
 function nearText(hits: LayerHit[], withLayer: boolean): string | undefined {
   const n = hits.filter((h) => h.near).sort((a, b) => a.near!.distance - b.near!.distance)[0];
   if (!n?.near) return undefined;
-  return `${meters(n.near.distance)}先に${withLayer ? `${n.layer.name}の` : ""}${n.near.cls.label}${/区域$/.test(n.near.cls.label) ? "" : "の区域"}`;
+  // 「警戒区域（指定予定）」も区域の名前なので「の区域」を足さない（前は「特別警戒区域（指定予定）の区域」になっていた）
+  return `${meters(n.near.distance)}先に${withLayer ? `${n.layer.name}の` : ""}${n.near.cls.label}${/区域(（指定予定）)?$/.test(n.near.cls.label) ? "" : "の区域"}`;
 }
 
 /**

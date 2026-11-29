@@ -216,6 +216,38 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(chosei).toContain("▲ 区域：市街化調整区域");
   });
 
+  it("▲は要注意点と同じ分け方：近くに区域があるだけの土砂災害・家屋倒壊等、自然公園の普通地域、海面より低い標高は【要確認】（見直しの 3）", () => {
+    const dosha = HAZARDS.dosha.layers[0];
+    const kaoku = HAZARDS.kaoku.layers[0];
+    const hazard = {
+      ...input.hazard,
+      report: {
+        flood: { status: "ok" as const, hits: [{ layer: flood, at: flood.classes.find((c) => c.label === "0.5m未満") }] },
+        kaoku: { status: "ok" as const, hits: [{ layer: kaoku, near: { cls: kaoku.classes[0], distance: 2.2 } }] },
+        dosha: { status: "ok" as const, hits: [{ layer: dosha, near: { cls: dosha.classes[2], distance: 3.1 } }] },
+      },
+      elevation: { value: -0.8, source: "5mメッシュ" },
+    };
+    const tochi = { park: "普通地域", year: 2015 } as never;
+    const calm: Triage = { ...triage, issues: triage.issues.filter((i) => i.level === "check"), headline: "要注意 0件・要確認 1件" };
+    for (const detail of ["short", "full"] as const) {
+      const t = docText(buildReport(result, { ...input, triage: calm, hazard, zoning: { zoning, st, tochi } }, { detail, date: day }));
+      expect(t).toContain("・土砂災害：区域外（約3m先に急傾斜地の崩壊の警戒区域）【要確認】");
+      expect(t).toContain("・家屋倒壊等：区域外（約2m先に氾濫流の区域）【要確認】");
+      expect(t).toContain("・自然公園・農振・森林：自然公園の普通地域（2015年度の国のデータ）【要確認】");
+      expect(t).toContain("・標高：約-0.8m【要確認】");
+      // 要注意が 0 件なら、▲も記号の説明も出ない（説明と中身が食い違わない）
+      expect(t).not.toContain("▲");
+      expect(t).not.toContain("記号：");
+    }
+    // 指定予定の区域は「特別警戒区域（指定予定）」のまま（「…（指定予定）の区域」と重ねない）
+    const plan = docText(buildReport(result, { ...input, hazard: { ...hazard, report: { ...hazard.report, dosha: { status: "ok" as const, hits: [{ layer: dosha, near: { cls: dosha.classes[1], distance: 3.1 } }] } } } }, { detail: "short", date: day }));
+    expect(plan).toContain("・土砂災害：区域外（約3m先に急傾斜地の崩壊の特別警戒区域（指定予定））【要確認】");
+    // 自然公園の特別地域・農用地区域・保安林は▲のまま
+    const strict = docText(buildReport(result, { ...input, zoning: { zoning, st, tochi: { park: "第2種特別地域", year: 2015 } as never } }, { detail: "short", date: day }));
+    expect(strict).toContain("▲ 自然公園・農振・森林：");
+  });
+
   it("章の間は必ず1行あく（文の塊にしない）", () => {
     for (const t of [short, full]) for (const m of t.matchAll(/\n■ /g)) expect(t[m.index! - 1]).toBe("\n");
   });

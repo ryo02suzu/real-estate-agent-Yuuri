@@ -194,9 +194,12 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
       if (full || inArea) items.push({ label: "砂防・急傾斜地など", text: houreiLine(zoning.hourei), tone: inArea ? "warn" : undefined, sub: full ? houreiGroups(zoning.hourei.hits).map((g) => `${HOUREI_SHORT[g.kind]}：${g.text}`) : undefined });
     }
     if (zoning.tochi) {
-      const inArea = !!(zoning.tochi.park || zoning.tochi.agri || zoning.tochi.forest);
-      const check = tochiCheck(zoning.tochi, m.name);
-      if (full || inArea) items.push({ label: "自然公園・農振・森林", text: `${tochiLine(zoning.tochi)}（${zoning.tochi.year}年度の国のデータ）`, tone: inArea ? "warn" : undefined, note: check ?? undefined });
+      const tc = zoning.tochi;
+      const inArea = !!(tc.park || tc.agri || tc.forest);
+      // ▲は要注意点と同じく、自然公園の特別地域など・農用地区域・保安林だけ（普通地域・農用地区域の外・保安林でない森林は【要確認】）
+      const strict = (!!tc.park && tc.park !== "普通地域") || tc.agri === "農用地区域" || tc.forest === "保安林";
+      const check = tochiCheck(tc, m.name);
+      if (full || inArea) items.push({ label: "自然公園・農振・森林", text: `${tochiLine(tc)}（${tc.year}年度の国のデータ）`, tone: strict ? "warn" : inArea ? "check" : undefined, note: check ?? undefined });
     }
     const iseki = isekiFor(m, result.lat, result.lng);
     if (full) items.push({ label: "埋蔵文化財", text: isekiLine(iseki), tone: "check", link: iseki.map ? { label: iseki.map.ref ? "遺跡の位置（参考の地図）" : "埋蔵文化財の地図", url: iseki.map.url } : undefined });
@@ -210,13 +213,17 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     const quiet: string[] = [];
     for (const r of rows) {
       if (r.kind === "elevation") continue;
-      if (r.warn || (full && r.value !== "区域外")) items.push({ label: r.name, text: r.value, tone: r.warn ? "warn" : undefined, note: full ? r.sub : undefined });
+      // ▲は要注意点と同じく、地点が区域の中の要注意だけ。区域の外で近くに区域がある行（土砂災害・家屋倒壊等）は、近さを書いて
+      // 【要確認】（前は「▲ 土砂災害：区域外」と、要注意 0件の文に▲が出ていた）
+      if (r.warn && r.value === "区域外") items.push({ label: r.name, text: r.sub ? `区域外（${r.sub}）` : r.value, tone: "check" });
+      else if (r.warn || (full && r.value !== "区域外")) items.push({ label: r.name, text: r.value, tone: r.warn ? "warn" : undefined, note: full ? r.sub : undefined });
       else if (r.value === "区域外") quiet.push(r.name);
       else items.push({ label: r.name, text: r.value });
     }
     if (quiet.length) items.push({ label: "区域外", text: quiet.join("・") });
     const elev = rows.find((r) => r.kind === "elevation");
-    if (elev) items.push({ label: "標高", text: elev.value, tone: elev.warn ? "warn" : undefined });
+    // 海面より低い土地は要注意点に入れていないので▲でなく【要確認】（▲は要注意の数と合わせる）
+    if (elev) items.push({ label: "標高", text: elev.value, tone: elev.warn ? "check" : undefined });
     const maps = groupHazardMaps(hazard.maps);
     if (full) {
       for (const g of maps) items.push({ text: `${m.name}の${g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}のハザードマップ（重要事項説明で所在地を示す地図）`, link: { label: `${m.name}のハザードマップ（${g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}）`, url: g.url } });
