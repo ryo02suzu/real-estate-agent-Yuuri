@@ -65,4 +65,11 @@ describe("並べて比較", () => {
     expect(row("次にやること")).toEqual(["2 / 5 済み", "—"]);
     expect(JSON.stringify(rows)).not.toMatch(/良い|おすすめ|best/);
   });
+
+  it("ハザードは国のデータの 1 行の事実。前の版が保存した「低い（目安）」などの評価の字は「—」（2026-11-29）", () => {
+    const rows = compareTable([item("A", { hazard: "区域外・内水はデータなし" }), item("B", { hazard: "低い（目安）" }), item("C", { hazard: "やや高い（目安）" }), item("D", { hazard: "出せず（目安）" })]);
+    const hazard = rows.find((r) => r.label === "ハザード（国のデータ）")!;
+    expect(hazard.cells).toEqual(["区域外・内水はデータなし", "—", "—", "—"]);
+    expect(rows.some((r) => r.label === "ハザード（目安）")).toBe(false);
+  });
 });

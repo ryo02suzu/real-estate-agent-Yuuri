@@ -8,7 +8,7 @@ import type { Tone } from "@/lib/app/hazard-level";
 
 export const NAVY = "#133664";
 
-/** 印の色（区域外=緑、注意=淡い黄、やや高い=黄、高い=赤、データなし=灰、地図で確認=青、近くにあり=緑） */
+/** 印の色（区域外=緑、浅い区分・近くに区域=淡い黄、0.5m以上・警戒区域=黄、3m以上・特別警戒区域=赤、データなし=灰、地図で確認=青、近くにあり=緑） */
 export const TONE: Record<Tone, { bg: string; fg: string }> = {
   out: { bg: "#d4f1df", fg: "#1c2740" },
   near: { bg: "#cdeedc", fg: "#1c2740" },

@@ -1,6 +1,6 @@
 // PC の「並べて比較」：調べた物件の要点を、端末の中だけに残して横に並べる（顧客物件の住所なので、サーバーには送らない）。
 // 比べる値は、物件の画面が読んだデータから作った「その時点の写し」（面積・坪・隣地・辺の数・道路の筆と接する長さ・用途地域・駅・
-// 地価の地点・ハザード・調査の進み具合）。良し悪しは決めない（色で「良い値」を示さない。数は地図データからの目安）
+// 地価の地点・ハザード（国のデータの 1 行の事実）・調査の進み具合）。良し悪しは決めない（色で「良い値」を示さない。数は地図データからの目安）
 import { historyKey, type HistoryItem } from "../history";
 
 /** 並べられる数（PC の画面の幅で読める数） */
@@ -101,6 +101,9 @@ export function tsuboCell(c: CompareItem): string | undefined {
   return c.rough ? `約${Math.round(c.area / TSUBO_M2)}坪` : `${(c.area / TSUBO_M2).toFixed(1)}坪`;
 }
 
+/** 前の版が保存したハザードの字（「低い（目安）」など。安全かどうかの評価に読めるので出さない） */
+const OLD_HAZARD = /^(低い|注意|やや高い|高い|確認できず|出せず)（目安）$/;
+
 /** 比較の表の行（左の見出しと、物件ごとの字。分からない所は「—」） */
 export const COMPARE_ROWS: { label: string; note?: string; cell: (c: CompareItem) => string | undefined }[] = [
   { label: "面積", note: "地図データの筆の形から", cell: areaCell },
@@ -111,7 +114,8 @@ export const COMPARE_ROWS: { label: string; note?: string; cell: (c: CompareItem
   { label: "用途地域", cell: (c) => c.zoning },
   { label: "最寄り駅", cell: (c) => c.station },
   { label: "近くの地価", cell: (c) => c.price },
-  { label: "ハザード（目安）", cell: (c) => c.hazard },
+  // 国のデータの 1 行の事実（「区域外・内水はデータなし」）。前に保存した「低い（目安）」のような評価の言い方は出さない（加え直すと新しい字になる）
+  { label: "ハザード（国のデータ）", cell: (c) => (c.hazard && !OLD_HAZARD.test(c.hazard) ? c.hazard : undefined) },
   { label: "次にやること", cell: (c) => (c.total ? `${c.done ?? 0} / ${c.total} 済み` : undefined) },
 ];
 

@@ -236,7 +236,7 @@ export function GPill({ children, onClick, href, icon, on = false, className = "
   );
 }
 
-/** 区分の印（区域外=緑、注意=黄、高い=赤、データなし=灰、地図で確認=青） */
+/** 区分の印（区域外=緑、浅い区分・近くに区域=黄、3m以上・特別警戒区域=赤、データなし=灰、地図で確認=青） */
 export function GBadge({ tone, children, size = 12 }: { tone: Tone; children: ReactNode; size?: number }) {
   const t = GTONE[tone];
   return (

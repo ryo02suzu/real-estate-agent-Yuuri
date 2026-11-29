@@ -15,6 +15,10 @@ import {
   failedHazardKinds,
   hazardChips,
   hazardNames,
+  hitChipTexts,
+  nearChipTexts,
+  type HazardReport,
+  type KindReport,
   hazardMapsFor,
   hazardRows,
   metersPerPixel,
@@ -178,7 +182,8 @@ describe("地点の災害リスク", () => {
       "地面の高さ（標高）：約-0.8m",
     ]);
     expect(rows.find((x) => x.kind === "elevation")?.warn).toBe(true);
-    expect(hazardChips(r).map((c) => c.text)).toEqual(["洪水3〜5m", "高潮0.5〜3m"]);
+    // 内水は国のデータが無い（この辺りのタイルが無い）ので、印の最後にそう言う（無いものを区域外にまとめない）
+    expect(hazardChips(r).map((c) => c.text)).toEqual(["洪水3〜5m", "高潮0.5〜3m", "内水はデータなし"]);
   });
 
   it("区域の外では、浸水継続時間と家屋倒壊は読まない。内水は辺りにデータがあれば「区域外」", async () => {
@@ -204,8 +209,8 @@ describe("地点の災害リスク", () => {
     expect(dosha.value).toBe("急傾斜地の崩壊の警戒区域／土石流の特別警戒区域");
     expect(dosha.warn).toBe(true);
     expect(hazardRows(r).find((x) => x.kind === "tsunami")?.value).toBe("読み込めませんでした");
-    // 読めなかった種類は印の先頭に（1行に入らない印は隠れる）
-    expect(hazardChips(r).map((c) => c.text)).toEqual(["津波 読み込めず", "土砂 特別警戒"]);
+    // 読めなかった種類は印の先頭に（1行に入らない印は隠れる）。内水のデータが無いことは最後に
+    expect(hazardChips(r).map((c) => c.text)).toEqual(["津波 読み込めず", "土砂 特別警戒", "内水はデータなし"]);
   });
 
   it("1つの種類だけ読めなかったとき：区域外と言わず「洪水 読み込めず」。浸水継続時間・家屋倒壊は読まない", async () => {
@@ -247,6 +252,43 @@ describe("地点の災害リスク", () => {
     const r = await hazardAt(LAT, LNG, f, ["kaoku"]);
     expect(Object.keys(r)).toEqual(["kaoku"]);
     expect(hazardRows(r)[0]).toMatchObject({ value: "区域内（河岸侵食）", warn: true });
+  });
+});
+
+describe("1行の印：区域の中・近く・データの無い種類（2026-11-29。COPY-01・D5）", () => {
+  const layer = (k: keyof typeof HAZARDS, i = 0) => HAZARDS[k].layers[i];
+  const out = (k: keyof typeof HAZARDS): KindReport => ({ status: "ok", hits: HAZARDS[k].layers.map((l) => ({ layer: l })) });
+  const at = (k: keyof typeof HAZARDS, label: string): KindReport => ({ status: "ok", hits: [{ layer: layer(k), at: layer(k).classes.find((c) => c.label === label)! }] });
+  const near = (k: keyof typeof HAZARDS, label: string, distance: number): KindReport => ({ status: "ok", hits: [{ layer: layer(k), near: { cls: layer(k).classes.find((c) => c.label === label)!, distance } }] });
+  const noNaisui: KindReport = { status: "ok", hits: [{ layer: layer("naisui") }], noData: true };
+  const allOut: HazardReport = { flood: out("flood"), naisui: out("naisui"), takashio: out("takashio"), tsunami: out("tsunami"), dosha: out("dosha") };
+
+  it("どれも区域の外で、内水の国のデータが無い：1 つの印で「国のデータで区域外・内水はデータなし」", () => {
+    expect(hazardChips({ ...allOut, naisui: noNaisui })).toEqual([{ text: "国のデータで区域外・内水はデータなし", short: "区域外・内水は不明", warn: false }]);
+    // 5 つとも読めて区域の外なら今までどおり
+    expect(hazardChips(allOut)).toEqual([{ text: "国のデータで区域外", short: "区域外", warn: false }]);
+  });
+
+  it("区域の外で近くに区域がある種類は「洪水の区域が約9m先」（「区域外」とまとめない）", () => {
+    const r: HazardReport = { ...allOut, flood: near("flood", "0.5m未満", 9.2), naisui: noNaisui };
+    expect(nearChipTexts(r)).toEqual(["洪水の区域が約9m先"]);
+    expect(hazardChips(r).map((c) => c.text)).toEqual(["洪水の区域が約9m先", "内水はデータなし"]);
+    expect(hazardChips({ ...allOut, dosha: near("dosha", "警戒区域", 5.6) }).map((c) => c.text)).toEqual(["土砂災害の区域が約6m先"]);
+    // 区域の中の種類は近くの区域を言わない（区域の中の印だけ）
+    expect(nearChipTexts({ ...allOut, flood: { status: "ok", hits: [{ layer: layer("flood"), at: layer("flood").classes[6], near: { cls: layer("flood").classes[4], distance: 3 } }] } })).toEqual([]);
+  });
+
+  it("土砂災害の指定予定の区域は「(予定)」を残す（指定済みと見分ける）", () => {
+    expect(hitChipTexts({ dosha: at("dosha", "特別警戒区域（指定予定）") })).toEqual(["土砂 特別警戒(予定)"]);
+    expect(hitChipTexts({ dosha: at("dosha", "警戒区域") })).toEqual(["土砂 警戒"]);
+  });
+
+  it("読めなかった・読み込み中の種類は今までどおり先頭。そのあとに内水のデータが無いことを言う（区域外とは言わない）", () => {
+    const failed = hazardChips({ ...allOut, flood: { status: "error" }, naisui: noNaisui });
+    expect(failed.map((c) => c.text)).toEqual(["洪水 読み込めず", "内水はデータなし"]);
+    expect(failed.some((c) => /区域外/.test(c.text) || /区域外/.test(c.short ?? ""))).toBe(false);
+    const rest: HazardReport = { ...allOut, flood: undefined, naisui: noNaisui };
+    expect(hazardChips(rest, ["flood"]).map((c) => c.text)).toEqual(["洪水 読み込み中", "内水はデータなし"]);
   });
 });
 

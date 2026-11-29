@@ -379,7 +379,7 @@ export function Runner({ size = 24, color = "#169b4f", style }: IconProps) {
   );
 }
 
-/** 半円のメーター（総合ハザード評価）。needle は針の位置（0=左端・1=右端。無ければ灰色の針を真ん中の少し右に） */
+/** 半円のメーター（ハザードの国のデータのまとめ。区分の深さの目安）。needle は針の位置（0=左端・1=右端。無ければ灰色の針を真ん中の少し右に） */
 export function Gauge({ style, needle, dark = false }: { style?: CSSProperties; needle?: number; /** 暗い地の上（針と中心を白く） */ dark?: boolean }) {
   // 中心 (31.5, 31.5)、半径 26.5、線の太さ 7。左から 黄 → 橙 → 灰
   const r = 26.5;
@@ -400,7 +400,7 @@ export function Gauge({ style, needle, dark = false }: { style?: CSSProperties; 
           <path d={arc(52, 0)} stroke="#c7cedb" strokeWidth="7" fill="none" />
         </>
       ) : (
-        // 針があるときは、左から 低い（緑）→ 注意（黄）→ やや高い（橙）→ 高い（赤）
+        // 針があるときは、左から 区域外（緑）→ 浅い区分・近くに区域（黄）→ 0.5m以上・警戒区域（橙）→ 3m以上・特別警戒区域・家屋倒壊等（赤）
         <>
           <path d={arc(180, 135)} stroke="#8fd6a9" strokeWidth="7" fill="none" />
           <path d={arc(135, 90)} stroke="#ffd877" strokeWidth="7" fill="none" />

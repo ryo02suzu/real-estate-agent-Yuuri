@@ -306,7 +306,7 @@ export function DeskProperty(props: Props) {
       zoning: y ? `${youtoShort(y.name)}${y.bcr && y.far ? ` ${y.bcr}/${y.far}` : ""}` : undefined,
       station: st ? `${st.name}駅 ${st.routed ? `徒歩${st.minutes}分` : `直線${distanceText(st.straight)}`}` : undefined,
       price: top ? `${top.kind} ${(top.price / 10000).toFixed(1)}万円/㎡（${distanceText(top.distance)}）` : undefined,
-      hazard: total ? `${total.level}（目安）` : undefined,
+      hazard: total?.headline,
       done: data.triage.actions.filter((a) => checklist.done.has(a.id)).length,
       total: data.triage.actions.length,
       at: Date.now(),

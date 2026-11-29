@@ -98,8 +98,9 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
     }
     case "hazard": {
       if (data.hazard.status !== "ok") return data.hazard.status === "loading" ? WAIT : data.hazard.status === "error" ? "読み込めず" : "国のデータなし";
+      // 見出しの横は 1 行の事実（「洪水0.5〜3m・高潮0.3m未満」「洪水の区域が約9m先」「区域外・内水はデータなし」。安全かどうかの言い方はしない）
       const t = hazardTotal(data.hazard.report);
-      return t ? `目安：${t.level}` : WAIT;
+      return t ? t.headline : WAIT;
     }
     case "around": {
       const st = data.stations.status === "ok" ? data.stations.stations[0] : undefined;
@@ -347,7 +348,7 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
         <p className="desk-stat mb-2">
           <span className={`chip st ${total.tone === "out" ? "ok" : total.tone === "caution" ? "gold" : total.tone === "none" ? "" : "warn"}`}>{total.level}</span>
           <span className="v">
-            総合の目安（MICHILU の目安）
+            国のデータのまとめ（MICHILU の目安）
             <small>{total.comment}</small>
           </span>
         </p>

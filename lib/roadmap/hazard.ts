@@ -516,8 +516,53 @@ export function failedHazardKinds(report: HazardReport): HazardKind[] {
 /** 種類の呼び方（「洪水」「土砂災害」。内水は短く） */
 export const hazardNames = (kinds: readonly HazardKind[]): string[] => kinds.map((k) => (k === "naisui" ? HAZARDS[k].short : HAZARDS[k].name));
 
+/** 印・まとめの一言に並べる種類の順（浸水継続時間は区域ではないので入れない） */
+const CHIP_ORDER: HazardKind[] = ["flood", "kaoku", "takashio", "tsunami", "naisui", "dosha"];
+
+/** 地点が区域の中の種類の印（「洪水3〜5m」「家屋倒壊」「土砂 特別警戒」） */
+function hitChips(report: HazardReport): HazardChip[] {
+  const chips: HazardChip[] = [];
+  for (const k of CHIP_ORDER) {
+    const r = report[k];
+    if (r?.status !== "ok") continue;
+    const at = r.hits.filter((h) => h.at).sort((a, b) => b.at!.rank - a.at!.rank)[0]?.at;
+    if (!at) continue;
+    const info = HAZARDS[k];
+    if (k === "kaoku") chips.push({ text: "家屋倒壊", warn: true, color: "#ff0000" });
+    // 指定予定の区域は「(予定)」を残す（指定済みの区域と見分けられるように）
+    else if (k === "dosha") chips.push({ text: `土砂 ${at.short}`, warn: true, color: at.color });
+    else chips.push({ text: `${info.short}${at.short}`, warn: at.rank >= 3, color: at.color });
+  }
+  return chips;
+}
+
+/** 地点が区域の中の種類の印の字（画面の 1 行の印と、ハザードのまとめの見出しで同じ字にする） */
+export const hitChipTexts = (report: HazardReport): string[] => hitChips(report).map((c) => c.text);
+
+/** 地点は区域の外で、近く（約10m以内）に区域がある種類と、いちばん近い区域（印の順）。区域の中の種類は入れない */
+export type NearZone = { kind: HazardKind; layer: HazardLayer; cls: HazardClass; distance: number };
+
+export function nearZones(report: HazardReport): NearZone[] {
+  const out: NearZone[] = [];
+  for (const k of CHIP_ORDER) {
+    const r = report[k];
+    if (r?.status !== "ok" || r.hits.some((h) => h.at)) continue;
+    const n = r.hits.filter((h) => h.near).sort((a, b) => a.near!.distance - b.near!.distance)[0];
+    if (n?.near) out.push({ kind: k, layer: n.layer, cls: n.near.cls, distance: n.near.distance });
+  }
+  return out;
+}
+
+/** 近くに区域がある種類の印の字（「洪水の区域が約9m先」。地点は区域の外なので「区域外」とまとめない） */
+export const nearChipTexts = (report: HazardReport): string[] => nearZones(report).map((z) => `${hazardNames([z.kind])[0]}の区域が${meters(z.distance)}先`);
+
+/** 内水を読めて、この辺りに国のデータが無かった（市区町村が国にデータを出していない） */
+export const naisuiNoData = (report: HazardReport): boolean => report.naisui?.status === "ok" && !!report.naisui.noData;
+
 /**
- * スマホの1行に並べる短い印（区域にかかるものだけ）。何も無ければ「国のデータで区域外」。
+ * 1行に並べる短い印。区域の中の種類（「洪水3〜5m」）、近くに区域がある種類（「洪水の区域が約9m先」）の順。何も無ければ
+ * 「国のデータで区域外」。内水の国のデータが無いときは、そう言う（「国のデータで区域外・内水はデータなし」、ほかの印があれば最後に
+ * 「内水はデータなし」）。無いものを「区域外」とまとめない。
  * 読み込めなかった種類があれば「洪水 読み込めず」を先頭に出し（1行に入らない印は隠れるので）、「区域外」とは言わない
  */
 export function hazardChips(report: HazardReport, reading: readonly HazardKind[] = []): HazardChip[] {
@@ -526,17 +571,12 @@ export function hazardChips(report: HazardReport, reading: readonly HazardKind[]
   // 読み直している種類（一部だけ読めなかったのを読み直している間）も先頭に。そのときも「区域外」とは言わない
   if (reading.length) chips.push({ text: `${hazardNames(reading).join("・")} 読み込み中`, warn: false });
   if (failed.length) chips.push({ text: `${failed.join("・")} 読み込めず`, warn: false });
-  for (const k of ["flood", "kaoku", "takashio", "tsunami", "naisui", "dosha"] as HazardKind[]) {
-    const r = report[k];
-    if (r?.status !== "ok") continue;
-    const at = r.hits.filter((h) => h.at).sort((a, b) => b.at!.rank - a.at!.rank)[0]?.at;
-    if (!at) continue;
-    const info = HAZARDS[k];
-    if (k === "kaoku") chips.push({ text: "家屋倒壊", warn: true, color: "#ff0000" });
-    else if (k === "dosha") chips.push({ text: `土砂 ${at.short.replace(/\(予定\)$/, "")}`, warn: true, color: at.color });
-    else chips.push({ text: `${info.short}${at.short}`, warn: at.rank >= 3, color: at.color });
-  }
-  if (!chips.length) chips.push({ text: "国のデータで区域外", short: "区域外", warn: false });
+  chips.push(...hitChips(report));
+  chips.push(...nearChipTexts(report).map((text) => ({ text, warn: false })));
+  const noNaisui = naisuiNoData(report);
+  // PC の 1 行に収まるよう、区域外と内水は 1 つの印にする（2 つに分けると、1024px の幅で「内水はデータなし」が隠れる）
+  if (!chips.length) chips.push(noNaisui ? { text: "国のデータで区域外・内水はデータなし", short: "区域外・内水は不明", warn: false } : { text: "国のデータで区域外", short: "区域外", warn: false });
+  else if (noNaisui) chips.push({ text: "内水はデータなし", warn: false });
   return chips;
 }
 

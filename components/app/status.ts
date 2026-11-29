@@ -109,12 +109,13 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     if (hazard.status === "loading") push("hazard", { status: "loading", chip: WAIT_CHIP, value: waitText(hazard, offline, "国のハザードマップを読み込んでいます…"), hint });
     else if (hazard.status === "error") push("hazard", { status: "failed", chip: FAILED_CHIP, value: failText("国のハザードマップ", hazard.error), hint: "読み直すか、市のハザードマップで確認", retry: ["hazard"] });
     else if (hazard.status === "ok") {
-      // 種類のどれかがまだ読めていなければ総合の目安は出ない（読み込み中。一部の種類を読み直している間も）
+      // 種類のどれかがまだ読めていなければ、国のデータのまとめは出ない（読み込み中。一部の種類を読み直している間も）
       const t = hazardTotal(hazard.report);
+      // 行の字はまとめの一言だけ（区域の中・近く・データの無い種類。前は「総合の目安：低い。」を前に付けていた）
       // 種類のどれかを読み込めなかったときは「取得済み」と言わない（区域にかかる種類があっても）
       if (t && (t.tone === "none" || failedHazardNames(hazard.report).length))
-        push("hazard", { status: "failed", chip: "一部読めず", value: t.tone === "none" ? t.comment : `総合の目安：${t.level}。${t.comment}`, hint: "読み直すか、市のハザードマップで確認", retry: ["hazard"] });
-      else if (t) push("hazard", { status: "auto", chip: "取得済み", value: `総合の目安：${t.level}。${t.comment}`, hint });
+        push("hazard", { status: "failed", chip: "一部読めず", value: t.comment, hint: "読み直すか、市のハザードマップで確認", retry: ["hazard"] });
+      else if (t) push("hazard", { status: "auto", chip: "取得済み", value: t.comment, hint });
       else push("hazard", { status: "loading", chip: WAIT_CHIP, value: waitText({ status: "loading" }, offline, "国のハザードマップを読み込んでいます…"), hint });
     } else push("hazard", { status: "unconfirmed", chip: "未確認", value: "国のデータなし", hint });
   }

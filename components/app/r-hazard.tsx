@@ -3,11 +3,11 @@
 // 「ハザード」タブ（すりガラスのシートの中。街の模型では、選んだ種類のハザードマップの色を地面に敷き、浸水の想定があれば
 // 土地にその深さ（区分の下限）まで水を入れて目盛りの柱を立てる）：選んだ種類の読み取り（区分・深さの目盛り・凡例）、
 // 種類ごとの印（洪水・内水・高潮・津波・土砂災害は国の重ねるハザードマップの色から読んだ区分。押すと選ぶ。液状化は国の地点データ）、
-// 近い避難場所、総合の目安（MICHILU の目安）、市区町村のハザードマップと国の地震の地図。
+// 近い避難場所、国のデータのまとめ（MICHILU の目安。区域の中か・近いか・データの無い種類）、市区町村のハザードマップと国の地震の地図。
 // 重要事項説明には市区町村のハザードマップを使うよう、案内を添える。街の模型が出せない端末では、平らな地図に色を重ねる
 import { ChevronRight, SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { classAt, hazardCards, hazardTotal, type HazardCardInfo, type Tone } from "@/lib/app/hazard-level";
+import { cardText, classAt, hazardCards, hazardTotal, type HazardCardInfo, type Tone } from "@/lib/app/hazard-level";
 import { depthFloor } from "@/lib/app/town-model";
 import { groupHazardMaps, HAZARD_MAP_LABELS, HAZARDS, hazardTileUrl, wagamachiUrl } from "@/lib/roadmap/hazard";
 import { G, GBadge, GCard, GNote, GPill, GRow, NUM, TILE, TILE_BLUE } from "./g-ui";
@@ -31,13 +31,16 @@ const ICONS: Record<HazardPick | "ekijo", ReactNode> = {
 
 const LEVEL_COLOR: Record<string, string> = { out: "#8ff0c8", caution: "#ffe08a", mid: "#ffc58f", high: "#ffb4a6" };
 
-/** 液状化の発生傾向の区分 → 印の短い言い方と色（正式な区分の名前は「根拠」の画面に） */
+/**
+ * 液状化の発生傾向の区分 → 印の字と色。字は国の区分の名前から「液状化」を除いたもの（MICHILU の「高い・低い」の評価の言い方は
+ * しない。札の見出しが「液状化」。正式な区分の名前と出典は「根拠」の画面に）
+ */
 const LIQ_CHIP: Record<number, [string, Tone]> = {
-  1: ["かなり高い", "high"],
-  2: ["高い", "high"],
-  3: ["やや高い", "mid"],
-  4: ["やや低い", "out"],
-  5: ["低い", "out"],
+  1: ["非常にしやすい", "high"],
+  2: ["しやすい", "high"],
+  3: ["ややしやすい", "mid"],
+  4: ["ややしにくい", "out"],
+  5: ["しにくい", "out"],
   6: ["対象外", "none"],
 };
 
@@ -67,6 +70,7 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
         title: k === "dosha" ? "土砂災害" : HAZARDS[k].short,
         chip: hazard.status === "error" ? "読み込めず" : WAIT_CHIP,
         tone: "none" as Tone,
+        state: hazard.status === "error" ? ("failed" as const) : ("wait" as const),
         lines: [],
       }));
   const total = ok ? hazardTotal(ok.report) : null;
@@ -115,7 +119,8 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
               <span className="flex w-[20px] justify-center">{ICONS[shown]}</span>
               {HAZARDS[shown].short}の想定
             </span>
-            {sel && <GBadge tone={sel.tone}>{sel.chip}</GBadge>}
+            {/* 浸水の区域の中では、下の大きな字が区分（深さ）なので、札は「区域内」 */}
+            {sel && <GBadge tone={sel.tone}>{sel.state === "in" && range ? "区域内" : sel.chip}</GBadge>}
           </p>
           {range ? (
             <p className="mt-[10px] font-semibold leading-none" style={{ fontSize: 30, color: G.text, ...NUM }}>
@@ -123,7 +128,7 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
             </p>
           ) : (
             <p className="mt-[10px] font-bold leading-[1.3]" style={{ fontSize: 18, color: G.text }}>
-              {at ? at.label : sel?.chip === "区域外" ? "想定区域の外" : (sel?.chip ?? WAIT_CHIP)}
+              {cardText(sel, at)}
             </p>
           )}
           {sel?.lines.map((l) => (
@@ -173,20 +178,18 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
           onClick={() => open("evac")}
           minH={52}
         />
-        {/* 総合の目安 */}
+        {/* 国のデータのまとめ（区域の中か・近いか。安全かどうかの評価ではない）。一言は 1 行で切らず、2 行まで出す */}
         <button onClick={() => open("hazard")} className="flex w-full items-center gap-[10px] border-t border-white/10 px-[12px] text-left active:bg-white/5" style={{ minHeight: 58 }}>
           <Gauge style={{ width: 54, height: 32, flexShrink: 0 }} needle={total?.needle} dark />
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 py-[9px]">
             <span className="block truncate leading-none" style={{ fontSize: 11.5, color: G.faint }}>
-              総合ハザード評価（MICHILUの目安）
+              国のデータのまとめ（MICHILUの目安）
             </span>
-            <span className="mt-[5px] flex items-baseline gap-[8px] leading-none">
-              <b className="shrink-0 font-bold" style={{ fontSize: 17, color: total ? LEVEL_COLOR[total.tone] : G.faint }}>
-                {total ? total.level : hazard.status === "error" ? "読み込めず" : WAIT_CHIP}
-              </b>
-              <span className="truncate" style={{ fontSize: 12, color: G.sub }}>
-                {total ? total.comment : hazard.status === "error" ? "国のハザードマップを読み込めませんでした" : <Wait state={hazard} text="国のデータを読み込んでいます…" />}
-              </span>
+            <b className="mt-[5px] block truncate font-bold leading-none" style={{ fontSize: 17, color: total ? LEVEL_COLOR[total.tone] : G.faint }}>
+              {total ? total.level : hazard.status === "error" ? "読み込めず" : WAIT_CHIP}
+            </b>
+            <span className="mt-[5px] line-clamp-2 leading-[1.4]" style={{ fontSize: 12, color: G.sub }}>
+              {total ? total.comment : hazard.status === "error" ? "国のハザードマップを読み込めませんでした" : <Wait state={hazard} text="国のデータを読み込んでいます…" />}
             </span>
           </span>
           <span className="flex shrink-0 items-center font-semibold leading-none" style={{ fontSize: 12.5, color: "rgba(255,255,255,0.8)" }}>
@@ -237,9 +240,12 @@ function DepthGauge({ range }: { range: [number, number] }) {
 }
 
 function HazCell({ icon, title, chip, tone, active, onClick, href }: { icon: ReactNode; title: string; chip: string; tone: Tone; active?: boolean; onClick?: () => void; href?: string }) {
+  // 印の字が長い（全角で 7 字分ほど：液状化の「非常にしやすい」、土砂災害の「特別警戒(予定)」）ときは、飾りの絵を外して見出しの字を
+  // 切らない（幅 375〜390px のスマホのマスで、絵があると「液状化」「土砂災害」の字が切れる。2026-11-29 に測った）
+  const long = [...chip].reduce((n, c) => n + (c.charCodeAt(0) > 0xff ? 1 : 0.5), 0) >= 7;
   const body = (
     <>
-      <span className="flex w-[22px] shrink-0 justify-center">{icon}</span>
+      {!long && <span className="flex w-[22px] shrink-0 justify-center">{icon}</span>}
       <span className="min-w-0 flex-1 truncate font-semibold leading-none" style={{ fontSize: 14, color: G.text }}>
         {title}
       </span>

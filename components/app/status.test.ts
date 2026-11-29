@@ -3,6 +3,8 @@ import { buildLinks, findMunicipality, resolveContact } from "@/lib/roadmap";
 import type { Neighbor, Parcel } from "@/lib/roadmap/parcel";
 import { pointOffLot, type ParcelInfo } from "../parcel-card";
 import { copyHasLot, copyText } from "../result-view";
+import { hazardTotal } from "@/lib/app/hazard-level";
+import { HAZARDS, type HazardReport } from "@/lib/roadmap/hazard";
 import { parcelStatus, topicStatuses } from "./status";
 import type { PropertyData } from "./use-property";
 
@@ -114,6 +116,22 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     const s = topicStatuses(result, failedAll, undefined);
     expect(Object.fromEntries(s.map((x) => [x.topic, x.retry]))).toEqual({ road: ["roads"], zoning: ["zoning"], law: ["zoning"], hazard: ["hazard"], around: ["stations"], parcel: ["parcels"] });
     expect(s.every((x) => x.status === "failed")).toBe(true);
+  });
+
+  it("ハザードの行は国のデータのまとめの一言だけ（「総合の目安：低い」と言わない。2026-11-29）", () => {
+    const l = (k: keyof typeof HAZARDS) => HAZARDS[k].layers.map((layer) => ({ layer }));
+    const report: HazardReport = { flood: { status: "ok", hits: l("flood") }, naisui: { status: "ok", hits: l("naisui"), noData: true }, takashio: { status: "ok", hits: l("takashio") }, tsunami: { status: "ok", hits: l("tsunami") }, dosha: { status: "ok", hits: l("dosha") } };
+    const data = { ...failedAll, hazard: { status: "ok", report, maps: {}, muniCd: "13113", ground: [] } } as unknown as PropertyData;
+    const s = topicStatuses(result, data, undefined).find((x) => x.topic === "hazard")!;
+    expect(s).toMatchObject({ status: "auto", chip: "取得済み" });
+    expect(s.value).toBe(hazardTotal(report)!.comment);
+    expect(s.value).not.toMatch(/総合の目安|低い/);
+    // 一部の種類を読めなかったとき
+    const partial = { ...failedAll, hazard: { status: "ok", report: { ...report, flood: { status: "error" } }, maps: {}, muniCd: "13113", ground: [] } } as unknown as PropertyData;
+    const p = topicStatuses(result, partial, undefined).find((x) => x.topic === "hazard")!;
+    expect(p).toMatchObject({ status: "failed", chip: "一部読めず" });
+    expect(p.value).toContain("洪水は国のデータを読み込めませんでした");
+    expect(p.value).not.toMatch(/総合の目安|区域外/);
   });
 
   it("駅だけ読めなかったときも「近くに駅なし」と言わず、読めなかったと出す", () => {

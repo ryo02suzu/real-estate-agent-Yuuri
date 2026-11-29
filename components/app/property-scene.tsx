@@ -8,7 +8,7 @@
 // 届いた順に模型に足す：建物と土地 → まわりの筆の線 → 用途地域の色 → 施設の印・札。
 // WebGL が使えない端末では、模型の代わりに平らな地図（地理院タイル）に筆の形を重ねて出す
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { classAt, hazardCards } from "@/lib/app/hazard-level";
+import { cardText, classAt, hazardCards } from "@/lib/app/hazard-level";
 import { boundsOf, labelPoint, nearOrigin, ringArea, shapeOf, tileRect, type SceneShape } from "@/lib/app/scene-lots";
 import { dayPart, overrideTime, solar } from "@/lib/app/sun";
 import { buildTown, decodeTownTile, depthFloor, directionOf, frontRoads, localOf, metersPerPixel, nearestOnLine, rankText, townSeams, townTiles, townTileUrl, type Origin, type RawTown, type TownModel, type XZ } from "@/lib/app/town-model";
@@ -480,12 +480,12 @@ export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, p
       const name = y.name.normalize("NFKC");
       labels.push({ key: "zone", title: name.length <= 9 ? name : youtoShort(name), sub: y.bcr && y.far ? `建ぺい${y.bcr}%・容積${y.far}%` : undefined, color: YOUTO_COLORS[y.code], at: [c[0], 10, c[1]], tabs: ["law"] });
     }
-    // ハザード（ハザードのタブ）。区分が無いときは、カードと同じ言い方（区域外・データなし・近くに区域）
+    // ハザード（ハザードのタブ）。区分が無いときは、カードと同じ言い方（想定区域の外・データなし・区域が約9m先）
     if (hazReport) {
       const at = classAt(hazReport, hazard);
       const card = hazardCards(hazReport).find((x) => x.kind === hazard);
       const none = card?.tone === "none";
-      const state = at ? at.label : card?.chip === "区域外" ? "想定区域の外" : (card?.chip ?? "読み込み中");
+      const state = cardText(card, at);
       labels.push({
         key: "haz",
         title: `${HAZARDS[hazard].short}　${state}`,
