@@ -52,30 +52,46 @@ describe("次にやることの行き先", () => {
     for (const fields of Object.values(RESULT_FIELDS))
       for (const f of fields) expect(RECORD_ITEMS[f.topic].subs.some((s) => s.id === f.sub)).toBe(true);
     expect(defaultMethod("site")).toBe("現地");
-    expect(defaultMethod("hazard")).toBe("公式サイト");
   });
 });
 
 describe("確かめた方法と出典を黙って決めない（R5）", () => {
-  it("道路は、この物件の公式の地図を開いたときだけ「公式サイト」。ほかは選ばない（前は「窓口」）", () => {
+  const road = { road: { label: "指定道路図（位置指定道路のみ）" } };
+  const hazard = { hazard: { label: "さいたま市のハザードマップ（洪水・内水）" } };
+
+  it("道路・ハザードは、この物件のその地図を開いたときだけ「公式サイト」。ほかは選ばない（前は道路が「窓口」、ハザードがいつも「公式サイト」）", () => {
     expect(defaultMethod("road")).toBeUndefined();
-    expect(defaultMethod("road", true)).toBe("公式サイト");
-    // 道路の地図を開いても、都市計画・文化財などは公式サイトにしない（その地図で確かめたものではない）
-    expect(defaultMethod("toshi", true)).toBeUndefined();
+    expect(defaultMethod("road", road)).toBe("公式サイト");
+    expect(defaultMethod("hazard")).toBeUndefined();
+    expect(defaultMethod("hazard", hazard)).toBe("公式サイト");
+    // 開いた地図の種類が違えば、公式サイトにしない（道路の地図を開いてもハザードの答えは地図で見たものではない。逆も同じ）
+    expect(defaultMethod("hazard", road)).toBeUndefined();
+    expect(defaultMethod("road", hazard)).toBeUndefined();
+    // 都市計画・文化財などは、どの地図を開いても公式サイトにしない（その地図で確かめたものではない）
+    expect(defaultMethod("toshi", { ...road, ...hazard })).toBeUndefined();
     expect(defaultMethod("iseki")).toBeUndefined();
-    expect(defaultMethod("site", true)).toBe("現地");
+    expect(defaultMethod("site", road)).toBe("現地");
   });
 
-  it("出典は方法から：公式サイトは開いた地図の名前（市の名前つき）、窓口・電話はやることの窓口、ほかは書かない", () => {
-    const map = { label: "指定道路図（位置指定道路のみ）" };
-    expect(sourceFor("公式サイト", "さいたま市 南部建設事務所 建築指導課", map, "さいたま市")).toBe("さいたま市 指定道路図（位置指定道路のみ）");
-    expect(sourceFor("公式サイト", "x", { label: "まちナビ柏崎市 指定道路図" }, "柏崎市")).toBe("まちナビ柏崎市 指定道路図");
+  it("出典は方法から：公式サイトは開いた道路の地図の名前（市の名前つき）・ハザードマップの確かめる先、窓口・電話はやることの窓口、ほかは書かない", () => {
+    const where = "さいたま市 南部建設事務所 建築指導課";
+    expect(sourceFor("公式サイト", { action: "road", where, visits: road, city: "さいたま市" })).toBe("さいたま市 指定道路図（位置指定道路のみ）");
+    expect(sourceFor("公式サイト", { action: "road", where: "x", visits: { road: { label: "まちナビ柏崎市 指定道路図" } }, city: "柏崎市" })).toBe("まちナビ柏崎市 指定道路図");
     // 地図を開いていないのに公式サイトを選んだときは、どの地図かを決めつけない
-    expect(sourceFor("公式サイト", "x", undefined, "さいたま市")).toBeUndefined();
-    expect(sourceFor("窓口", "さいたま市 南部建設事務所 建築指導課")).toBe("さいたま市 南部建設事務所 建築指導課");
-    expect(sourceFor("電話", "建築指導課")).toBe("建築指導課");
-    expect(sourceFor("現地", "建築指導課")).toBeUndefined();
-    expect(sourceFor(undefined, "建築指導課")).toBeUndefined();
+    expect(sourceFor("公式サイト", { action: "road", where: "x", city: "さいたま市" })).toBeUndefined();
+    expect(sourceFor("窓口", { action: "road", where })).toBe(where);
+    expect(sourceFor("電話", { action: "road", where: "建築指導課" })).toBe("建築指導課");
+    expect(sourceFor("現地", { action: "road", where: "建築指導課" })).toBeUndefined();
+    expect(sourceFor(undefined, { action: "road", where: "建築指導課" })).toBeUndefined();
+  });
+
+  it("道路の地図を開いても、ほかのやることの出典にしない。ハザードの公式サイトは、前と同じくやることの確かめる先（市区町村のハザードマップ）", () => {
+    const hazardWhere = "さいたま市のハザードマップ（水防法の浸水想定区域図）";
+    // 前は道路の地図を開いたあと、ハザードの記録の出典が「さいたま市 指定道路図（位置指定道路のみ）」になっていた
+    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: road, city: "さいたま市" })).toBe(hazardWhere);
+    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: hazard, city: "さいたま市" })).toBe(hazardWhere);
+    expect(sourceFor("公式サイト", { action: "toshi", where: "さいたま市 都市計画課", visits: { ...road, ...hazard }, city: "さいたま市" })).toBeUndefined();
+    expect(sourceFor("公式サイト", { action: "road", where: "x", visits: hazard, city: "さいたま市" })).toBeUndefined();
   });
 });
 
@@ -89,13 +105,22 @@ describe("確認の記録のシートの答えの札（R4）", () => {
   });
 
   it("この物件の地図を開いたあとは「公式サイト」と地図の名前。数字だけの幅員には m を付ける", () => {
-    const visit = { label: "指定道路図（位置指定道路のみ）" };
-    expect(answerPatch(undefined, width, "3.6", { action: "road", visit, where, city: "さいたま市" })).toEqual({ done: true, method: "公式サイト", source: "さいたま市 指定道路図（位置指定道路のみ）", note: "3.6m" });
+    const visits = { road: { label: "指定道路図（位置指定道路のみ）" } };
+    expect(answerPatch(undefined, width, "3.6", { action: "road", visits, where, city: "さいたま市" })).toEqual({ done: true, method: "公式サイト", source: "さいたま市 指定道路図（位置指定道路のみ）", note: "3.6m" });
+  });
+
+  it("ハザードの答えには、道路の地図を開いたことを使わない。ハザードマップを開いたあとは「公式サイト」と市区町村のハザードマップ", () => {
+    const flood = RESULT_FIELDS.hazard.find((f) => f.sub === "flood")!;
+    const hazardWhere = "さいたま市のハザードマップ（水防法の浸水想定区域図）";
+    const roadMap = { road: { label: "指定道路図（位置指定道路のみ）" } };
+    expect(answerPatch(undefined, flood, "区域外", { action: "hazard", visits: roadMap, where: hazardWhere, city: "さいたま市" })).toEqual({ done: true, method: undefined, source: undefined, note: "区域外" });
+    const visits = { ...roadMap, hazard: { label: "さいたま市のハザードマップ（洪水・内水）" } };
+    expect(answerPatch(undefined, flood, "区域外", { action: "hazard", visits, where: hazardWhere, city: "さいたま市" })).toEqual({ done: true, method: "公式サイト", source: hazardWhere, note: "区域外" });
   });
 
   it("前に選んだ方法・書いた出典はそのまま。空の答えはその答えだけ消す（確認済みはそのまま）", () => {
     const prev = { done: true, method: "窓口" as const, source: "建築指導課 窓口", note: "42条2項" };
-    expect(answerPatch(prev, kind, "42条1項5号（位置指定）", { action: "road", visit: { label: "地図" } })).toEqual({ done: true, method: "窓口", source: "建築指導課 窓口", note: "42条1項5号（位置指定）" });
+    expect(answerPatch(prev, kind, "42条1項5号（位置指定）", { action: "road", visits: { road: { label: "地図" } } })).toEqual({ done: true, method: "窓口", source: "建築指導課 窓口", note: "42条1項5号（位置指定）" });
     expect(answerPatch(prev, kind, "", { action: "road" })).toEqual({ done: true, method: "窓口", source: "建築指導課 窓口", note: undefined });
   });
 

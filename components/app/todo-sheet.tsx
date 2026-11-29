@@ -29,7 +29,7 @@ import {
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { buildTodo, defaultMethod, fieldValue, mergeNote, RESULT_FIELDS, resultChips, sourceFor, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
-import { useMapOpened } from "@/lib/app/map-visit";
+import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
 import { docText } from "@/lib/app/doc";
 import { todoDoc } from "@/lib/app/report";
 import { TRIAGE_NOTE, warnCountText, type Action, type Issue, type Triage } from "@/lib/app/triage";
@@ -567,7 +567,7 @@ function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid
       <Expand open={open}>
         <div>
           <div className="pb-3.5 pl-[52px] pr-3">
-            <Details action={a} issues={item.issues} />
+            <Details action={a} issues={item.issues} pid={pid} />
             <ResultEditor key={`${a.id}:${gen}`} action={a} done={done} records={records} hints={hints} pid={pid} label={label} city={city} onToggle={onToggle} onRecords={onRecords} onSaved={onSaved} />
             {photos && <SitePhotos photos={photos} />}
           </div>
@@ -578,7 +578,9 @@ function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid
 }
 
 /** 開いた行の中：確かめること・問題・やり方・持ち物・リンク */
-function Details({ action: a, issues }: { action: Action; issues: Issue[] }) {
+function Details({ action: a, issues, pid }: { action: Action; issues: Issue[]; pid: string }) {
+  // 道路・ハザードマップのやることの地図を開いたら覚える（戻ってきて下の「確かめた結果」を書くときの方法の初めの値。lib/app/map-visit.ts）
+  const kind = a.id === "road" || a.id === "hazard" ? a.id : undefined;
   return (
     <div className="text-[13px] leading-[1.6] text-[#2c3a52]">
       {issues.length > 0 && (
@@ -619,6 +621,7 @@ function Details({ action: a, issues }: { action: Action; issues: Issue[] }) {
               href={l.url}
               target="_blank"
               rel="noreferrer"
+              onClick={kind && (() => noteMapOpen(pid, l, kind))}
               className="press inline-flex min-h-[34px] max-w-full items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12.5px] font-semibold leading-[1.35] shadow-[0_1px_3px_rgba(20,45,85,0.1)]"
               style={{ color: NAVY }}
             >
@@ -662,9 +665,11 @@ function ResultEditor({
   const rec = (f: ResultField) => records.items[f.topic]?.[f.sub];
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [keyOf(f), fieldValue(rec(f)?.note, f)])));
   const [free, setFree] = useState<Record<string, boolean>>({});
-  // 方法は黙って決めない（R5）：前に選んだもの → 現地・ハザードマップ → この物件の地図を開いたときの道路は公式サイト → 選ばない
-  const visit = useMapOpened(pid);
-  const [method, setMethod] = useState<Method | undefined>(() => fields.map(rec).find((r) => r?.method)?.method ?? defaultMethod(a.id, !!visit));
+  // 方法は黙って決めない（R5）：選んだもの・前に選んだもの → 現地 → この物件の道路の地図・ハザードマップを開いたときの道路・ハザードは
+  // 公式サイト → 選ばない。初めの値は開いた地図で変わる（行を開いたまま上のリンクで地図を開いて戻っても、公式サイトになる）
+  const visits = { road: useMapOpened(pid, ["road"]), hazard: useMapOpened(pid, ["hazard"]) };
+  const [chosen, setMethod] = useState<Method | undefined>(() => fields.map(rec).find((r) => r?.method)?.method);
+  const method = chosen ?? defaultMethod(a.id, visits);
   const [state, setState] = useState<"idle" | "saved" | "fail">("idle");
   const any = fields.some((f) => (vals[keyOf(f)] ?? "").trim());
   const set = (f: ResultField, v: string) => {
@@ -684,8 +689,9 @@ function ResultEditor({
       const r = writeRecord(pid, label, f.topic, f.sub, {
         done: v ? true : !!prev?.done && !!note,
         method,
-        // 出典は方法から（公式サイトは開いた地図・窓口と電話はやることの窓口・ほかは書かない。前はいつも窓口の名前）
-        source: prev?.source || sourceFor(method, a.where, visit, city),
+        // 出典は方法から（公式サイトは開いた道路の地図・ハザードマップの確かめる先、窓口と電話はやることの窓口、ほかは書かない。
+        // 前はいつも窓口の名前。道路の地図の名前がハザードの出典に入ることもあった）
+        source: prev?.source || sourceFor(method, { action: a.id, where: a.where, visits, city }),
         note,
       });
       cur = r.records;

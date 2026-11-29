@@ -62,7 +62,7 @@ import {
 } from "@/lib/resume";
 import type { AddressFix, LookupResult } from "@/lib/roadmap";
 import { branchUnmatched, partialMatch } from "@/lib/roadmap/geocode";
-import { groupHazardMaps, wagamachiUrl } from "@/lib/roadmap/hazard";
+import { groupHazardMaps, hazardMapName, KASANERU_NAME, WAGAMACHI_NAME, wagamachiUrl } from "@/lib/roadmap/hazard";
 import {
   isLotChiban,
   chibanLabel,
@@ -1554,7 +1554,7 @@ function PropertyView({
   // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
   const pid = propertyIdOf(query, result);
   // この物件の公式の道路の地図を開いたか（このタブのメモリだけ。lib/app/map-visit.ts）。戻ってきたら下の帯を記録にする（R12）
-  const roadVisit = useMapOpened(pid);
+  const roadVisit = useMapOpened(pid, ["road"]);
   // 前回見ていた所（7日以内）：タブは戻す。シートは 30 分以内なら戻す（公式道路図・電話から戻ったとき）
   const [resume] = useState(() => loadResume(pid));
   const [tab, setTab] = useState<TabKey>(() => tabOf(resume?.tab) ?? "basic");
@@ -2165,7 +2165,7 @@ function PropertyView({
               title: `${m.name}の道路種別の図を開く（新しいタブ）`,
               icon: icon(Route),
               href: link.url,
-              onClick: () => noteMapOpen(pid, link),
+              onClick: () => noteMapOpen(pid, link, "road"),
             }
           : {
               label: "問い合わせ先",
@@ -2188,15 +2188,20 @@ function PropertyView({
             };
       case "hazard": {
         const h = data.hazard;
-        const url =
+        const g = h.status === "ok" ? groupHazardMaps(h.maps)[0] : undefined;
+        const map =
           h.status === "ok"
-            ? (groupHazardMaps(h.maps)[0]?.url ?? wagamachiUrl(h.muniCd))
-            : `https://disaportal.gsi.go.jp/maps/?ll=${result.lat.toFixed(6)},${result.lng.toFixed(6)}&z=16&base=pale&vs=c1j0l0u0t0h0z0`;
+            ? g
+              ? { url: g.url, label: hazardMapName(m.name, g.kinds) }
+              : { url: wagamachiUrl(h.muniCd), label: WAGAMACHI_NAME }
+            : { url: `https://disaportal.gsi.go.jp/maps/?ll=${result.lat.toFixed(6)},${result.lng.toFixed(6)}&z=16&base=pale&vs=c1j0l0u0t0h0z0`, label: KASANERU_NAME };
         return {
           label: "ハザードマップ",
           title: `${m.name}のハザードマップを開く（新しいタブ）`,
           icon: icon(Waves),
-          href: url,
+          href: map.url,
+          // 開いたことを覚える（ハザードの記録の方法の初めの値「公式サイト」。lib/app/map-visit.ts）
+          onClick: () => noteMapOpen(pid, map, "hazard"),
         };
       }
       default:
@@ -2603,6 +2608,7 @@ function PropertyView({
             setDetail(null);
             setRecordTopic(t);
           }}
+          pid={pid}
         />
         <RecordSheet
           open={!!recordTopic}

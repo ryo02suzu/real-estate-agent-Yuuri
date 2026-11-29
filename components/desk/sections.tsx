@@ -12,7 +12,7 @@ import { refLandPoint } from "@/lib/app/ratio-hint";
 import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import { DEALS_CREDIT, DEALS_DATA, DEALS_NOTE, dealKind, totalText, unitPrice, type DealRecord } from "@/lib/roadmap/deals";
 import { EVAC_NONE } from "@/lib/roadmap/evac";
-import { HAZARD_MAP_LABELS, groupHazardMaps, wagamachiUrl, type HazardKind } from "@/lib/roadmap/hazard";
+import { HAZARD_MAP_LABELS, groupHazardMaps, hazardMapName, WAGAMACHI_NAME, wagamachiUrl, type HazardKind } from "@/lib/roadmap/hazard";
 import { distanceText } from "@/lib/roadmap/land-price";
 import { LIQ_CREDIT } from "@/lib/roadmap/liquefaction";
 import { chibanzuFor } from "@/lib/roadmap/chibanzu";
@@ -241,8 +241,8 @@ function Road({ ctx }: { ctx: SectionCtx }) {
   const others = result.links.filter((l) => offline || l.kind === "public_road");
   const roads = plan.status === "ok" ? plan.roads : [];
   // 地図を開いたことを覚え（このタブのメモリだけ）、戻ってきたら記録の近道を出す。記録があればその答えを出す（R3）
-  const opened = (l: (typeof result.links)[number]) => () => noteMapOpen(ctx.pid, l);
-  const visited = useMapOpened(ctx.pid);
+  const opened = (l: (typeof result.links)[number]) => () => noteMapOpen(ctx.pid, l, "road");
+  const visited = useMapOpened(ctx.pid, ["road"]);
   const mine = ctx.statuses.find((s) => s.topic === "road");
   return (
     <>
@@ -367,6 +367,8 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
   const zousei = data.zousei.status === "ok" ? data.zousei.value : null;
   const rireki = data.rireki.status === "ok" ? data.rireki.value : [];
   const evac = data.evac.status === "ok" ? data.evac.sites : [];
+  // ハザードマップを開いたことを覚える（このタブのメモリだけ。記録の方法の初めの値「公式サイト」。lib/app/map-visit.ts）
+  const opened = (l: { url: string; label: string }) => noteMapOpen(ctx.pid, l, "hazard");
   return (
     <>
       {total && (
@@ -379,7 +381,7 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
         </p>
       )}
       <div className="paper p-0">
-        <HazardCard state={h} city={m.name} onShowMap={(k) => ctx.onMap("hazard", k)} />
+        <HazardCard state={h} city={m.name} onShowMap={(k) => ctx.onMap("hazard", k)} onMapOpen={opened} />
       </div>
       <p className="desk-subhead">国の地点データ</p>
       <dl className="desk-kv">
@@ -395,13 +397,13 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
       <p className="desk-small">{liq ? LIQ_CREDIT : "国土交通省 不動産情報ライブラリ・国土数値情報など（参考）。"}</p>
       <Row>
         {groups.map((g) => (
-          <a key={g.url} className="btn small" href={g.url} target="_blank" rel="noreferrer">
+          <a key={g.url} className="btn small" href={g.url} target="_blank" rel="noreferrer" onClick={() => opened({ url: g.url, label: hazardMapName(m.name, g.kinds) })}>
             {m.name}：{g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}
             <ExternalLink size={13} aria-hidden />
           </a>
         ))}
         {h.status === "ok" && (
-          <a className="btn small" href={wagamachiUrl(h.muniCd)} target="_blank" rel="noreferrer">
+          <a className="btn small" href={wagamachiUrl(h.muniCd)} target="_blank" rel="noreferrer" onClick={() => opened({ url: wagamachiUrl(h.muniCd), label: WAGAMACHI_NAME })}>
             わがまちハザードマップ
             <ExternalLink size={13} aria-hidden />
           </a>

@@ -80,7 +80,7 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
   // 地番の地図で土地に接する水路の筆（上に道路があっても、建築基準法の道路とは限らない）
   const plan = pick.plan;
   // 公式の地図を開いたことを覚える（このタブのメモリだけ。戻ってきたら記録の近道を出す。lib/app/map-visit.ts）
-  const opened = (l: { url: string; label: string }) => () => noteMapOpen(pid, l);
+  const opened = (l: { url: string; label: string }) => () => noteMapOpen(pid, l, "road");
   const waterSides = plan?.status === "ok" ? [...new Set(plan.roads.filter((r) => r.kind === "water" && r.side).map((r) => r.side!.dir))] : [];
 
   // MICHILU が道路の種別を読める市（使ってよいと確かめた市。今は柏崎市）は、今までどおり読んだ道路のカードが先。読めない市町村

@@ -649,6 +649,14 @@ export const GROUND_NOTE =
 /** わがまちハザードマップ（国の一覧）で、その市区町村を開く */
 export const wagamachiUrl = (muniCd: string) => `https://disaportal.gsi.go.jp/hazardmap/index.html?citycode=${cityCode(muniCd)}`;
 
+/**
+ * 開いたハザードマップの名前（MICHILU から開いたことを覚えるとき。lib/app/map-visit.ts）。市区町村の地図は「さいたま市のハザードマップ
+ * （洪水・内水）」（次にやることのリンクと同じ書き方）、国の地図は名前だけ
+ */
+export const hazardMapName = (city: string, kinds: HazardMapKind[]) => `${city}のハザードマップ（${kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}）`;
+export const WAGAMACHI_NAME = "わがまちハザードマップ（国の一覧）";
+export const KASANERU_NAME = "重ねるハザードマップ（国）";
+
 /** 出典（公共データ利用規約のとおり、加工したことと、重要事項説明に使えないことも添える。共有・印刷の文面に使う） */
 export const HAZARD_CREDIT =
   "出典：「ハザードマップポータルサイト」（国土交通省・国土地理院、https://disaportal.gsi.go.jp/）のデータを加工して作成。市区町村のハザードマップではないため、重要事項説明には使えません";

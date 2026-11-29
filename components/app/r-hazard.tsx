@@ -10,7 +10,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cardText, classAt, hazardCards, hazardTotal, type HazardCardInfo, type Tone } from "@/lib/app/hazard-level";
 import { depthFloor } from "@/lib/app/town-model";
 import { EVAC_NONE_SHORT } from "@/lib/roadmap/evac";
-import { groupHazardMaps, HAZARD_MAP_LABELS, HAZARDS, hazardTileUrl, wagamachiUrl } from "@/lib/roadmap/hazard";
+import { groupHazardMaps, HAZARD_MAP_LABELS, hazardMapName, HAZARDS, hazardTileUrl, KASANERU_NAME, WAGAMACHI_NAME, wagamachiUrl } from "@/lib/roadmap/hazard";
+import { noteMapOpen } from "@/lib/app/map-visit";
 import { G, GBadge, GCard, GNote, GPill, GRow, NUM, TILE, TILE_BLUE } from "./g-ui";
 import { HoldHeight } from "./hold-height";
 import { Gauge, Landslide, Liquefaction, Quake, RainCloud, Runner, WavesFill } from "./icons";
@@ -60,7 +61,7 @@ function depthRange(label: string): [number, number] | null {
   return null;
 }
 
-export function HazardTab({ result, data, open, expand, has3d, hazard: shown, setHazard }: TabProps) {
+export function HazardTab({ result, data, open, expand, has3d, hazard: shown, setHazard, pid }: TabProps) {
   const { hazard, evac, liq } = data;
   const liqHit = liq.status === "ok" ? liq.value : null;
   const ok = hazard.status === "ok" ? hazard : undefined;
@@ -204,16 +205,21 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
 
       {/* 重要事項説明は市区町村のハザードマップで。地震は国の地図 */}
       <div className="no-scrollbar -mx-[14px] flex gap-[6px] overflow-x-auto px-[14px]">
+        {/* ハザードマップを開いたことを覚える（ハザードの記録の方法の初めの値「公式サイト」。lib/app/map-visit.ts） */}
         {groups.map((g) => (
-          <GPill key={g.url} href={g.url}>
+          <GPill key={g.url} href={g.url} onClick={() => noteMapOpen(pid, { url: g.url, label: hazardMapName(name, g.kinds) }, "hazard")}>
             {name}：{g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}
           </GPill>
         ))}
-        {ok && <GPill href={wagamachiUrl(ok.muniCd)}>わがまちハザードマップ</GPill>}
+        {ok && (
+          <GPill href={wagamachiUrl(ok.muniCd)} onClick={() => noteMapOpen(pid, { url: wagamachiUrl(ok.muniCd), label: WAGAMACHI_NAME }, "hazard")}>
+            わがまちハザードマップ
+          </GPill>
+        )}
         <GPill href="https://www.j-shis.bosai.go.jp/map/" icon={<Quake size={14} color="#fff" />}>
           地震（J-SHIS）
         </GPill>
-        <GPill href={disaportal}>
+        <GPill href={disaportal} onClick={() => noteMapOpen(pid, { url: disaportal, label: KASANERU_NAME }, "hazard")}>
           重ねるハザードマップ
         </GPill>
       </div>

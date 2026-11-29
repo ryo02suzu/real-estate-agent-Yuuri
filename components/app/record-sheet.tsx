@@ -84,8 +84,9 @@ export function RecordSheet({
   const [saved, setSaved] = useState<"ok" | "fail" | null>(null);
   // 記録で済みにした次にやること（シートを閉じるまで知らせる）
   const [ticked, setTicked] = useState<string | null>(null);
-  // この物件の公式の地図を開いたか（答えの札を押したときの方法の初めの値。lib/app/map-visit.ts）
-  const visit = useMapOpened(pid);
+  // この物件の公式の地図を開いたか（答えの札を押したときの方法の初めの値。lib/app/map-visit.ts）。道路の答えには道路種別の図だけ、
+  // ハザードの答えにはハザードマップだけを使う（lib/app/todo.ts の MapVisits）
+  const visits = { road: useMapOpened(pid, ["road"]), hazard: useMapOpened(pid, ["hazard"]) };
   if (!open || !topic) return null;
   const item = RECORD_ITEMS[topic];
   const recs = records.items[topic] ?? {};
@@ -104,7 +105,7 @@ export function RecordSheet({
   };
   // 答えの札を押した（数字を書いて「記録」を押した）：答えをメモに入れて確認済みにする。方法・出典は黙って決めない（R5）
   const answer = (sub: string, action: string, f: ResultField, value: string, side: string | null) =>
-    write(sub, answerPatch(recs[sub], f, value, { action, visit, where: actions?.find((a) => a.id === action)?.where, city: road?.city, side }));
+    write(sub, answerPatch(recs[sub], f, value, { action, visits, where: actions?.find((a) => a.id === action)?.where, city: road?.city, side }));
   const close = () => {
     setTicked(null);
     onClose();
@@ -234,7 +235,7 @@ function RoadLinks({ road, pid }: { road: RoadRecordLinks; pid: string }) {
 
 function RoadMapLink({ link, road, pid }: { link: ResolvedLink; road: RoadRecordLinks; pid: string }) {
   const { href, neighborHref } = useMapHref(link, road.desktop);
-  const opened = () => noteMapOpen(pid, link);
+  const opened = () => noteMapOpen(pid, link, "road");
   return (
     <>
       <a href={href} target="_blank" rel="noreferrer" onClick={opened} className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-ink active:scale-[0.99]">

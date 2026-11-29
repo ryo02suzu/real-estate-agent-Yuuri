@@ -8,6 +8,7 @@ import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { buildingNotes } from "@/lib/app/legal";
 import { roadGuide, roadSheetTexts } from "@/lib/app/road-guide";
+import { noteMapOpen } from "@/lib/app/map-visit";
 import type { RecordTopic } from "@/lib/records";
 import { livingScores, SCORE_METHOD } from "@/lib/app/scores";
 import { chibanzuFor } from "@/lib/roadmap/chibanzu";
@@ -80,6 +81,7 @@ export function DetailSheet({
   pick,
   statuses,
   onRecord,
+  pid,
 }: {
   kind: SheetKind | null;
   arg?: number;
@@ -92,6 +94,8 @@ export function DetailSheet({
   /** 調査の状況（上に「この項目の確認を記録」を出す） */
   statuses?: TopicStatus[];
   onRecord?: (topic: RecordTopic) => void;
+  /** 物件の鍵（lib/property-id.ts）。ハザードマップを開いたことを覚える（lib/app/map-visit.ts） */
+  pid?: string;
 }) {
   if (!kind) return null;
   const m = result.municipality;
@@ -141,6 +145,7 @@ export function DetailSheet({
                 onClose();
                 expand({ hazard: k });
               }}
+              onMapOpen={pid ? (l) => noteMapOpen(pid, l, "hazard") : undefined}
             />
             {/* 液状化の発生傾向（国の地点データ）。タブの印の正式な区分と出典 */}
             {data.liq.status === "ok" && data.liq.value && (

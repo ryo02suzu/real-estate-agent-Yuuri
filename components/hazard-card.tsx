@@ -15,9 +15,11 @@ import {
   HAZARD_MAP_LABELS,
   hazardAt,
   hazardChips,
+  hazardMapName,
   hazardMapsFor,
   hazardRows,
   HAZARD_TABLE_NOTE,
+  WAGAMACHI_NAME,
   wagamachiUrl,
   type Elevation,
   type GroundMap,
@@ -306,7 +308,7 @@ export function HazardLine({
 }
 
 /** PC：地図の左のパネルのカード */
-export function HazardCard({ state, city, onShowMap }: { state: HazardState; city: string; onShowMap?: (kind: HazardKind) => void }) {
+export function HazardCard({ state, city, onShowMap, onMapOpen }: { state: HazardState; city: string; onShowMap?: (kind: HazardKind) => void; /** ハザードマップのリンクを押したとき（開いたことを覚える。lib/app/map-visit.ts） */ onMapOpen?: (link: { url: string; label: string }) => void }) {
   return (
     <section className="shadow-soft rounded-2xl border border-white bg-white p-4">
       <h3 className="mb-2 flex items-center gap-1.5 text-[14.5px] font-semibold text-ink">
@@ -319,7 +321,7 @@ export function HazardCard({ state, city, onShowMap }: { state: HazardState; cit
         </p>
       )}
       {state.status === "error" && <FailNote what="ハザードマップのデータ" source="hazard" error={state.error} />}
-      {state.status === "ok" && <HazardDetail state={state} city={city} onShowMap={onShowMap} />}
+      {state.status === "ok" && <HazardDetail state={state} city={city} onShowMap={onShowMap} onMapOpen={onMapOpen} />}
     </section>
   );
 }
@@ -327,7 +329,7 @@ export function HazardCard({ state, city, onShowMap }: { state: HazardState; cit
 /** 「江戸川区の洪水・内水・高潮のハザードマップ」 */
 const mapTitle = (city: string, kinds: (keyof typeof HAZARD_MAP_LABELS)[]) => `${city}の${kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}のハザードマップ`;
 
-export function HazardDetail({ state, city, onShowMap }: { state: Extract<HazardState, { status: "ok" }>; city: string; onShowMap?: (kind: HazardKind) => void }) {
+export function HazardDetail({ state, city, onShowMap, onMapOpen }: { state: Extract<HazardState, { status: "ok" }>; city: string; onShowMap?: (kind: HazardKind) => void; /** ハザードマップのリンクを押したとき（開いたことを覚える。lib/app/map-visit.ts） */ onMapOpen?: (link: { url: string; label: string }) => void }) {
   const rows = hazardRows(state.report, state.elevation, state.reading);
   const groups = groupHazardMaps(state.maps);
   // 新しい版が出た・ログインが切れたと分かったら、一覧の「読み直す」を「ページを読み込み直す」に（lib/diag.ts の checkBuild）
@@ -380,6 +382,7 @@ export function HazardDetail({ state, city, onShowMap }: { state: Extract<Hazard
                 href={g.url}
                 target="_blank"
                 rel="noreferrer"
+                onClick={onMapOpen && (() => onMapOpen({ url: g.url, label: hazardMapName(city, g.kinds) }))}
                 aria-label={mapTitle(city, g.kinds)}
                 className="flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline"
               >
@@ -393,6 +396,7 @@ export function HazardDetail({ state, city, onShowMap }: { state: Extract<Hazard
               href={wagamachiUrl(state.muniCd)}
               target="_blank"
               rel="noreferrer"
+              onClick={onMapOpen && (() => onMapOpen({ url: wagamachiUrl(state.muniCd), label: WAGAMACHI_NAME }))}
               aria-label={`わがまちハザードマップ（国の一覧で${city}を開く）`}
               className="flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline"
             >

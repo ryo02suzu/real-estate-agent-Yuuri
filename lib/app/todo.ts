@@ -234,24 +234,38 @@ export function dataHints(zoning: Zoning | undefined, roads: NearbyRoad[] | unde
 }
 
 /**
- * 確かめた方法の初めの値（R5）：現地のやることは現地、ハザードマップは公式サイト。道路は、この物件の公式の地図を MICHILU から開いた
- * とき（visited。lib/app/map-visit.ts）だけ公式サイト。ほかは選ばない（undefined）。前はほかを全部「窓口」にしていたので、地図で
- * 確かめた答えも、何も選ばずに書いた答えも「窓口で聞いた」と残っていた。地図を開いたことは読んだ証拠ではないので、選び直せる
+ * この物件で MICHILU から開いた公式の地図（lib/app/map-visit.ts の種類ごと）。道路の地図は道路のやることにだけ、ハザードマップは
+ * ハザードマップのやることにだけ使う（前は種類を見ず、道路の地図を開いたあとのハザードの記録の出典が道路の地図の名前になっていた）
  */
-export function defaultMethod(id: string, visited = false): Method | undefined {
+export type MapVisits = Partial<Record<"road" | "hazard", { label: string }>>;
+
+/** やることに合う、開いた地図（道路 → 道路種別の図、ハザードマップ → ハザードマップ。ほかのやることは地図を使わない） */
+const visitOf = (id: string, visits: MapVisits | undefined) => (id === "road" || id === "hazard" ? visits?.[id] : undefined);
+
+/**
+ * 確かめた方法の初めの値（R5）：現地のやることは現地。道路・ハザードマップは、この物件のその地図を MICHILU から開いたとき
+ * （visits。lib/app/map-visit.ts）だけ公式サイト。ほかは選ばない（undefined）。前はほかを全部「窓口」に、ハザードはいつも
+ * 「公式サイト」にしていたので、地図を見ずに書いた答えも「窓口で聞いた」「公式サイトで見た」と残っていた。地図を開いたことは
+ * 読んだ証拠ではないので、選び直せる
+ */
+export function defaultMethod(id: string, visits?: MapVisits): Method | undefined {
   if (id === "site") return "現地";
-  if (id === "hazard") return "公式サイト";
-  if (id === "road" && visited) return "公式サイト";
+  if (visitOf(id, visits)) return "公式サイト";
   return undefined;
 }
 
 /**
- * 確かめた方法から、出典の初めの値（R5）：公式サイトは開いた地図の名前（市の名前を前に。地図の名前に入っていれば付けない）、
- * 窓口・電話はやることの窓口（where）。ほかは書かない（前は方法に関係なく窓口の名前を入れていた）
+ * 確かめた方法から、出典の初めの値（R5）。公式サイト：道路は開いた道路種別の図の名前（市の名前を前に。地図の名前に入っていれば
+ * 付けない。開いていなければ決めつけない）、ハザードマップはやることの確かめる先（「さいたま市のハザードマップ（水防法の浸水想定区域図）」。
+ * 前からの出典）。窓口・電話はやることの窓口（where）。ほかは書かない（前は方法に関係なく窓口の名前を入れていた）
  */
-export function sourceFor(method: Method | undefined, where: string | undefined, map?: { label: string }, city?: string): string | undefined {
-  if (method === "公式サイト") return map ? (city && !map.label.includes(city) ? `${city} ${map.label}` : map.label) : undefined;
-  if (method === "窓口" || method === "電話") return where || undefined;
+export function sourceFor(method: Method | undefined, o: { action: string; where?: string; visits?: MapVisits; city?: string }): string | undefined {
+  if (method === "公式サイト") {
+    if (o.action === "hazard") return o.where || undefined;
+    const map = visitOf(o.action, o.visits);
+    return map ? (o.city && !map.label.includes(o.city) ? `${o.city} ${map.label}` : map.label) : undefined;
+  }
+  if (method === "窓口" || method === "電話") return o.where || undefined;
   return undefined;
 }
 
@@ -274,13 +288,13 @@ export function answerPatch(
   prev: { done?: boolean; method?: Method; source?: string; note?: string } | undefined,
   f: ResultField,
   value: string,
-  o: { action: string; visit?: { label: string }; where?: string; city?: string; /** 方角（道路が 2 本以上のとき。R6） */ side?: string | null },
+  o: { action: string; visits?: MapVisits; where?: string; city?: string; /** 方角（道路が 2 本以上のとき。R6） */ side?: string | null },
 ): { done: boolean; method?: Method; source?: string; note?: string } {
   const v = withUnit(f, value);
   const note = o.side ? sideNote(prev?.note, o.side, v) : mergeNote(prev?.note, f, v);
   if (!v) return { done: !!prev?.done, method: prev?.method, source: prev?.source, note };
-  const method = prev?.method ?? defaultMethod(o.action, !!o.visit);
-  return { done: true, method, source: prev?.source || sourceFor(method, o.where, o.visit, o.city), note };
+  const method = prev?.method ?? defaultMethod(o.action, o.visits);
+  return { done: true, method, source: prev?.source || sourceFor(method, { action: o.action, where: o.where, visits: o.visits, city: o.city }), note };
 }
 
 /** 項目の確認事項が全部確認済みになり、まだ済みでない次にやることがあれば、その id（R4。無ければ undefined） */

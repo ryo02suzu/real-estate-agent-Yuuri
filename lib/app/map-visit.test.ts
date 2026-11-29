@@ -8,24 +8,33 @@ describe("公式の地図を開いたこと（lib/app/map-visit.ts。このタ�
   const map = { url: "https://example.lg.jp/map?x=1", label: "指定道路図" };
 
   it("開いた物件の分だけ答える（同じ市の入口のページでも、別の物件には付かない）", () => {
-    noteMapOpen(A, map, 1000);
-    expect(mapOpenedFor(A, 2000)).toMatchObject({ pid: A, url: map.url, label: "指定道路図", at: 1000 });
-    expect(mapOpenedFor(B, 2000)).toBeUndefined();
+    noteMapOpen(A, map, "road", 1000);
+    expect(mapOpenedFor(A, ["road"], 2000)).toMatchObject({ pid: A, url: map.url, label: "指定道路図", kind: "road", at: 1000 });
+    expect(mapOpenedFor(B, ["road"], 2000)).toBeUndefined();
   });
 
   it("3 時間を過ぎたら、もう開いたとは見なさない。開き直すと時刻が新しくなる", () => {
-    noteMapOpen(A, map, 0);
-    expect(mapOpenedFor(A, MAP_VISIT_MS)).toBeDefined();
-    expect(mapOpenedFor(A, MAP_VISIT_MS + 1)).toBeUndefined();
-    noteMapOpen(A, map, MAP_VISIT_MS);
-    expect(mapOpenedFor(A, MAP_VISIT_MS + 1)?.at).toBe(MAP_VISIT_MS);
+    noteMapOpen(A, map, "road", 0);
+    expect(mapOpenedFor(A, ["road"], MAP_VISIT_MS)).toBeDefined();
+    expect(mapOpenedFor(A, ["road"], MAP_VISIT_MS + 1)).toBeUndefined();
+    noteMapOpen(A, map, "road", MAP_VISIT_MS);
+    expect(mapOpenedFor(A, ["road"], MAP_VISIT_MS + 1)?.at).toBe(MAP_VISIT_MS);
   });
 
   it("物件の鍵が無いときは覚えない。いちばん新しく開いた地図を答える", () => {
-    noteMapOpen("", map, 0);
-    expect(mapOpenedFor("", 1)).toBeUndefined();
-    noteMapOpen(A, map, 10);
-    noteMapOpen(A, { url: "https://example.lg.jp/other", label: "市道の地図" }, 20);
-    expect(mapOpenedFor(A, 30)?.label).toBe("市道の地図");
+    noteMapOpen("", map, "road", 0);
+    expect(mapOpenedFor("", ["road"], 1)).toBeUndefined();
+    noteMapOpen(A, map, "road", 10);
+    noteMapOpen(A, { url: "https://example.lg.jp/other", label: "市道の地図" }, "road", 20);
+    expect(mapOpenedFor(A, ["road"], 30)?.label).toBe("市道の地図");
+  });
+
+  it("種類ごとに答える：ハザードマップを開いても道路の地図を開いたことにならない（逆も同じ）", () => {
+    noteMapOpen(A, { url: "https://example.lg.jp/hazard", label: "さいたま市のハザードマップ（洪水・内水）" }, "hazard", 10);
+    expect(mapOpenedFor(A, ["road"], 20)).toBeUndefined();
+    expect(mapOpenedFor(A, ["hazard"], 20)?.label).toBe("さいたま市のハザードマップ（洪水・内水）");
+    noteMapOpen(A, map, "road", 30);
+    expect(mapOpenedFor(A, ["hazard"], 40)?.kind).toBe("hazard");
+    expect(mapOpenedFor(A, ["road", "hazard"], 40)?.kind).toBe("road");
   });
 });
