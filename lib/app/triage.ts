@@ -30,7 +30,7 @@ import { roadShort, type NearbyRoad } from "../roadmap/road-read";
 import { suidoFor } from "../roadmap/suido";
 import { tochiCheck, type Tochi } from "../roadmap/tochi";
 import { contactName, NO_CITY_GAS, NO_SEWER, utilitiesFor, type UtilityContact } from "../roadmap/utilities";
-import { PLAN_ROAD_RULE, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import type { Zousei } from "../roadmap/zousei";
 import { roadNarrowerThan4 } from "./legal";
 import { LAW_PARTS, unreadLines } from "./load-words";
@@ -298,6 +298,17 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
       detail: `計画線まで${meters(z.road)}（整備済みの道路も含む）。${PLAN_ROAD_RULE}`,
       confirm: "計画線の位置と事業の予定を都市計画の担当で",
     });
+  // 国のデータにその市区町村の都市計画道路の線が無い（東京都の多くの区市町村。zoning.ts の planRoadNoData）ときは、近くに線が無くても
+  // 「計画道路は無い」と読めないように要確認にする。東京都は都が決めた都市計画道路も多いので、都の都市計画図も確かめる先に書く
+  else if (planRoadNoData(z, st))
+    out.push({
+      id: "plan-road-nodata",
+      level: "check",
+      topic: "zoning",
+      title: "都市計画道路のデータが無い",
+      detail: `国のデータに${m.name}の都市計画道路の線がありません（近くに計画があるかは、データでは分かりません）。${PLAN_ROAD_RULE}`,
+      confirm: `${m.name}${m.pref === "東京都" ? "か東京都" : ""}の都市計画図で`,
+    });
   // 用途地域の境目（15m 以内。データは概ねの位置）は要確認。敷地が 2 つの地域にまたがると、建ぺい率・容積率は面積の割合で決まる
   // （建築基準法52条7項・53条2項。e-Gov で確認）
   const near = z.youtoNear[0];
@@ -539,7 +550,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
   // 4. 都市計画（データが無い・注意があるとき）
   {
     const z = input.zoning.status === "ok" ? input.zoning : undefined;
-    const needs = !z || ["outside", "plan-road", "youto-near", "chikukei", "koudoti", "ratio", "youto-nodata"].some(has);
+    const needs = !z || ["outside", "plan-road", "plan-road-nodata", "youto-near", "chikukei", "koudoti", "ratio", "youto-nodata"].some(has);
     if (needs) {
       const what: string[] = [];
       // まだ読み込み中のときは「読めなかった」と言わない（読み込み中のままコピーしたときも、そのとおりに書く）
@@ -548,6 +559,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
       if (has("youto-nodata")) what.push("用途地域と建ぺい率・容積率");
       if (has("koudoti")) what.push("高度地区の種類と高さの制限");
       if (has("plan-road")) what.push("都市計画道路の計画線の位置と、事業の予定（建築の制限の範囲）");
+      if (has("plan-road-nodata")) what.push("都市計画道路の計画の有無と計画線の位置（国のデータに線が無い）");
       if (has("youto-near")) what.push("用途地域の境目の正確な位置（敷地がまたがるか）");
       if (has("chikukei")) what.push("地区計画の内容（用途・高さ・壁面の位置・最低敷地面積・届出）");
       if (has("outside")) what.push("都市計画区域の外での建築の扱い");
@@ -716,8 +728,8 @@ export function triageOf(input: TriageInput): Triage {
   } else if (input.roads.status === "error") issues.push({ id: "road-error", level: "check", topic: "road", title: "道路種別のデータを読めなかった", detail: "市の地図データを読み込めませんでした。市の地図を直接開いて確かめてください。" });
   if (input.zoning.status === "ok") {
     const zi = zoningIssues(result, input.zoning.zoning, input.zoning.st, input.zoning.morido, input.zoning.hourei, input.zoning.tochi, input.ratioRef);
-    // データの有無を読めなかったときは「用途地域が国のデータに無い」と言わず、読めなかったことを要確認にする
-    issues.push(...(input.zoning.stUnread ? zi.filter((i) => i.id !== "youto-nodata") : zi));
+    // データの有無を読めなかったときは「用途地域・都市計画道路が国のデータに無い」と言わず、読めなかったことを要確認にする
+    issues.push(...(input.zoning.stUnread ? zi.filter((i) => i.id !== "youto-nodata" && i.id !== "plan-road-nodata") : zi));
     if (input.zoning.stUnread)
       issues.push({
         id: "zoning-status-unread",

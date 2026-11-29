@@ -100,6 +100,21 @@ describe("地点の都市計画", () => {
     // 地点が両側の線の間（計画の道路の中）でも、言うのは近い線までの距離だけ（中かどうかは決めない）
     const between = zoningFrom([area("tokei", BIG), line([[X - 0.01, Y + 9 * M], [X + 0.01, Y + 9 * M]]), line([[X - 0.01, Y - 11 * M], [X + 0.01, Y - 11 * M]])], P);
     expect(zoningRows(between, STATUS_ALL).find((r) => r.label === "都市計画道路")?.value).toBe("計画線まで約9m");
+  });
+
+  it("都市計画道路の線が国のデータに無い市区町村（東京都の多くの区市町村）では、近くに線が無くても「データなし」の行と確かめる先を出す", () => {
+    const z = zoningFrom([area("tokei", BIG)], P);
+    const st = (douro: 1 | 0 | -1): ZoningStatus => ({ ...STATUS_ALL, layers: { ...STATUS_ALL.layers, douro } });
+    const row = (s: ZoningStatus | undefined, at: Zoning = z) => zoningRows(at, s).find((r) => r.label === "都市計画道路");
+    expect(row(st(0))).toEqual({ label: "都市計画道路", value: "データなし", sub: "国のデータにこの市区町村の線がありません。計画の有無と計画線は市区町村の都市計画図で確認" });
+    // データの有無の一覧を読めなかったときは、国のデータに無いとは言わず確かめる先だけ
+    expect(row(undefined)).toEqual({ label: "都市計画道路", value: "データなし", sub: "計画の有無と計画線は市区町村の都市計画図で確認" });
+    // 線がある市区町村（近くに無い）・決定の無い市区町村・都市計画区域の外は今までどおり出さない
+    expect(row(st(1))).toBeUndefined();
+    expect(row(st(-1))).toBeUndefined();
+    expect(row(st(0), zoningFrom([], P))).toBeUndefined();
+    // 近くに線があれば距離
+    expect(row(st(0), zoningFrom([area("tokei", BIG), line([[X - 0.01, Y + 12 * M], [X + 0.01, Y + 12 * M]])], P))?.value).toBe("計画線まで約12m");
     expect(zoningFrom([area("tokei", BIG), line([[X - 0.01, Y + 60 * M], [X + 0.01, Y + 60 * M]])], P).road).toBeUndefined();
   });
 

@@ -185,6 +185,14 @@ describe("重説・物件概要の下書き", () => {
     expect(text).not.toContain("■出典");
   });
 
+  it("都市計画道路：線が近ければ「計画線まで約○m」、国のデータに線が無い市区町村は要確認と、線が無いことと確かめる先（物件概要書も同じ欄）", () => {
+    const text = (z: Zoning, douro: 1 | 0) => draftText(buildDraft(base, { zoning: { zoning: z, st: { ...st, layers: { ...st.layers, douro } } } }));
+    expect(text({ ...zoning, road: 7.6 }, 1)).toContain("都市計画道路：計画線まで約8m（整備済みも含む。計画線・事業予定は市で確認）【要確認】");
+    expect(text(zoning, 0)).toContain("都市計画道路：要確認（国のデータにこの市区町村の線がありません。計画の有無と計画線は市区町村の都市計画図で確認）");
+    expect(text(zoning, 1)).not.toContain("都市計画道路：");
+    expect(`${text({ ...zoning, road: 7.6 }, 1)}${text(zoning, 0)}`).not.toContain("中心線");
+  });
+
   it("読めなかったデータは先頭の欄に【要確認】で並べ、読めなかったハザードの種類も要確認にする（区域外と書かない）", () => {
     const sections = buildDraft(base, {
       hazard: { report: { flood: { status: "error" }, dosha: { status: "ok", hits: [] } }, elevation: null, maps: {}, muniCd: "13101" },

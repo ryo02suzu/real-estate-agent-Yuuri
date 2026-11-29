@@ -326,6 +326,25 @@ describe("要注意と要確認の分け方（44 の決め。2026-11-29 の見�
     // 次にやることの都市計画の項目は、計画線の位置と事業の予定
     expect(zoned({ road: 1.2 }).actions.find((a) => a.id === "toshi")!.what).toContain("都市計画道路の計画線の位置と、事業の予定（建築の制限の範囲）");
   });
+  it("都市計画道路の線が国のデータに無い市区町村（東京都の多くの区市町村）では、近くに線が無くても黙らず要確認にし、都の都市計画図も確かめる先に書く", () => {
+    const douroSt = (douro: 1 | 0 | -1): ZoningStatus => ({ ...st, layers: { ...st.layers, douro } });
+    const has = (input: TriageInput) => triageOf(input).issues.some((x) => x.id === "plan-road-nodata");
+    const t = triageOf(loaded({ zoning: { status: "ok", zoning, st: douroSt(0) } }));
+    const i = t.issues.find((x) => x.id === "plan-road-nodata")!;
+    expect(i).toMatchObject({ level: "check", topic: "zoning", title: "都市計画道路のデータが無い", confirm: "渋谷区か東京都の都市計画図で" });
+    expect(i.detail).toBe("国のデータに渋谷区の都市計画道路の線がありません（近くに計画があるかは、データでは分かりません）。計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。");
+    expect(t.actions.find((a) => a.id === "toshi")!.what).toContain("都市計画道路の計画の有無と計画線の位置（国のデータに線が無い）");
+    // 線がある（1）・決定の無い（－）市区町村、近くに線があるとき、区域の外、データの有無を読めなかったときは出さない
+    expect(has(loaded({ zoning: { status: "ok", zoning, st: douroSt(1) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning, st: douroSt(-1) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning: { ...zoning, road: 12 }, st: douroSt(0) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning: { ...zoning, tokei: false, senbiki: undefined, youto: [] }, st: douroSt(0) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning, stUnread: true } }))).toBe(false);
+    // 東京都の外は、その市区町村の都市計画図
+    const kawaguchi = findMunicipality("11203")!;
+    const other = triageOf(loaded({ result: { ...base, municipality: kawaguchi, contact: resolveContact(kawaguchi, "11203") }, zoning: { status: "ok", zoning, st: douroSt(0) } }));
+    expect(other.issues.find((x) => x.id === "plan-road-nodata")!.confirm).toBe("川口市の都市計画図で");
+  });
   it("同じ用途地域で数値だけ違う境目は「建ぺい率・容積率の境目」と、両方の数値を書く（要確認）", () => {
     const i = zoned({ youto: [{ name: "商業地域", code: 9, bcr: 80, far: 400 }], youtoNear: [{ name: "商業地域", code: 9, bcr: 80, far: 500, distance: 8.2 }] }).issues.find((x) => x.id === "youto-near")!;
     expect(i).toMatchObject({ level: "check", title: "建ぺい率・容積率の境目が近い" });

@@ -78,6 +78,18 @@ export const ROAD_M = 30;
 /** 計画線にかかる土地の建築の決まり（許可は都市計画法53条1項、許可の基準は 54条。e-Gov の本文で確認）。要注意点・建築時の注意点で同じ字 */
 export const PLAN_ROAD_RULE = "計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。";
 
+/**
+ * 近くに都市計画道路の線が無いのが、その市区町村の国のデータに線が無いからか（区域の中で、データの有無の一覧の douro が 0 か、
+ * 一覧を読めていない）。東京都では町田市のほかの区市町村の線が国のデータに無い（2026-11-29 に全国データで確かめた。
+ * scripts/zoning-tiles/build.py）。このときは黙らず「データなし」と言い、確かめる先を書く（黙ると「計画道路は無い」と読める）
+ */
+export const planRoadNoData = (z: Zoning, st: ZoningStatus | undefined): boolean => z.road === undefined && (z.tokei || z.jyuntoshi) && noneLabel(st, "douro") === "データなし";
+/**
+ * 都市計画道路のデータが無いときの行の注（PC・スマホの都市計画の行、下書き・物件概要書の注）。データの有無の一覧を読めなかった
+ * （st が無い）ときは、国のデータに無いとは言わず確かめる先だけ
+ */
+export const planRoadNoDataSub = (st: ZoningStatus | undefined) => `${st ? "国のデータにこの市区町村の線がありません。" : ""}計画の有無と計画線は市区町村の都市計画図で確認`;
+
 /** 地区・区域の種類の名前（画面に出す順） */
 export const OTHER_LABELS: [ZoningLayer, string][] = [
   ["chikukei", "地区計画"],
@@ -282,7 +294,7 @@ export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[]
       sub: "整備済みも含む。計画線・事業予定は市で確認",
       warn: true,
     });
-  }
+  } else if (planRoadNoData(z, st)) rows.push({ label: "都市計画道路", value: "データなし", sub: planRoadNoDataSub(st) });
   const near = z.youtoNear[0];
   if (near) {
     rows.push({

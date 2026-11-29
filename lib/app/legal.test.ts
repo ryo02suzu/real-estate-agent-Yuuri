@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Zoning } from "../roadmap/zoning";
+import type { Zoning, ZoningStatus } from "../roadmap/zoning";
 import { buildingNotes, roadNarrowerThan4, roadWidthOf, shadeRule, slopeRule, zoneGroup } from "./legal";
 
 const zoning = (over: Partial<Zoning> = {}): Zoning => ({ youto: [], youtoNear: [], tokei: true, jyuntoshi: false, koudoti: false, others: [], ...over });
@@ -111,6 +111,17 @@ describe("法令・規制の一般的なルールの目安", () => {
     expect(close.title).toBe("都市計画道路が近い");
     expect(close.warn).toBeUndefined();
     expect(close.body).toBe("都市計画道路の計画線まで約1m（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。計画線の位置と事業の段階は都市計画の担当で確認してください。");
+  });
+
+  it("都市計画道路の線が国のデータに無い市区町村では、建築時の注意点にそう書く（要注意の数に入れない。データの有無の一覧を読めなかったときは書かない）", () => {
+    const st = (douro: 1 | 0 | -1): ZoningStatus => ({ city: "渋谷区", asOf: null, layers: { tokei: 1, youto: 1, douro } });
+    const note = buildingNotes({ zoning: zoning({}), st: st(0) }).find((n) => n.icon === "road")!;
+    expect(note.title).toBe("都市計画道路のデータが無い");
+    expect(note.warn).toBeUndefined();
+    expect(note.body).toBe("国のデータにこの市区町村の都市計画道路の線がありません（近くに計画があるかは、データでは分かりません）。計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。計画の有無と計画線の位置は都市計画図で確認してください。");
+    for (const s of [st(1), st(-1), undefined]) expect(buildingNotes({ zoning: zoning({}), st: s }).some((n) => n.icon === "road")).toBe(false);
+    expect(buildingNotes({ zoning: zoning({ tokei: false }), st: st(0) }).some((n) => n.icon === "road")).toBe(false);
+    expect(buildingNotes({ zoning: zoning({ road: 12 }), st: st(0) }).find((n) => n.icon === "road")!.title).toBe("都市計画道路が近い");
   });
 
   it("「都市計画区域の外」は、その市の都市計画区域のデータがあるか、区域が無いと分かっている町村のときだけ言う", () => {

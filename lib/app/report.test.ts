@@ -213,6 +213,10 @@ describe("結果の文面（要点・詳しく）", () => {
       const close = docText(buildReport(result, { ...input, zoning: { zoning: { ...near, road: 1.2 }, st } }, { detail, date: day }));
       expect(close).toContain("・都市計画道路：計画線まで約1m【要確認】");
       expect(close).not.toMatch(/▲ 都市計画道路|中心線/);
+      // 国のデータに線が無い市区町村は、詳しくに「データなし」の【要確認】（要点では要注意点の要確認が言う）
+      const none = docText(buildReport(result, { ...input, zoning: { zoning, st: { ...st, layers: { ...st.layers, douro: 0 } } } }, { detail, date: day }));
+      if (detail === "full") expect(none).toContain("・都市計画道路：データなし【要確認】");
+      else expect(none).not.toContain("・都市計画道路：");
     }
     const chosei = docText(buildReport(result, { ...input, zoning: { zoning: { ...zoning, senbiki: "市街化調整区域" }, st } }, { detail: "full", date: day }));
     expect(chosei).toContain("▲ 区域：市街化調整区域");

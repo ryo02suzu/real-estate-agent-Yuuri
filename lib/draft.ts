@@ -147,7 +147,8 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
         continue;
       }
       const missing = r.value === "データなし";
-      law.push({ label: r.label === "区域" ? "区域区分" : r.label, value: missing ? CHECK : r.value, note: missing ? "市の都市計画図で確認" : r.sub, check: missing || r.warn, src: "zoning" });
+      // 都市計画道路のデータなしは、国のデータに線が無いことも注に書く（lib/roadmap/zoning.ts の planRoadNoDataSub）
+      law.push({ label: r.label === "区域" ? "区域区分" : r.label, value: missing ? CHECK : r.value, note: missing ? (r.label === "都市計画道路" ? r.sub : "市の都市計画図で確認") : r.sub, check: missing || r.warn, src: "zoning" });
     }
     if (zoning.st?.asOf) law.push({ label: "データの時点", value: `${zoning.st.city}：${zoning.st.asOf}` });
   } else law.push({ label: "用途地域など", value: CHECK, note: "都市計画のデータを読み込めませんでした。市の都市計画図で確認", check: true });
