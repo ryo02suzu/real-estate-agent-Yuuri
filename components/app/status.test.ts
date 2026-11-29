@@ -135,6 +135,18 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     expect(p.value).not.toMatch(/総合の目安|区域外/);
   });
 
+  it("道路の行の読み込み中の一言は、端末のオフラインを見る（道路種別の地図がネットに無い市町村かどうかとは別。L6）", () => {
+    const loading = { ...failedAll, roads: { status: "loading" } } as unknown as PropertyData;
+    const road = (offline: boolean) => topicStatuses(result, loading, undefined, offline).find((x) => x.topic === "road")!;
+    expect(road(true).value).toBe("オフラインです。つながると自動で読み直します");
+    expect(road(false).value).toBe("市の道路データを読み込んでいます…");
+    // ネット非公開の市町村でも、端末がつながっていればオフラインとは言わない
+    const none = findMunicipality("11224") ?? m;
+    const closed = topicStatuses({ ...result, municipality: { ...none, coverage: "none" } }, loading, undefined, false).find((x) => x.topic === "road")!;
+    expect(closed.value).toBe("市の道路データを読み込んでいます…");
+    expect(closed.hint).toContain("窓口で種別を確認");
+  });
+
   it("駅だけ読めなかったときも「近くに駅なし」と言わず、読めなかったと出す", () => {
     const s = topicStatuses(result, failedAll, undefined).find((x) => x.topic === "around")!;
     expect(s.chip).toBe("読み込めず");

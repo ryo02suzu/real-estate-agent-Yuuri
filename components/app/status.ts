@@ -60,15 +60,16 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
   {
     const { roads } = data;
     const link = result.links[0];
-    const offline = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
-    const hint = offline ? "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
+    // 道路種別の地図がネットに無い市町村（端末のオフラインとは別。前は同じ名前で、読み込み中の一言が端末のオフラインを見ていなかった）
+    const unpublished = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
+    const hint = unpublished ? "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
     if (roads.status === "loading") push("road", { status: "loading", chip: WAIT_CHIP, value: waitText(roads, offline, "市の道路データを読み込んでいます…"), hint });
     else if (roads.status === "error") push("road", { status: "failed", chip: FAILED_CHIP, value: failText("市の道路データ", roads.error), hint: "読み直すか、公式図で確認", retry: ["roads"] });
     else if (roads.status === "ok" && roads.roads[0]) {
       const r = roads.roads[0];
       push("road", { status: "auto", chip: "取得済み", value: `${r.direction}側・${roadShort(r.label)}${r.width ? `・幅員 約${r.width}` : ""}（市の地図データ）`, hint: "幅員・接道は現地と窓口で確認" });
-    } else if (link && !offline) push("road", { status: "official", chip: "公式図を確認", value: `道路種別：未確認（${m.name}の公式道路図で）`, hint });
-    else push("road", { status: "unconfirmed", chip: "未確認", value: offline ? "道路種別：未確認（ネット非公開の市町村）" : "道路種別：未確認", hint });
+    } else if (link && !unpublished) push("road", { status: "official", chip: "公式図を確認", value: `道路種別：未確認（${m.name}の公式道路図で）`, hint });
+    else push("road", { status: "unconfirmed", chip: "未確認", value: unpublished ? "道路種別：未確認（ネット非公開の市町村）" : "道路種別：未確認", hint });
   }
   // 都市計画
   {
