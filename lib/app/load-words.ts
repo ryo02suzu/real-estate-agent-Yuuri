@@ -4,7 +4,8 @@
 // - 読めなかったときは「〈何〉を読み込めませんでした」と、失敗の種類（lib/net.ts の NetError）から言えるわけ。利用者の電波のせいにしない・
 //   効かないことを頼まない
 // - 3 つの状態の字は混ぜない：「該当なし」（読んで、何も無い）・「国のデータなし」（データが無い所。確かめる先を言う）・「読み込めず」（読めなかった）
-import { SOURCE, type NetError } from "../net";
+import { LOGIN_WALL } from "../diag";
+import type { NetError } from "../net";
 import { isSlow } from "./load-state";
 
 /** 読み込み中（行の一言） */
@@ -34,8 +35,9 @@ export function failCause(e?: NetError): string | undefined {
     case "server":
       return `${e.source}のサーバーが混んでいます${e.status ? `（${e.status}）` : ""}`;
     case "blocked":
-      // ログイン画面への転送（保護されたプレビュー）は MICHILU のデータ置き場だけ。ほかの提供元に断られたときは、効かないことを頼まない
-      return e.source === SOURCE.store ? "ログインが切れています。ページを読み込み直してください" : undefined;
+      // ログインが切れたと言うのは、同じサイト（保護されたプレビュー）に断られたときだけ。データ置き場（R2）・ほかの提供元に断られた
+      // ときは、ページを読み込み直しても直らないので、そうは頼まず、断られたことだけを言う（前は R2 の 401・403 もログインの切れと言っていた）
+      return e.login ? LOGIN_WALL : `${e.source}に断られました${e.status ? `（${e.status}）` : ""}`;
     case "gone":
       return "公開データの場所が変わりました（MICHILU の更新待ち）";
     case "unreadable":

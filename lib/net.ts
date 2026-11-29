@@ -36,12 +36,18 @@ export class NetError extends Error {
   readonly source: string;
   /** HTTP の状態（server・blocked・gone のとき。転送は 0） */
   readonly status?: number;
-  constructor(kind: NetErrorKind, source: string, status?: number) {
+  /**
+   * 同じサイトの 401・403・転送で断られた（保護されたプレビューのログインが切れた。ページを読み込み直すとログインできる）。
+   * ほかの置き場・提供元（R2・国土地理院など）に断られたときは付かない（ページを読み込み直しても直らない）
+   */
+  readonly login?: true;
+  constructor(kind: NetErrorKind, source: string, status?: number, login = false) {
     super(`${source}：${kind}${status !== undefined ? `（${status}）` : ""}`);
     this.name = "NetError";
     this.kind = kind;
     this.source = source;
     if (status !== undefined) this.status = status;
+    if (login) this.login = true;
   }
 }
 
@@ -137,8 +143,9 @@ function sameOrigin(url: string): boolean {
 /** HTTP の状態（試験の作り物の応答には status が無いことがある） */
 const statusOf = (res: Response) => (typeof res.status === "number" ? res.status : res.ok ? 200 : 0);
 
-function statusError(status: number, source: string): NetError {
-  if (status === 401 || status === 403) return new NetError("blocked", source, status);
+/** HTTP の状態 → 失敗。same：同じサイト（401・403 はログインの切れ） */
+function statusError(status: number, source: string, same = false): NetError {
+  if (status === 401 || status === 403) return new NetError("blocked", source, status, same);
   if (status === 404 || status === 410) return new NetError("gone", source, status);
   return new NetError("server", source, status);
 }
@@ -207,7 +214,7 @@ async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Resp
   // 同じサイトの転送は、保護されたプレビューのログイン画面への転送（ページを読み込み直すとログインできる）
   if (res.type === "opaqueredirect") {
     release();
-    throw new NetError("blocked", source, 0);
+    throw new NetError("blocked", source, 0, true);
   }
   const body = res.body;
   if (!body || typeof body.getReader !== "function" || NULL_BODY.has(statusOf(res))) {
@@ -279,7 +286,7 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
         return out;
       }
       drop(res);
-      err = statusError(status, source);
+      err = statusError(status, source, sameOrigin(url));
       if (!retryable(status)) throw err;
       wait = retryAfter(res);
       diag.fail(err);

@@ -98,11 +98,22 @@ describe("読み直さない失敗（何度読んでも同じ）", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
+  it("401・403 は、同じサイトのときだけ「ログインの切れ」の印を付ける（R2・ほかの提供元は付けない。L1）", async () => {
+    vi.stubGlobal("location", { href: "https://michilu.test/", origin: "https://michilu.test" });
+    vi.stubGlobal("fetch", vi.fn(async () => res(401)));
+    expect(await netJson("/data/school-2023.json", { source: SOURCE.store }).catch((e: NetError) => e)).toMatchObject({ kind: "blocked", status: 401, login: true });
+    vi.stubGlobal("fetch", vi.fn(async () => res(403)));
+    const r2 = (await netJson("https://pub-x.r2.dev/school.json", { source: SOURCE.store }).catch((e: NetError) => e)) as NetError;
+    expect(r2).toMatchObject({ kind: "blocked", status: 403 });
+    expect(r2.login).toBeUndefined();
+  });
+
   it("同じサイトの読み込みは転送を追わず、転送されたら「ログインが切れている」（保護されたプレビュー）", async () => {
     vi.stubGlobal("location", { href: "https://michilu.test/", origin: "https://michilu.test" });
     const f = vi.fn(async () => ({ type: "opaqueredirect", ok: false, status: 0 }) as unknown as Response);
     vi.stubGlobal("fetch", f);
-    expect(await caught(netJson("/data/stations-2025.json", { source: SOURCE.store }))).toEqual({ kind: "blocked", source: "MICHILU のデータ置き場", status: 0 });
+    // 同じサイトに断られたので「ログインの切れ」の印も付く（lib/app/load-words.ts がページの読み込み直しを頼む）
+    expect(await netJson("/data/stations-2025.json", { source: SOURCE.store }).catch((e: NetError) => e)).toMatchObject({ kind: "blocked", source: "MICHILU のデータ置き場", status: 0, login: true });
     expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].redirect).toBe("manual");
     f.mockResolvedValueOnce(res(200, "{}"));
     await netJson("https://other.test/x.json", { source: SOURCE.gsi });

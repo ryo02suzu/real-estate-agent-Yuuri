@@ -99,7 +99,7 @@ describe("1 回読むごとに残す（lib/net.ts）", () => {
     diagRead("/data/stations-2025.json", SOURCE.store)(1).fail(new NetError("blocked", SOURCE.store, 0));
     diagRead("https://pub-x.r2.dev/buildings/japan.pmtiles", SOURCE.store)(1);
     expect(diagRows().map((r) => [r.what, r.state, r.text])).toEqual([
-      ["最寄り駅", "failed", "ログインが必要（切れている）"],
+      ["最寄り駅", "failed", "ログインが切れている"],
       ["建物", "loading", "読み込み中"],
       ["学区", "ok", "読めた"],
     ]);
@@ -114,8 +114,8 @@ describe("1 回読むごとに残す（lib/net.ts）", () => {
 describe("言い方（開発の言葉を使わない）", () => {
   it("失敗の種類ごと", () => {
     expect(outcomeText("server", 503)).toBe("サーバーが混んでいる（503）");
-    expect(outcomeText("blocked", 0, "MICHILU のデータ置き場")).toBe("ログインが必要（切れている）");
-    expect(outcomeText("blocked", 401, SITE)).toBe("ログインが必要（切れている）");
+    expect(outcomeText("blocked", 0, "MICHILU のデータ置き場")).toBe("ログインが切れている");
+    expect(outcomeText("blocked", 401, SITE)).toBe("ログインが切れている");
     expect(outcomeText("blocked", 403, "国土地理院")).toBe("断られた（403）");
     expect(outcomeText("gone", 404)).toBe("置き場所に無い（404）");
     expect(outcomeText("noanswer")).toBe("応答なし");

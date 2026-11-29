@@ -257,8 +257,8 @@ export function outcomeText(o: DiagOutcome, status?: number, host?: string): str
     case "server":
       return `サーバーが混んでいる${s}`;
     case "blocked":
-      // 同じサイトの転送・401・403 は、保護されたプレビューのログインの切れ（lib/net.ts）
-      return status === 0 || host === SITE ? "ログインが必要（切れている）" : `断られた${s}`;
+      // 同じサイトの転送・401・403 は、保護されたプレビューのログインの切れ（lib/net.ts。画面の文 LOGIN_WALL と同じ言い方）
+      return status === 0 || host === SITE ? "ログインが切れている" : `断られた${s}`;
     case "gone":
       return `置き場所に無い${s}`;
     case "unreadable":
@@ -385,8 +385,11 @@ export function envLines(env: DiagEnv): string[] {
 
 /** 新しい版が出て、古いタブの部品が置き場から消えた */
 export const NEW_BUILD = "新しい版が出ています。ページを読み込み直してください";
-/** 保護されたプレビューのアドレスで、ログインが切れた */
-export const LOGIN_WALL = "このアドレスはログインが必要です（切れています）。ページを読み込み直してください";
+/**
+ * 保護されたプレビューのアドレスで、ログインが切れた（画面の行・診断・接続テストで同じ文。lib/app/load-words.ts の failCause も
+ * これを使う。前は診断だけ「このアドレスはログインが必要です（切れています）」で、同じ画面に 2 つの言い方が並んでいた）
+ */
+export const LOGIN_WALL = "ログインが切れています。ページを読み込み直してください";
 
 /** 読み込み直せば直るわけ（new：新しい版が出た、login：ログインが切れた） */
 export type SiteProblem = "new" | "login";
