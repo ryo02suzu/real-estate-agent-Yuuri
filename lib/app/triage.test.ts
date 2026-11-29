@@ -304,6 +304,19 @@ describe("次にやること", () => {
     expect(a.where).toBe("渋谷区の開発許可（都市計画）の担当課");
   });
 
+  it("都市計画区域の外・区域の無い市町村：接道義務を「原則かからない」と言い切らず、条例の所もあると言って確かめる先へ（2026-11-29。COPY-13）", () => {
+    const outside = MUNICIPALITIES.find((x) => x.coverage === "outside")!;
+    const r = { ...base, municipality: outside, links: buildLinks(outside, 35.7, 139.98), contact: resolveContact(outside, outside.codes[0]) };
+    const t = triageOf(loaded({ result: r, roads: { status: "none" }, zoning: { status: "ok", zoning: { ...zoning, tokei: false, youto: [], senbiki: undefined, bouka: undefined, koudoti: false, others: [] }, st: { ...st, layers: { ...st.layers, tokei: 1 } } } }));
+    const ids = t.issues.map((i) => i.id);
+    expect(ids).toContain("coverage-outside");
+    expect(ids).toContain("outside");
+    const words = [...t.issues.map((i) => i.detail), ...t.actions.flatMap((a) => [a.how ?? "", ...a.what])].join("\n");
+    expect(words).not.toMatch(/原則(かか|あり)/);
+    expect(t.issues.find((i) => i.id === "coverage-outside")!.detail).toContain("条例");
+    expect(t.actions.find((a) => a.id === "road")!.how).toBe("都市計画区域の外です。接道（条例で決めている所もあります）と建築確認の扱いを、市町村で確かめます。");
+  });
+
   it("道路種別がネット非公開の市町村は、窓口で確かめる前提の案内になる", () => {
     const none = MUNICIPALITIES.find((x) => x.coverage === "none" && x.contact)!;
     const r = { ...base, municipality: none, links: buildLinks(none, 35.7, 139.98), contact: resolveContact(none, none.codes[0]) };

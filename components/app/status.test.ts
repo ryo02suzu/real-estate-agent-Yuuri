@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildLinks, findMunicipality, resolveContact } from "@/lib/roadmap";
 import type { Neighbor, Parcel } from "@/lib/roadmap/parcel";
 import { pointOffLot, type ParcelInfo } from "../parcel-card";
+import { COVERAGE } from "../coverage";
 import { copyHasLot, copyText } from "../result-view";
 import { hazardTotal } from "@/lib/app/hazard-level";
 import { HAZARDS, type HazardReport } from "@/lib/roadmap/hazard";
@@ -139,5 +140,13 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     expect(s.chip).toBe("読み込めず");
     expect(s.value).not.toContain("近くに駅なし");
     expect(s.value).toContain("駅");
+  });
+});
+
+describe("都市計画区域の無い市町村の言い方（2026-11-29。COPY-13）", () => {
+  it("接道義務を「原則かからない」と言い切らず、窓口で確かめてもらう", () => {
+    expect(COVERAGE.outside.long).toBe("この市町村には都市計画区域がありません。接道など建築基準法の扱い（準都市計画区域・条例による決まり・開発の条件）は、下の窓口で確認してください。");
+    expect(COVERAGE.outside.list).toBe("都市計画区域外（建築の扱いは窓口で確認）");
+    for (const c of Object.values(COVERAGE)) expect(`${c.long}${c.list}`).not.toMatch(/原則(かか|あり)/);
   });
 });

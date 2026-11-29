@@ -190,6 +190,10 @@ describe("都市計画区域外（国交省 令和6年都市計画現況調査�
     }
   });
 
+  it("都市計画区域の外の接道の扱いを「原則かからない」と言い切らない（準都市計画区域・条例の所もある。2026-11-29。COPY-13）", () => {
+    for (const m of ALL_MUNICIPALITIES) expect(m.note ?? "", m.name).not.toMatch(/原則(かか|あり|な[いし])/);
+  });
+
   it("区域外でも条例で接道義務がかかる町村（長瀞町・清川村・嬬恋村）は区域外にしない", () => {
     for (const code of ["11363", "14402", "10425"]) {
       const m = findMunicipality(code)!;

@@ -262,7 +262,7 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
       confirm: "開発許可の担当で、建築の可否と条件を",
     });
   if (!z.tokei && !z.jyuntoshi && (st && flag("tokei") === 1))
-    out.push({ id: "outside", level: "check", topic: "zoning", title: "都市計画区域の外", detail: "接道義務（建築基準法43条）や用途地域の制限は原則かかりませんが、建築確認が要る建物かどうかなど、扱いを市で確かめてください。", confirm: "市の建築・都市計画の担当で" });
+    out.push({ id: "outside", level: "check", topic: "zoning", title: "都市計画区域の外", detail: "接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので、接道・建築確認の扱いを市町村で確かめてください。", confirm: "市の建築・都市計画の担当で" });
   // 都市計画道路：データは中心線（30m 以内。整備済みの道路も含み、計画幅員は無い）なので、近いだけで要確認。計画線（都市計画施設の
   // 区域）の中に建てるには許可が要る（都市計画法53条1項。e-Gov で確認）
   if (z.road !== undefined)
@@ -420,11 +420,12 @@ function utilityIssues(result: Ok): Issue[] {
   return out;
 }
 
+// 都市計画区域の外：建築基準法の第3章（接道義務＝43条・用途地域の制限など）は都市計画区域・準都市計画区域の中だけにかかる（41条の2）が、区域の外でも、知事が指定した区域では条例で接道などを決められる（68条の9。e-Gov で確認）。「原則かからない」と言い切らない（COPY-13）
 const COVERAGE_ISSUE: Record<Ok["municipality"]["coverage"], Issue | undefined> = {
   full: undefined,
   partial: { id: "coverage-partial", level: "check", topic: "road", title: "道路種別はネットで一部しか分からない市町村", detail: "位置指定道路など一部の種別だけが地図で分かります。載っていない道路は窓口で確かめます。", confirm: "建築指導の窓口で" },
   none: { id: "coverage-none", level: "check", topic: "road", title: "道路種別はネット非公開の市町村", detail: "前面道路の建築基準法上の種別は、窓口で確かめるしかありません（再建築の可否・セットバックに直結します）。", confirm: "建築指導の窓口で" },
-  outside: { id: "coverage-outside", level: "check", topic: "road", title: "都市計画区域の無い市町村", detail: "接道義務（建築基準法43条）は原則かかりませんが、建築の扱いは市町村で確かめてください。", confirm: "市町村の建築の担当で" },
+  outside: { id: "coverage-outside", level: "check", topic: "road", title: "都市計画区域の無い市町村", detail: "接道義務（建築基準法43条）の扱いが都市計画区域の中と違います（準都市計画区域・条例で決めている所もあります）。接道・建築の扱いは市町村で確かめてください。", confirm: "市町村の建築の担当で" },
   unknown: { id: "coverage-unknown", level: "check", topic: "road", title: "道路種別の公開の有無は調査中の市町村", detail: "この市町村の道路図がネットで見られるかは、まだ調べていません。前面道路の建築基準法上の種別は、都道府県または市町村の建築指導課で確かめてください。", confirm: "都道府県または市町村の建築指導課で" },
 };
 
@@ -452,7 +453,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
         : m.coverage === "unknown"
           ? "道路図の公開の有無は調査中です。都道府県または市町村の建築指導課で種別を確かめます。"
           : m.coverage === "outside"
-            ? "都市計画区域の外なので接道義務は原則ありませんが、建築の扱いを市町村で確かめます。"
+            ? "都市計画区域の外です。接道（条例で決めている所もあります）と建築確認の扱いを、市町村で確かめます。"
           : `まず${m.coverage === "full" ? "市の地図で種別を見てから" : "市の地図で分かる種別を見てから"}、重説には窓口で道路台帳・指定道路調書を確かめます。${phoneNote}`;
     out.push({
       id: "road",

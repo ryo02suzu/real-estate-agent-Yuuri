@@ -100,5 +100,10 @@ describe("法令・規制の一般的なルールの目安", () => {
     expect(title(buildingNotes({ zoning: empty, st: { city: "○○市", asOf: "2025-03-31", layers: { tokei: 1 } } }))).toContain("都市計画区域の外");
     // 区域の無い町村と分かっている
     expect(title(buildingNotes({ zoning: empty, outside: true }))).toContain("都市計画区域の外");
+    // 接道義務を「原則かかりません」と言い切らず、条例（建築基準法68条の9）の所もあると言って窓口へ（2026-11-29。COPY-13）
+    const body = buildingNotes({ zoning: empty, outside: true }).find((n) => n.title === "都市計画区域の外")!.body;
+    expect(body).toContain("建築基準法68条の9");
+    expect(body).toContain("準都市計画区域");
+    expect(body).not.toMatch(/原則かか/);
   });
 });
