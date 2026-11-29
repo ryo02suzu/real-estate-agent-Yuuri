@@ -10,6 +10,7 @@ import { propertyIdOf } from "@/lib/property-id";
 import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, ReverseGeocoderUnavailable, type AddressFix, type LookupResult } from "@/lib/roadmap";
 import { netErrorOf } from "@/lib/net";
 import { buildHash, pageUrl, readUrlState } from "@/lib/app/url";
+import { setPendingSearch } from "@/lib/app/pending-search";
 import { clearLotOk } from "@/lib/app/lot-ok";
 import { clearPlaces, fixBaseOf, forgetPlace, keepablePoint, placeFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
 
@@ -66,6 +67,8 @@ export default function Home() {
     const { signal } = ac;
     /** 新しい検索に置き換わった */
     const stale = () => id !== runRef.current.id;
+    // 調べている途中に画面が描けなくなっても、「ページを読み込み直す」でこの住所・地点から調べ直せるように（メモリの中だけ）
+    setPendingSearch("q" in target ? { q: target.q } : { ll: target.ll });
     setLoading(true);
     setError(null);
     try {
@@ -159,7 +162,10 @@ export default function Home() {
               : `通信できませんでした。接続を確かめて、もう一度調べてください。${map}`,
       );
     } finally {
-      if (!stale()) setLoading(false);
+      if (!stale()) {
+        setLoading(false);
+        setPendingSearch(null);
+      }
     }
   }, []);
 

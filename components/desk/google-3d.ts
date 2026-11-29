@@ -95,7 +95,14 @@ export async function acquireGoogle3D(): Promise<GoogleView | null> {
   if (session && sessionUsable(session.createdAt, Date.now())) return session.view;
   session?.view.dispose();
   session = null;
-  const view = await createView();
+  // three.js と 3D タイルの部品（遅れて読む JS の塊）を読めなかったときも、代わりの 3D にする（前は読み込み中のまま止まった）
+  let view: Awaited<ReturnType<typeof createView>>;
+  try {
+    view = await createView();
+  } catch {
+    fail("failed");
+    return null;
+  }
   if (!view) {
     fail("webgl");
     return null;

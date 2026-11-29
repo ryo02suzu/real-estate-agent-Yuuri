@@ -29,6 +29,8 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
@@ -120,6 +122,7 @@ import {
 } from "./favorites";
 import { prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
 import type { FlightTarget } from "./globe-flight";
+import type GlobeFlightView from "./globe-flight";
 import { HOME_PHOTO_EVENT, homeTop } from "./home-photo";
 import { AppMenu, MENU_TOP, type MenuPage } from "./app-menu";
 import {
@@ -1289,7 +1292,31 @@ export function MobileApp(props: MobileAppProps) {
 /** 検索したときの「地球から土地までズーム」（地図の部品と一緒に、使うときだけ読む。components/app/globe-flight.tsx） */
 /** 結果の文面の長さ（要点・詳しく）を覚える鍵 */
 const DETAIL_KEY = "michilu:report-detail";
-const GlobeFlight = dynamic(() => import("./globe-flight"), { ssr: false });
+type FlightProps = ComponentProps<typeof GlobeFlightView>;
+/**
+ * 地球の演出の部品を読めなかったとき（オフラインで最初に調べた・503・古いタブで新しい版の部品が無い）。演出は飾りなので、もう一度だけ
+ * 読んでみて、読めなければ演出を飛ばして（onDone）、調べた結果をそのまま出す。次に調べるときも、まず読んでみる（通信が戻れば演出が出る）。
+ * 前は、読めないと画面全体が英語の「This page couldn't load」に変わっていた
+ */
+function FlightRetry(props: FlightProps) {
+  const [Loaded, setLoaded] = useState<ComponentType<FlightProps> | null>(null);
+  const skip = useRef(props.onDone);
+  useEffect(() => {
+    skip.current = props.onDone;
+  });
+  useEffect(() => {
+    let alive = true;
+    import("./globe-flight").then(
+      (m) => alive && setLoaded(() => m.default),
+      () => alive && skip.current(),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return Loaded ? <Loaded {...props} /> : null;
+}
+const GlobeFlight = dynamic<FlightProps>(() => import("./globe-flight").then((m) => m.default, () => FlightRetry), { ssr: false });
 /** 降りたあと、物件の画面がふわっと出る間（app/globals.css の .flight-arrive は 0.6 秒。少し長めに待ってから外す） */
 const ARRIVE_MS = 700;
 /** 地球の演出の間の、時刻・電池の帯の色（宇宙） */

@@ -41,9 +41,12 @@ let warmed = false;
 export function prefetchFlight(): void {
   if (warmed) return;
   warmed = true;
-  void import("./globe-flight").then(({ MAPLIBRE_VERSION }) => {
-    for (const f of WORKER_FILES) void fetch(`/maplibre/${MAPLIBRE_VERSION}/${f}`).catch(() => {});
-  });
+  void import("./globe-flight")
+    .then(({ MAPLIBRE_VERSION }) => {
+      for (const f of WORKER_FILES) void fetch(`/maplibre/${MAPLIBRE_VERSION}/${f}`).catch(() => {});
+    })
+    // 先に読めなくても（オフラインなど）、何もしない（飛ぶときに読む。読めなければ演出を飛ばす。mobile-app.tsx の FlightRetry）
+    .catch(() => {});
   const sets = LOOKS[flightMood()].lights > 0 ? [NASA_TILES, NASA_NIGHT] : [NASA_TILES];
   for (const tiles of sets)
     for (const [z, x, y] of FIRST_TILES) {
