@@ -3,8 +3,11 @@
 // 読めなかったデータの「読み直す」（その項目だけを、この場で読み直す。lib/app/reload.ts）。形は今ある小さなボタンのもの：
 // paper は白いカード・シートの中（ハザードの表の「地図」と同じ形。PC・スマホ）、desk は PC の調査デスクの小さなボタン（app/desk.css の
 // .btn.small）、glass はスマホの暗いすりガラスの上（「隣の土地」の「すべて選ぶ」と同じ形）
+import { useSyncExternalStore } from "react";
 import { failText } from "@/lib/app/load-words";
+import { reloadKeepingSearch } from "@/lib/app/pending-search";
 import { retry, retryFailed } from "@/lib/app/reload";
+import { siteProblem, subscribeSiteProblem, type SiteProblem } from "@/lib/diag";
 import type { NetError } from "@/lib/net";
 
 /** 読み直すデータの種類 → 「〈何〉を読み込めませんでした」の〈何〉 */
@@ -89,6 +92,21 @@ export const WHERE: Record<string, string> = {
   zousei: "市区町村の資料で確認できます",
   rireki: "市区町村の資料で確認できます",
 };
+
+/**
+ * 読み直しでは直らず、ページを読み込み直せば直るわけ（新しい版が出て古いタブの画面の部品が置き場から消えた・保護されたプレビューの
+ * ログインが切れた）。遅れて読む画面の部品を読めなかったときに lib/diag.ts の checkBuild が見つける。見つかるまでは null
+ */
+export const useSiteProblem = (): SiteProblem | null => useSyncExternalStore(subscribeSiteProblem, siteProblem, () => null);
+
+/** 「ページを読み込み直す」（読み直しでは直らないとき。調べていた住所・地点は URL に入れてから読み込み直す。形は「読み直す」と同じ） */
+export function ReloadPageButton({ tone = "paper", className }: { tone?: Tone; className?: string }) {
+  return (
+    <Button tone={tone} onClick={reloadKeepingSearch} className={className}>
+      ページを読み込み直す
+    </Button>
+  );
+}
 
 /** 読めなかったものだけを読み直す（「読めなかった N 件を読み直す」） */
 export function RetryAllButton({ count, tone = "paper", className }: { count: number; tone?: Tone; className?: string }) {

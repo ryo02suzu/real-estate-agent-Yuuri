@@ -6,9 +6,9 @@
 // （components/sheet.tsx）、中の字と枠は要注意点のシート（components/triage-sheet.tsx）と同じ。出すのはデータの名前と置き場・結果だけで、
 // 調べた住所・座標・タイルの番号は出さない（残してもいない）。開いたかどうかはメモリの中だけ
 import { useState, useSyncExternalStore } from "react";
-import { reloadKeepingSearch } from "@/lib/app/pending-search";
-import { clock, diagEntries, diagEnv, diagRows, diagText, diagVersion, entryLine, msText, rowDetail, runProbes, siteProblem, siteProblemText, subscribeDiag, subscribeSiteProblem, type ProbeResult } from "@/lib/diag";
+import { clock, diagEntries, diagEnv, diagRows, diagText, diagVersion, entryLine, msText, rowDetail, runProbes, siteProblemText, subscribeDiag, type ProbeResult } from "@/lib/diag";
 import { CopyIcon } from "./icons";
+import { ReloadPageButton, useSiteProblem } from "./retry-button";
 import { Sheet } from "./sheet";
 import { useCopy } from "./use-copy";
 
@@ -48,7 +48,7 @@ const FAIL = "text-[#8a4f3a]";
 function DiagBody() {
   // 読み込みの記録が増えたら描き直す（lib/diag.ts が 0.3 秒ずつまとめて知らせる）
   useSyncExternalStore(subscribeDiag, diagVersion, () => 0);
-  const problem = useSyncExternalStore(subscribeSiteProblem, siteProblem, () => null);
+  const problem = useSiteProblem();
   const [probes, setProbes] = useState(lastProbes);
   const [busy, setBusy] = useState(false);
   const copy = useCopy();
@@ -70,9 +70,7 @@ function DiagBody() {
       {problem && (
         <p className={`mt-2.5 rounded-xl border border-line px-3 py-2 text-[12.5px] font-semibold leading-[1.6] ${FAIL}`}>
           {siteProblemText(problem)}。
-          <button type="button" onClick={reloadKeepingSearch} className="ml-1 inline-flex items-center rounded-full border border-line px-2.5 py-1 align-middle text-[12px] font-normal text-brand">
-            ページを読み込み直す
-          </button>
+          <ReloadPageButton className="ml-1 align-middle font-normal" />
         </p>
       )}
 

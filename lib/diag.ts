@@ -478,7 +478,7 @@ let checking: Promise<SiteProblem | null> | undefined;
  */
 export function checkBuild(e?: unknown): Promise<SiteProblem | null> {
   if (problem) return Promise.resolve(problem);
-  if (typeof window === "undefined" || offlineNow()) return Promise.resolve(null);
+  if (typeof location === "undefined" || offlineNow()) return Promise.resolve(null);
   const part = chunkPathOf(e);
   if (part) lastPart = part;
   checking ??= (async () => {

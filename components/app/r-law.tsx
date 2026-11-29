@@ -16,7 +16,8 @@ import { noneLabel, YOUTO_COLORS, zoningArea } from "@/lib/roadmap/zoning";
 import { G, GCard, GCell, GFaint, GNote, GRow, NUM, TILE } from "./g-ui";
 import { AlertFill } from "./icons";
 import { pendingText } from "./r-ui";
-import { RetryButton } from "../retry-button";
+import { siteProblemText } from "@/lib/diag";
+import { ReloadPageButton, RetryButton, useSiteProblem } from "../retry-button";
 import { useOffline } from "../use-offline";
 import { WAIT } from "@/lib/app/load-words";
 import type { TabProps } from "./types";
@@ -27,6 +28,8 @@ export function LawTab({ result, data, open }: TabProps) {
   const z = zoning.status === "ok" ? zoning.zoning : undefined;
   const y = z?.youto[0];
   const offline = useOffline();
+  // 新しい版が出た・ログインが切れたと分かったら（lib/diag.ts の checkBuild）、データの時点の「読み直す」を「ページを読み込み直す」に
+  const problem = useSiteProblem();
   const pend = <GFaint>{pendingText(zoning, undefined, offline)}</GFaint>;
   const roadList = roads.status === "ok" ? roads.roads : [];
   const hit = building.status === "ok" ? building.result.hit : undefined;
@@ -129,10 +132,10 @@ export function LawTab({ result, data, open }: TabProps) {
         <div className="flex items-center justify-end gap-[8px] px-[4px]">
           {zoning.status === "ok" && (
             <span className="min-w-0 flex-1 truncate" style={{ fontSize: 12, color: G.faint }}>
-              {zoning.failed?.length ? `${zoning.failed.join("・")}を読み込めず` : "データの時点を読み込めず"}
+              {zoning.failed?.length ? `${zoning.failed.join("・")}を読み込めず` : problem ? siteProblemText(problem).split("。")[0] : "データの時点を読み込めず"}
             </span>
           )}
-          <RetryButton source="zoning" what="都市計画" tone="glass" />
+          {problem && zoning.status === "ok" && !zoning.failed?.length ? <ReloadPageButton tone="glass" /> : <RetryButton source="zoning" what="都市計画" tone="glass" />}
         </div>
       )}
 

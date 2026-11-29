@@ -7,6 +7,7 @@
 // 水道・下水道・都市ガスの照会先（utilities.ts）も添える。
 // スマホのシートは「都市計画」「その他の法令」「上下水道・ガス」のタブに分け（それぞれ1画面に収める）、PC のカードは続けて出す
 import { useEffect, useState } from "react";
+import { siteProblemText } from "@/lib/diag";
 import { importRetry, netErrorOf, type NetError } from "@/lib/net";
 import type { Municipality } from "@/lib/roadmap";
 import { HOUREI_SHORT, houreiAt, houreiCautionAll, houreiChips, houreiGroups, houreiNotesLine, PREF_NAMES, type Hourei } from "@/lib/roadmap/hourei";
@@ -24,7 +25,7 @@ import { pmtilesZoningSource } from "@/lib/roadmap/zoning-tiles";
 import { AlertIcon, ChevronRightIcon, ZoningIcon } from "./icons";
 import { Fact } from "./fact";
 import { Notes } from "./notes";
-import { FailNote, RetryButton } from "./retry-button";
+import { FailNote, ReloadPageButton, RetryButton, useSiteProblem } from "./retry-button";
 import { Wait } from "./wait";
 import { failText, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
@@ -299,6 +300,8 @@ export function ZoningDetail({ state, city, tabs, initial = 0 }: { state: Extrac
 /** 都市計画の一覧と、データの時点・出典 */
 function ZoningPart({ state: { zoning, st, stUnread }, city }: { state: Extract<ZoningState, { status: "ok" }>; city: string }) {
   const rows = zoningRows(zoning, st);
+  // 新しい版が出た・ログインが切れたと分かったら、読み直しでは直らないので「ページを読み込み直す」（lib/diag.ts の checkBuild）
+  const problem = useSiteProblem();
   return (
     <div>
       <dl className="divide-y divide-line/70">
@@ -323,8 +326,8 @@ function ZoningPart({ state: { zoning, st, stUnread }, city }: { state: Extract<
             : stUnread
               ? // 市区町村ごとのデータの有無と時点を読めなかった（「国のデータに載っていない」とは言わない）。その場で読み直せる
                 <>
-                  {`データの時点を読み込めませんでした（「データなし」の欄は、指定が無いとは限りません）。区域は概ねの位置です。最終確認は${city}の都市計画図で。`}
-                  <RetryButton source="zoning" what="データの時点" className="ml-1 align-middle" />
+                  {`データの時点を読み込めませんでした（「データなし」の欄は、指定が無いとは限りません）。${problem ? `${siteProblemText(problem)}。` : ""}区域は概ねの位置です。最終確認は${city}の都市計画図で。`}
+                  {problem ? <ReloadPageButton className="ml-1 align-middle" /> : <RetryButton source="zoning" what="データの時点" className="ml-1 align-middle" />}
                 </>
               : `${city}は国のデータに載っていません。${city}の都市計画の窓口で確かめてください。`
         }

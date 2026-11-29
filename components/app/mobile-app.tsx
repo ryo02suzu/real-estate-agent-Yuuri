@@ -81,6 +81,7 @@ import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { useAutoRetry } from "@/lib/app/reload";
 import { RetryAllButton } from "../retry-button";
 import { DiagSheet, useDiagOpen } from "../diag-sheet";
+import { checkBuild, notePart } from "@/lib/diag";
 import { placeDate, placeOf, plainPoint, unmovedPlace } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
@@ -1316,7 +1317,12 @@ function FlightRetry(props: FlightProps) {
     let alive = true;
     import("./globe-flight").then(
       (m) => alive && setLoaded(() => m.default),
-      () => alive && skip.current(),
+      (e: unknown) => {
+        // 2 回目も読めなかった：通信の診断に残し、新しい版が出た・ログインが切れたのかを確かめる（演出は飛ばす。lib/diag.ts）
+        notePart("地球の演出", 2);
+        void checkBuild(e);
+        if (alive) skip.current();
+      },
     );
     return () => {
       alive = false;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { browserName, chunkPathOf, clearDiag, connectionText, datasetOf, diagEntries, diagRead, diagRows, diagText, DIAG_MAX, entryLine, LOGIN_WALL, NEW_BUILD, noteEvent, notePart, outcomeText, runProbes, SITE, type DiagEnv } from "./diag";
-import { NetError, netJson, SOURCE } from "./net";
+import { browserName, checkBuild, chunkPathOf, clearDiag, connectionText, datasetOf, diagEntries, diagRead, diagRows, diagText, DIAG_MAX, entryLine, LOGIN_WALL, NEW_BUILD, noteEvent, notePart, outcomeText, runProbes, SITE, siteProblem, type DiagEnv } from "./diag";
+import { importRetry, NetError, netJson, SOURCE } from "./net";
 import { HAZARDS, hazardTileUrl, type HazardKind } from "./roadmap/hazard";
 
 const SHIBUYA = "渋谷区神南1-19-11";
@@ -213,5 +213,55 @@ describe("接続テスト", () => {
 
   it("新しい版の言い方", () => {
     expect(NEW_BUILD).toBe("新しい版が出ています。ページを読み込み直してください");
+  });
+});
+
+describe("古いタブ：遅れて読む JS の塊を読めなかったとき、新しい版が出たのか・ログインが切れたのかを確かめる", () => {
+  const CHUNK = Object.assign(new Error("Failed to load chunk /_next/static/chunks/0old.js from module 42"), { name: "ChunkLoadError" });
+  const answer = (status: number, type: ResponseType = "basic") => ({ status, type, body: null }) as unknown as Response;
+  beforeEach(() => {
+    vi.stubGlobal("location", new URL("https://michilu.test/#q=x"));
+    vi.stubGlobal("navigator", { onLine: true });
+  });
+
+  it("塊が 404 で、サイトは答える → 新しい版（覚えて、次からは読まずに答える）", async () => {
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(init).toMatchObject({ method: "HEAD", cache: "no-store", redirect: "manual" });
+      return answer(url === "/" ? 200 : 404);
+    });
+    vi.stubGlobal("fetch", f);
+    expect(await checkBuild(CHUNK)).toBe("new");
+    expect(f.mock.calls.map(([u]) => u).sort()).toEqual(["/", "/_next/static/chunks/0old.js"]);
+    expect(siteProblem()).toBe("new");
+    expect(await checkBuild(CHUNK)).toBe("new");
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("このサイトがログインの画面へ転送する・401 → ログインが切れた", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url === "/" ? answer(0, "opaqueredirect") : answer(200))));
+    expect(await checkBuild(CHUNK)).toBe("login");
+    clearDiag();
+    vi.stubGlobal("fetch", vi.fn(async () => answer(401)));
+    expect(await checkBuild(new Error("Importing a module script failed."))).toBe("login");
+  });
+
+  it("塊が読める（たまたまの失敗）・サイトも答えない・オフラインのときは何も言わない", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer(200)));
+    expect(await checkBuild(CHUNK)).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url === "/" ? Promise.reject(new TypeError("Failed to fetch")) : answer(404))));
+    expect(await checkBuild(CHUNK)).toBeNull();
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    vi.stubGlobal("navigator", { onLine: false });
+    expect(await checkBuild(CHUNK)).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+    expect(siteProblem()).toBeNull();
+  });
+
+  it("importRetry が最後まで読めなかったら確かめる（読めなかった回は診断に残る）", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => answer(url === "/" ? 200 : 404)));
+    await expect(importRetry(() => Promise.reject(CHUNK), 0, "地図の部品")).rejects.toBe(CHUNK);
+    await vi.waitFor(() => expect(siteProblem()).toBe("new"));
+    expect(diagRows()).toMatchObject([{ what: "地図の部品", state: "failed", text: "画面の部品を読めない" }]);
   });
 });

@@ -31,11 +31,12 @@ import { browserTileFetcher } from "@/lib/roadmap/hazard-tiles";
 import { Fact } from "./fact";
 import { AlertIcon, ChevronRightIcon, ExternalIcon, HazardIcon, MapIcon } from "./icons";
 import { Notes } from "./notes";
-import { FailNote, RetryButton } from "./retry-button";
+import { FailNote, ReloadPageButton, RetryButton, useSiteProblem } from "./retry-button";
 import { Wait } from "./wait";
 import { failCause, failText, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
+import { siteProblemText } from "@/lib/diag";
 import { importRetry, type NetError } from "@/lib/net";
 import { SLOW_MS, useReadKey, useReadState } from "@/lib/app/reload";
 
@@ -311,6 +312,8 @@ const mapTitle = (city: string, kinds: (keyof typeof HAZARD_MAP_LABELS)[]) => `$
 export function HazardDetail({ state, city, onShowMap }: { state: Extract<HazardState, { status: "ok" }>; city: string; onShowMap?: (kind: HazardKind) => void }) {
   const rows = hazardRows(state.report, state.elevation, state.reading);
   const groups = groupHazardMaps(state.maps);
+  // 新しい版が出た・ログインが切れたと分かったら、一覧の「読み直す」を「ページを読み込み直す」に（lib/diag.ts の checkBuild）
+  const problem = useSiteProblem();
   return (
     <div>
       <dl className="divide-y divide-line/70">
@@ -382,10 +385,10 @@ export function HazardDetail({ state, city, onShowMap }: { state: Extract<Hazard
         </ul>
         {groups.length === 0 &&
           (state.mapsUnread ? (
-            // 一覧を読めなかった（登録が無いとは言わない）
+            // 一覧を読めなかった（登録が無いとは言わない）。新しい版が出た・ログインが切れたと分かったら「ページを読み込み直す」
             <p className="mt-1 text-[10.5px] text-muted">
-              市区町村のハザードマップのページの一覧を読み込めませんでした。わがまちハザードマップ（国の一覧）から開いてください。
-              <RetryButton source="hazard" what="ハザードマップのページの一覧" className="ml-1 align-middle" />
+              市区町村のハザードマップのページの一覧を読み込めませんでした。{problem ? `${siteProblemText(problem)}。` : ""}わがまちハザードマップ（国の一覧）から開いてください。
+              {problem ? <ReloadPageButton className="ml-1 align-middle" /> : <RetryButton source="hazard" what="ハザードマップのページの一覧" className="ml-1 align-middle" />}
             </p>
           ) : state.mapsReading ? (
             <p className="mt-1 text-[10.5px] text-muted">市区町村のハザードマップのページの一覧を読み込み中…</p>

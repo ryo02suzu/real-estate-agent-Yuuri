@@ -13,7 +13,7 @@
 // - 同じサイトの読み込みは転送（リダイレクト）を追わない。保護されたプレビューのログイン画面への転送を「ログインが切れている」と分けるため
 // - 1 回読むごとに、結果を「通信の診断」（lib/diag.ts。このタブのメモリの中だけ）に残す。残すのはデータの名前と置き場・結果・時間で、URL は残さない
 // 通信でない処理の読み直しは lib/retry.ts
-import { diagRead, notePart } from "./diag";
+import { checkBuild, diagRead, notePart } from "./diag";
 
 /**
  * 失敗の種類。offline：オフライン、noanswer：応答なし（時間切れ・つながらない）、server：サーバーの失敗（status に HTTP の状態）、
@@ -307,7 +307,9 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
 /**
  * 遅れて読む JS の塊（import()。補助のデータ・画面の部品）を読む。読めなければ、データの読み込みと同じ間（約 0.6 秒・1.8 秒・5 秒）を
  * あけて読み直し、オフラインの間は回数を使わずにつながるまで待つ（Next.js の読み込みは、失敗した塊を覚えないので、読み直せば読める）。
- * それでも読めなければ失敗（呼ぶ側で、その部分だけ「読めなかった」にする）。読めなかった回は通信の診断に残す（what は部品の名前）
+ * それでも読めなければ失敗（呼ぶ側で、その部分だけ「読めなかった」にする）。読めなかった回は通信の診断に残す（what は部品の名前）。
+ * 最後まで読めなければ、新しい版が出た・ログインが切れたのかを確かめる（lib/diag.ts の checkBuild。分かれば、その部分の「読み直す」を
+ * 「ページを読み込み直す」にする。読み直しても同じ塊は無いので）
  */
 export async function importRetry<T>(load: () => Promise<T>, retries = 3, what = "画面の部品"): Promise<T> {
   for (let tries = 0; ; ) {
@@ -320,7 +322,10 @@ export async function importRetry<T>(load: () => Promise<T>, retries = 3, what =
         await waitOnline();
         continue;
       }
-      if (tries >= retries) throw e;
+      if (tries >= retries) {
+        void checkBuild(e);
+        throw e;
+      }
       await sleep(WAITS[Math.min(tries, WAITS.length - 1)] * (0.5 + Math.random()));
       tries++;
     }
