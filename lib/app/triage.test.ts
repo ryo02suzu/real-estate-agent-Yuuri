@@ -185,6 +185,16 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(triageOf(loaded({ hazard: { status: "ok", report: { ...report, dosha: { status: "error" } }, maps: {}, muniCd: "13113", mapsUnread: true } })).failed).toEqual(["ハザード（土砂災害）", "市区町村のハザードマップのページの一覧"]);
   });
 
+  it("液状化の題は国の区分の名前のまま（「液状化非常に液状化しやすい」と重ねない。夢の島のような所）", () => {
+    const liq = (level: number, label: string, landform: string) => triageOf(loaded({ liq: { status: "ok", value: { level, label, tone: "high", landform, landformCode: 1, mesh: "5339" } } })).issues.find((i) => i.id.startsWith("liq"))!;
+    expect(liq(1, "非常に液状化しやすい", "埋立地")).toMatchObject({ level: "warn", title: "非常に液状化しやすい（埋立地）" });
+    expect(liq(2, "液状化しやすい", "三角州・海岸低地").title).toBe("液状化しやすい（三角州・海岸低地）");
+    // 地形の名前が無いときは空のかっこを付けない
+    expect(liq(2, "液状化しやすい", "").title).toBe("液状化しやすい");
+    expect(liq(3, "やや液状化しやすい", "").title).toBe("液状化がやや起きやすい地形");
+    expect(liq(3, "やや液状化しやすい", "後背湿地").title).toBe("液状化がやや起きやすい地形（後背湿地）");
+  });
+
   it("家屋倒壊等氾濫想定区域が近く（ほかの種類と同じ約10m以内）にあれば要確認（皆野町のような所。前は要注意点に出なかった）", () => {
     const kaoku = HAZARDS.kaoku.layers[0];
     const near: HazardReport = { ...report, kaoku: { status: "ok", hits: [{ layer: kaoku, near: { cls: kaoku.classes[0], distance: 2.2 } }] } };

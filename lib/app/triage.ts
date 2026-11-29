@@ -19,7 +19,7 @@ import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
 import { failedHazardNames, groupHazardMaps, hazardNames, HAZARD_MAP_LABELS, HAZARDS, wagamachiUrl, type HazardKind, type HazardMaps, type HazardReport, type LayerHit } from "../roadmap/hazard";
 import { HOUREI_LAWS, houreiGroups, houreiOffice, houreiOfficeAll, PREF_NAMES, type Hourei, type HoureiKind } from "../roadmap/hourei";
 import { isekiFor } from "../roadmap/iseki";
-import type { Liquefaction } from "../roadmap/liquefaction";
+import { liquefactionText, type Liquefaction } from "../roadmap/liquefaction";
 import { moridoAuthority, moridoRule, type Morido } from "../roadmap/morido";
 import { chibanLabel, estimatedMisplacedText, hasPieceMark, isLotChiban, KOZU_PLAIN, kuikiLabel, kuikiLabelFrom, neighborList, pointName, registryChiban, roadLikeLot, type Parcel } from "../roadmap/parcel";
 import { PARCEL_DATA } from "../roadmap/parcel-data";
@@ -421,8 +421,9 @@ function placeIssues(input: TriageInput): Issue[] {
 function groundIssues(input: TriageInput): Issue[] {
   const out: Issue[] = [];
   const liq = input.liq?.status === "ok" ? input.liq.value : undefined;
-  if (liq && liq.level <= 2) out.push({ id: "liq", level: "warn", topic: "hazard", title: `液状化${liq.label.replace(/^液状化/, "")}（${liq.landform}）`, detail: "地形から見た液状化の起きやすさの目安です。地盤調査や都道府県・市区町村の液状化マップで確かめてください。", confirm: "市区町村の液状化マップ・地盤調査で" });
-  else if (liq && liq.level === 3) out.push({ id: "liq-mid", level: "check", topic: "hazard", title: `液状化がやや起きやすい地形（${liq.landform}）`, detail: "地形から見た目安です。地盤調査や市区町村の液状化マップで確かめてください。", confirm: "市区町村の液状化マップで" });
+  // 題は国の区分の名前のまま（「非常に液状化しやすい（埋立地）」。前は「液状化非常に液状化しやすい」と重なっていた）
+  if (liq && liq.level <= 2) out.push({ id: "liq", level: "warn", topic: "hazard", title: liquefactionText(liq), detail: "地形から見た液状化の起きやすさの目安です。地盤調査や都道府県・市区町村の液状化マップで確かめてください。", confirm: "市区町村の液状化マップ・地盤調査で" });
+  else if (liq && liq.level === 3) out.push({ id: "liq-mid", level: "check", topic: "hazard", title: `液状化がやや起きやすい地形${liq.landform ? `（${liq.landform}）` : ""}`, detail: "地形から見た目安です。地盤調査や市区町村の液状化マップで確かめてください。", confirm: "市区町村の液状化マップで" });
   const zs = input.zousei?.status === "ok" ? input.zousei.value : undefined;
   if (zs?.inside) {
     const a = zs.areas[0];
