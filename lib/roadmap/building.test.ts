@@ -7,6 +7,7 @@ import {
   buildingAt,
   buildingLabel,
   buildingRows,
+  plausibleArea,
   buildingSummary,
   storeysLabel,
   tilesNear,
@@ -114,6 +115,20 @@ describe("建物の文字", () => {
       "建築面積の目安：約320m²",
       "調査年：2021年",
     ]);
+  });
+  it("建物の外形の四角の 1/20 より小さい建築面積は、形と合わない値として出さない（渋谷区のデータの「約3m²」。2026-11-29。D19）", () => {
+    // 地上5階・高さ約27.9m の建物で、建築面積が 3m²、外形の四角が 18×26m
+    const odd = bldg(0, 0, [-9, -13, 9, 13], { usage: "商業施設", above: 5, below: 1, height: 27.9, area: 3 });
+    expect(plausibleArea(odd)).toBe(false);
+    expect(buildingRows(odd).find((r) => r.label === "建築面積の目安")?.value).toBe("不明（データの値が建物の形と合いません）");
+    // 小さな建物でも、四角に合う面積は出す（3×3m の四角に 6m²）
+    const shed = bldg(0, 0, [-1.5, -1.5, 1.5, 1.5], { area: 6 });
+    expect(plausibleArea(shed)).toBe(true);
+    expect(buildingRows(shed).find((r) => r.label === "建築面積の目安")?.value).toBe("約6m²");
+    // 四角の無い建物は判断しない（今までどおり出す）
+    expect(plausibleArea(bldg(0, 0, [0, 0, 0, 0], { area: 3 }))).toBe(true);
+    // ちょうど 1/20 は出す
+    expect(plausibleArea(bldg(0, 0, [-5, -5, 5, 5], { area: 5 }))).toBe(true);
   });
 });
 

@@ -178,6 +178,17 @@ export function buildingSummary(b: Building): string {
   return [b.name, b.usage, storeysLabel(b), b.structure].filter(Boolean).join("・") || "建物（属性なし）";
 }
 
+/**
+ * 建築面積の目安が、建物の外形の四角（box）と合うか。四角の 1/20 より小さい面積は、建物の形と合わない値として出さない。
+ * 2026-11-29 に建物のタイル（z17）で測った：渋谷区神南の辺りの 2 枚では 134 棟のうち 129 棟がこれに当たり（面積の中央値は四角の
+ * 約 0.6%。地上5階の建物で「約3m²」）、戸田市・さいたま市・久留米市・東京駅の辺りの 380 棟では 0 棟（いちばん小さくても四角の 0.08）。
+ * 元のデータの値の問題とみられる（直すのは別の仕事）。四角の無い建物は判断しない
+ */
+export function plausibleArea(b: Building): boolean {
+  const box = (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]);
+  return !(b.area && box > 0 && b.area < box / 20);
+}
+
 export type BuildingRow = { label: string; value: string };
 
 /** 画面・印刷に出す行（入っている項目だけ） */
@@ -189,7 +200,7 @@ export function buildingRows(b: Building): BuildingRow[] {
   if (st) rows.push({ label: "階数", value: st });
   if (b.structure) rows.push({ label: "構造（防火）", value: b.structure });
   if (b.height) rows.push({ label: "高さ", value: `約${b.height.toFixed(1)}m` });
-  if (b.area) rows.push({ label: "建築面積の目安", value: `約${b.area.toLocaleString("ja-JP")}m²` });
+  if (b.area) rows.push({ label: "建築面積の目安", value: plausibleArea(b) ? `約${b.area.toLocaleString("ja-JP")}m²` : "不明（データの値が建物の形と合いません）" });
   if (b.floorArea) rows.push({ label: "延べ面積", value: `約${b.floorArea.toLocaleString("ja-JP")}m²` });
   if (b.year) rows.push({ label: "建築年", value: `${b.year}年` });
   if (b.survey) rows.push({ label: "調査年", value: `${b.survey}年` });
