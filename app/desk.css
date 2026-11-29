@@ -207,6 +207,18 @@
   padding: 3px 10px;
   font-size: 12.5px;
 }
+/* iPad（指で押す端末）：1 行だけで上下が空いている小さなボタンの、押せる所だけを上下に広げる（見た目は変えない。R14）。
+   折り返す行（概要のボタンの列など）では使わない（上下の行のボタンに重なるので） */
+@media (pointer: coarse) {
+  .desk .tap44 {
+    position: relative;
+  }
+  .desk .tap44::after {
+    content: "";
+    position: absolute;
+    inset: -8px -2px;
+  }
+}
 .desk .chip {
   display: inline-flex;
   align-items: center;

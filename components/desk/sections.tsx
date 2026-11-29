@@ -302,11 +302,12 @@ function Road({ ctx }: { ctx: SectionCtx }) {
         </div>
       )}
       <Row>
-        <button type="button" className="btn small" onClick={() => ctx.openDocs("inquiry")}>
+        {/* tap44：iPad で押せる所を上下に広げる（app/desk.css。この行は 1 行で上下が空いている） */}
+        <button type="button" className="btn small tap44" onClick={() => ctx.openDocs("inquiry")}>
           <FileText size={15} aria-hidden />
           照会文を作る・送る
         </button>
-        <button type="button" className="btn small" onClick={() => ctx.openRecord("road")}>
+        <button type="button" className="btn small tap44" onClick={() => ctx.openRecord("road")}>
           <Pencil size={15} aria-hidden />
           確かめた幅員・種別を記録
         </button>
