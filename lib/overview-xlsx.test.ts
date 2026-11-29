@@ -243,6 +243,16 @@ describe("下書き（buildDraft）からの通し", () => {
     expect(parts.some((p) => /^(敷地と道路|ハザードマップ|災害リスク|出典)/.test(p.title))).toBe(false);
   });
 
+  it("読めなかったデータがあれば、いちばん上に載せる（区域に入るものだけ載せる欄で、読めなかった土砂災害などが「入らない」に見えないように）", () => {
+    const d = buildDraft(base, { hazard: { report: { dosha: { status: "error" } }, elevation: null, maps: {}, muniCd: "13101" }, failed: ["ハザード（土砂災害）"] });
+    const ps = overviewParts(d).parts;
+    expect(ps[0].title).toBe("読めなかったデータ（時間をおいて調べ直してから、作り直してください）");
+    expect(ps[0].items.map((it) => ("row" in it ? `${it.row.label}：${it.row.value}` : ""))).toEqual(["ハザード（土砂災害）：読み込めませんでした"]);
+    expect(ps[1].title).toBe("物件の表示");
+    // 全部読めたときは載せない
+    expect(parts.some((p) => p.title.startsWith("読めなかったデータ"))).toBe(false);
+  });
+
   it("出典は筆・都市計画・国土数値情報（盛土・砂防など・自然公園など）・東京都の特記事項・土砂災害（災害リスク）", () => {
     expect(credits[0]).toMatch(/^筆の出典：「登記所備付地図データ」（法務省）/);
     expect(credits[1]).toMatch(/^都市計画の出典：都市計画決定GISデータ（国土交通省）/);

@@ -101,7 +101,8 @@ export function hazardTotal(report: HazardReport): HazardTotal | null {
   if (cards.some((c) => c.chip === "確認中")) return null;
   // 読み込めなかった種類があるときは、その種類を「区域の外」「国のデータが無い」とは言わない。どの種類も区域にかからなければ、
   // 総合の目安は出せない（「低い」と言わない）
-  const failed = cards.filter((c) => c.chip === "読み込めず").map((c) => c.title);
+  // 家屋倒壊等・浸水継続時間（洪水の区域で読む。カードは無い）を読めなかったときも、読めなかったと書く
+  const failed = [...cards.filter((c) => c.chip === "読み込めず").map((c) => c.title), ...(["kaoku", "keizoku"] as const).filter((k) => report[k]?.status === "error").map((k) => HAZARDS[k].name)];
   const order: Tone[] = ["out", "caution", "mid", "high"];
   let worst: Tone = "out";
   for (const c of cards) if (order.indexOf(c.tone) > order.indexOf(worst)) worst = c.tone;

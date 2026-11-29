@@ -83,6 +83,27 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(t.failed).toEqual(["都市計画・法令", "ハザード"]);
   });
 
+  it("ハザードの1つの種類だけ読めなかったとき：要注意から消えたことを「問題なし」にせず、要確認と読めなかったデータに入れる", () => {
+    // 洪水の区域の中の地点で、洪水だけ読めなかった（浸水継続時間・家屋倒壊は洪水の区域で読むので読んでいない）
+    const partial: HazardReport = { ...report, flood: { status: "error" }, kaoku: undefined, keizoku: undefined };
+    const t = triageOf(loaded({ hazard: { status: "ok", report: partial, maps: {}, muniCd: "13113" } }));
+    expect(t.issues.some((i) => i.id === "hazard-flood")).toBe(false);
+    const i = t.issues.find((x) => x.id === "hazard-partial")!;
+    expect(i).toMatchObject({ level: "check", topic: "hazard", title: "ハザードの一部（洪水）を読めなかった", confirm: "市区町村のハザードマップで" });
+    expect(i.detail).toContain("区域の外とは限りません");
+    expect(t.failed).toEqual(["ハザード（洪水）"]);
+    // 要確認の数に入り、コピーの文にも読めなかったデータとして出る
+    expect(t.headline).toBe("要注意 5件・要確認 4件");
+    const lines = triageLines(t);
+    expect(lines).toContain("・ハザードの一部（洪水）を読めなかった（市区町村のハザードマップで）");
+    expect(lines).toContain("・読めなかったデータ：ハザード（洪水）");
+    // ほかのデータも読めなかったときは、並びの順のまま
+    expect(triageOf(loaded({ zoning: { status: "error" }, building: { status: "error" }, hazard: { status: "ok", report: { ...partial, dosha: { status: "error" } }, maps: {}, muniCd: "13113" } })).failed).toEqual(["都市計画・法令", "ハザード（洪水・土砂災害）", "建物"]);
+    // 全部読めたときは何も足さない
+    expect(triageOf(loaded()).failed).toEqual([]);
+    expect(triageOf(loaded()).issues.some((x) => x.id === "hazard-partial")).toBe(false);
+  });
+
   it("住所の地点の筆：道路の上・隣地の多い筆・ふつうの筆をそれぞれ要確認に", () => {
     const at = (chibanRaw: string, n = 2) => triageOf(loaded({ parcels: { status: "ok", parcel: { ...parcel, chibanRaw }, kind: "address", neighbors: Array.from({ length: n }, (_, i) => `渋谷区神南１丁目 ${i + 1}`) } })).issues.map((i) => i.id);
     expect(at("道-5")).toContain("on-road");

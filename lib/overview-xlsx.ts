@@ -5,7 +5,8 @@
 // 載せない欄：緯度経度・隣地・地番の参考図・データの時点・建築基準法39条（区域に入るときは載せる）・敷地と道路との関係・ハザードマップ・
 // 災害リスク・販売図面向け・周辺環境・出典の欄・URL だけの欄。出典は、載せた欄のデータの分だけ、いちばん下に小さな字で残す（利用規約で決まっている）。
 // 法令上の判断（建てられるか・接道を満たすか）はしない。データで分からない欄は「要確認」と確かめる先。
-import { DRAFT_NOTE, ksjCredits, LAW_CREDITS, type DraftRow, type DraftSection, type DraftSrc } from "./draft";
+// 読めなかったデータがあるときは、いちばん上にその一覧を載せる（区域に入るものだけを載せる欄では、読めなかったものが「入らない」に見えるため）。
+import { DRAFT_NOTE, FAILED_SECTION, ksjCredits, LAW_CREDITS, type DraftRow, type DraftSection, type DraftSrc } from "./draft";
 import { XLSX_STYLE as S, xlsxBytes, type XlsxCell, type XlsxSheet, type XlsxStyle } from "./xlsx";
 
 /**
@@ -53,6 +54,9 @@ export function overviewParts(sections: DraftSection[]): { parts: OverviewPart[]
     if (rows.length) parts.push({ title, items: rows.map((row) => ({ row })) });
   };
 
+  // 読めなかったデータ（下書きの先頭の欄）：いちばん上に載せる（区域に入るものだけを載せる欄で、読めなかったものが「入らない」に見えないように）
+  const unread = sections.find((s) => s.title === FAILED_SECTION);
+  if (unread?.rows.length) parts.push({ title: `${FAILED_SECTION}（時間をおいて調べ直してから、作り直してください）`, items: unread.rows.map((row) => ({ row })) });
   const place = rowsOf(/^物件の表示/).filter((r) => !/^(緯度・経度|隣地の地番|地番の参考図)$/.test(r.label));
   const address = place.filter((r) => r.label === "所在（住所）");
   const land = place.filter((r) => r.label !== "所在（住所）").map(lotRow);

@@ -6,6 +6,7 @@ import {
   classify,
   demValue,
   elevationAt,
+  failedHazardNames,
   groundMaps,
   groupHazardMaps,
   HAZARD_ZOOM,
@@ -201,7 +202,28 @@ describe("地点の災害リスク", () => {
     expect(dosha.value).toBe("急傾斜地の崩壊の警戒区域／土石流の特別警戒区域");
     expect(dosha.warn).toBe(true);
     expect(hazardRows(r).find((x) => x.kind === "tsunami")?.value).toBe("読み込めませんでした");
-    expect(hazardChips(r).map((c) => c.text)).toEqual(["土砂 特別警戒"]);
+    // 読めなかった種類は印の先頭に（1行に入らない印は隠れる）
+    expect(hazardChips(r).map((c) => c.text)).toEqual(["津波 読み込めず", "土砂 特別警戒"]);
+  });
+
+  it("1つの種類だけ読めなかったとき：区域外と言わず「洪水 読み込めず」。浸水継続時間・家屋倒壊は読まない", async () => {
+    // 戸田市役所のように洪水の区域の中だけの地点で、洪水のタイルだけ読めなかった
+    const f = fakeFetcher({ "01_flood_l2_shinsuishin_data": "error", "02_naisui_data/10/": tile(() => undefined) });
+    const r = await hazardAt(LAT, LNG, f);
+    expect(r.flood).toEqual({ status: "error" });
+    expect(r.keizoku).toBeUndefined();
+    expect(r.kaoku).toBeUndefined();
+    expect(failedHazardNames(r)).toEqual(["洪水"]);
+    const chips = hazardChips(r);
+    expect(chips).toEqual([{ text: "洪水 読み込めず", warn: false }]);
+    expect(chips.some((c) => /区域外/.test(c.text) || /区域外/.test(c.short ?? ""))).toBe(false);
+    const flood = hazardRows(r).find((x) => x.kind === "flood")!;
+    expect(flood).toMatchObject({ value: "読み込めませんでした", failed: true });
+    expect(flood.warn).toBeFalsy();
+    // ほかの種類は読めたとおり
+    expect(hazardRows(r).filter((x) => x.kind !== "flood").map((x) => x.value)).toEqual(["区域外", "区域外", "区域外", "区域外"]);
+    // 内水の名前は短く、浸水継続時間・家屋倒壊は名前で
+    expect(failedHazardNames({ naisui: { status: "error" }, kaoku: { status: "error" }, keizoku: { status: "error" }, dosha: { status: "ok", hits: [] } })).toEqual(["浸水継続時間", "家屋倒壊等", "内水"]);
   });
 
   it("選んだ種類だけ読む（地図をクリックした地点）", async () => {

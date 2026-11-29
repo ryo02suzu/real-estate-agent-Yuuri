@@ -63,4 +63,10 @@ describe("読み込めなかった種類があるとき（「低い」「国の�
     expect(t.comment).toContain("土砂災害のリスクがあるエリアです");
     expect(t.comment).toContain("洪水は国のデータを読み込めませんでした");
   });
+  it("洪水の区域で読む家屋倒壊等・浸水継続時間を読み込めなかったときも書き添える（カードは無い）", () => {
+    const r: HazardReport = { flood: at("flood", "3〜5m"), naisui: out("naisui"), takashio: out("takashio"), tsunami: out("tsunami"), dosha: out("dosha"), kaoku: fail, keizoku: fail };
+    const t = hazardTotal(r)!;
+    expect(t.level).toBe("高い");
+    expect(t.comment).toContain("家屋倒壊等・浸水継続時間は国のデータを読み込めませんでした");
+  });
 });

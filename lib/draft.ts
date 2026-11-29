@@ -55,18 +55,26 @@ export type DraftInput = {
   pois?: PoiWalk[];
   /** あなたが確かめた結果（スマホの「次にやること」・確認の記録で書いたもの。lib/app/confirmed.ts）。対応する欄を確認済みにする */
   confirmed?: ConfirmedItem[];
+  /** 読めなかったデータ（lib/app/triage.ts の failed）。下書きの先頭の欄に出す（読めなかった欄を「無い」と読ませない） */
+  failed?: string[];
 };
+
+/** 読めなかったデータの欄の見出し（物件概要書の Excel も、この欄を先頭に載せる） */
+export const FAILED_SECTION = "読めなかったデータ";
 
 const CHECK = "要確認";
 
 /** 重要事項説明書（法令上の制限・道路・災害）と販売図面（物件概要）の欄の並びの下書き */
-export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, schools, stations, pois, confirmed }: DraftInput = {}): DraftSection[] {
+export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, schools, stations, pois, confirmed, failed }: DraftInput = {}): DraftSection[] {
   const m = result.municipality;
   const p = result.parcel;
   const found = p && !result.picked ? p : undefined;
   // 地点から決めた筆の呼び方（「住所の地点」「地図で選んだ地点」）
   const origin = pointName(result.picked);
   const sections: DraftSection[] = [];
+
+  // 読めなかったデータ（先頭に。読めなかった欄は「要確認」や「無し」に見えるので、作り直す前に気づけるように）
+  if (failed?.length) sections.push({ title: FAILED_SECTION, rows: failed.map((f) => ({ label: f, value: "読み込めませんでした", note: "時間をおいて調べ直してから、作り直してください", check: true })) });
 
   // 物件の表示
   const place: DraftRow[] = [
@@ -283,7 +291,9 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
         ...hazardRows(hazard.report, hazard.elevation).map((r): DraftRow => ({
           label: r.label,
           value: r.value,
-          check: r.warn,
+          // 読み込めなかった種類は要確認（区域の外とは書かない）
+          check: r.warn || r.failed,
+          ...(r.failed ? { note: "市区町村のハザードマップで確認" } : {}),
           ...(r.kind === "dosha" && (r.color || r.value === "区域外") ? { area: r.color ? ("in" as const) : ("out" as const), src: "hazard" as const } : {}),
         })),
         ...groundMaps(result.lat, result.lng).map((g) => ({ label: g.label, value: "国の重ねるハザードマップで確認", note: g.url })),

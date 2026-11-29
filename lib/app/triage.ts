@@ -7,7 +7,7 @@ import { ASK, BRING } from "../inquiry";
 import type { LookupResult } from "../roadmap";
 import type { BuildingResult } from "../roadmap/building";
 import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
-import { groupHazardMaps, HAZARD_MAP_LABELS, HAZARDS, wagamachiUrl, type HazardKind, type HazardMaps, type HazardReport, type LayerHit } from "../roadmap/hazard";
+import { failedHazardNames, groupHazardMaps, HAZARD_MAP_LABELS, HAZARDS, wagamachiUrl, type HazardKind, type HazardMaps, type HazardReport, type LayerHit } from "../roadmap/hazard";
 import { HOUREI_LAWS, houreiGroups, houreiOffice, houreiOfficeAll, PREF_NAMES, type Hourei, type HoureiKind } from "../roadmap/hourei";
 import { isekiFor } from "../roadmap/iseki";
 import type { Liquefaction } from "../roadmap/liquefaction";
@@ -629,8 +629,20 @@ export function triageOf(input: TriageInput): Triage {
   } else if (input.roads.status === "error") issues.push({ id: "road-error", level: "check", topic: "road", title: "道路種別のデータを読めなかった", detail: "市の地図データを読み込めませんでした。市の地図を直接開いて確かめてください。" });
   if (input.zoning.status === "ok") issues.push(...zoningIssues(result, input.zoning.zoning, input.zoning.st, input.zoning.morido, input.zoning.hourei, input.zoning.tochi, input.ratioRef));
   else if (input.zoning.status === "error") issues.push({ id: "zoning-error", level: "check", topic: "zoning", title: "都市計画のデータを読めなかった", detail: "用途地域・建ぺい率・容積率・防火地域などを読み込めませんでした。市の都市計画図で確かめてください。", confirm: "市の都市計画図で" });
-  if (input.hazard.status === "ok") issues.push(...hazardIssues(input.hazard.report));
-  else if (input.hazard.status === "error") issues.push({ id: "hazard-error", level: "check", topic: "hazard", title: "ハザードのデータを読めなかった", detail: "国のハザードマップのデータを読み込めませんでした。市区町村のハザードマップで確かめてください。", confirm: "市区町村のハザードマップで" });
+  // 一部の種類を読み込めなかったときは、その種類を区域の外とは言わず要確認にする（要注意の数が減ったのを「問題なし」と読ませない）
+  const hazardFailed = input.hazard.status === "ok" ? failedHazardNames(input.hazard.report) : [];
+  if (input.hazard.status === "ok") {
+    issues.push(...hazardIssues(input.hazard.report));
+    if (hazardFailed.length)
+      issues.push({
+        id: "hazard-partial",
+        level: "check",
+        topic: "hazard",
+        title: `ハザードの一部（${hazardFailed.join("・")}）を読めなかった`,
+        detail: `国のハザードマップの${hazardFailed.join("・")}のデータを読み込めませんでした。区域の外とは限りません${hazardFailed.includes("洪水") ? "（洪水の区域で読む浸水継続時間・家屋倒壊等氾濫想定区域も読めていません）" : ""}。市区町村のハザードマップで確かめてください。`,
+        confirm: "市区町村のハザードマップで",
+      });
+  } else if (input.hazard.status === "error") issues.push({ id: "hazard-error", level: "check", topic: "hazard", title: "ハザードのデータを読めなかった", detail: "国のハザードマップのデータを読み込めませんでした。市区町村のハザードマップで確かめてください。", confirm: "市区町村のハザードマップで" });
   issues.push(...groundIssues(input));
   issues.push(...buildingIssues(input));
   issues.push(...utilityIssues(result));
@@ -640,7 +652,10 @@ export function triageOf(input: TriageInput): Triage {
   issues.sort((a, b) => order[a.level] - order[b.level] || topics.indexOf(a.topic) - topics.indexOf(b.topic));
 
   const pending = PENDING_LABELS.filter(([k]) => (input[k] as { status?: string } | undefined)?.status === "loading").map(([, l]) => l);
-  const failed = PENDING_LABELS.filter(([k]) => (input[k] as { status?: string } | undefined)?.status === "error").map(([, l]) => l);
+  // 一部の種類だけ読めなかったハザードも、読めなかったデータに入れる（コピー・印刷・下書き・Excel に出る）
+  const failed = PENDING_LABELS.flatMap(([k, l]) =>
+    (input[k] as { status?: string } | undefined)?.status === "error" ? [l] : k === "hazard" && hazardFailed.length ? [`ハザード（${hazardFailed.join("・")}）`] : [],
+  );
   const warns = issues.filter((i) => i.level === "warn").length;
   const checks = issues.length - warns;
   const headline = pending.length && !issues.length ? "確認中" : `要注意 ${warns}件・要確認 ${checks}件${pending.length ? "（確認中あり）" : ""}`;

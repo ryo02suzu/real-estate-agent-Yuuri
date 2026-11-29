@@ -618,6 +618,7 @@ export function loaded({
   schools,
   stations,
   pois,
+  triage,
 }: {
   zoning: ZoningState;
   parcels: ParcelInfo;
@@ -628,8 +629,11 @@ export function loaded({
   schools: SchoolState;
   stations?: StationState;
   pois?: PoiState;
+  /** 要注意点（読めなかったデータを下書きの先頭に出す） */
+  triage?: { failed: string[] };
 }): DraftInput {
   return {
+    ...(triage?.failed.length ? { failed: triage.failed } : {}),
     zoning: zoning.status === "ok" ? zoning : undefined,
     parcels:
       parcels.status === "ok"

@@ -423,6 +423,8 @@ export type HazardRow = {
   color?: string;
   /** 注意が要る（区域の中・近い、浸水が深い、長い） */
   warn?: boolean;
+  /** 読み込めなかった（区域の外とは言わない。下書きでは要確認にする） */
+  failed?: boolean;
 };
 
 const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
@@ -442,7 +444,7 @@ function kindRow(kind: HazardKind, r: KindReport | undefined, inFlood = false): 
   const info = HAZARDS[kind];
   const row = (x: Omit<HazardRow, "kind" | "label" | "name">): HazardRow => ({ kind, label: info.label, name: info.name, ...x });
   if (!r) return undefined;
-  if (r.status === "error") return row({ value: "読み込めませんでした" });
+  if (r.status === "error") return row({ value: "読み込めませんでした", failed: true });
   const at = r.hits.filter((h) => h.at);
   const near = nearText(r.hits, kind === "dosha");
   if (kind === "dosha") {
@@ -494,9 +496,20 @@ export const HAZARD_TABLE_NOTE = "洪水・高潮・津波・浸水継続時間�
 /** 1行に並べる印。short は狭い所（背の低いスマホ）での言い方 */
 export type HazardChip = { text: string; short?: string; warn: boolean; color?: string };
 
-/** スマホの1行に並べる短い印（区域にかかるものだけ）。何も無ければ「国のデータで区域外」 */
+/** 読み込めなかった種類の呼び方（画面の行の順。「洪水」「土砂災害」）。区域の外とは言わず、印・要確認・読めなかったデータの一覧に出す */
+export function failedHazardNames(report: HazardReport): string[] {
+  const order: HazardKind[] = ["flood", "keizoku", "kaoku", "naisui", "takashio", "tsunami", "dosha"];
+  return order.filter((k) => report[k]?.status === "error").map((k) => (k === "naisui" ? HAZARDS[k].short : HAZARDS[k].name));
+}
+
+/**
+ * スマホの1行に並べる短い印（区域にかかるものだけ）。何も無ければ「国のデータで区域外」。
+ * 読み込めなかった種類があれば「洪水 読み込めず」を先頭に出し（1行に入らない印は隠れるので）、「区域外」とは言わない
+ */
 export function hazardChips(report: HazardReport): HazardChip[] {
   const chips: HazardChip[] = [];
+  const failed = failedHazardNames(report);
+  if (failed.length) chips.push({ text: `${failed.join("・")} 読み込めず`, warn: false });
   for (const k of ["flood", "kaoku", "takashio", "tsunami", "naisui", "dosha"] as HazardKind[]) {
     const r = report[k];
     if (r?.status !== "ok") continue;

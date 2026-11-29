@@ -185,6 +185,20 @@ describe("重説・物件概要の下書き", () => {
     expect(text).not.toContain("■出典");
   });
 
+  it("読めなかったデータは先頭の欄に【要確認】で並べ、読めなかったハザードの種類も要確認にする（区域外と書かない）", () => {
+    const sections = buildDraft(base, {
+      hazard: { report: { flood: { status: "error" }, dosha: { status: "ok", hits: [] } }, elevation: null, maps: {}, muniCd: "13101" },
+      failed: ["都市計画・法令", "ハザード（洪水）"],
+    });
+    expect(sections[0].title).toBe("読めなかったデータ");
+    const text = draftText(sections);
+    expect(text).toContain("■読めなかったデータ\n都市計画・法令：読み込めませんでした（時間をおいて調べ直してから、作り直してください）【要確認】\nハザード（洪水）：読み込めませんでした（時間をおいて調べ直してから、作り直してください）【要確認】");
+    expect(text).toContain("洪水（想定最大規模）：読み込めませんでした（市区町村のハザードマップで確認）【要確認】");
+    expect(text).toContain("土砂災害警戒区域等：区域外");
+    // 全部読めたときは欄を出さない
+    expect(buildDraft(base).some((s) => s.title === "読めなかったデータ")).toBe(false);
+  });
+
   it("公図から推定した筆は、推定の印とずれの目安を添える", () => {
     const text = draftText(
       buildDraft({

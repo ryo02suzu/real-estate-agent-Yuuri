@@ -2,6 +2,7 @@
 // を決める。自動で取得した情報（データの読み込みの状態）と、あなたの確認の記録（lib/records.ts）は別で、記録があればそちらが勝つ
 // （全部の確認事項が済むまで「確認済み」にはならない）。次にやることの案内は、確認の手順と公式資料への入口だけ（判定はしない）
 import { hazardTotal } from "@/lib/app/hazard-level";
+import { failedHazardNames } from "@/lib/roadmap/hazard";
 import { RECORD_ITEMS, topicProgress, type PropertyRecords, type RecordTopic } from "@/lib/records";
 import { chibanLabel, isLotChiban } from "@/lib/roadmap/parcel";
 import { roadShort } from "@/lib/roadmap/road-read";
@@ -104,8 +105,9 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     else if (hazard.status === "ok") {
       // 種類のどれかがまだ読めていなければ総合の目安は出ない（確認中）
       const t = hazardTotal(hazard.report);
-      // 種類のどれかを読み込めなかったときは「取得済み」と言わない
-      if (t && t.tone === "none") push("hazard", { status: "failed", chip: "一部読めず", value: t.comment, hint: "再試行、または市のハザードマップで確認" });
+      // 種類のどれかを読み込めなかったときは「取得済み」と言わない（区域にかかる種類があっても）
+      if (t && (t.tone === "none" || failedHazardNames(hazard.report).length))
+        push("hazard", { status: "failed", chip: "一部読めず", value: t.tone === "none" ? t.comment : `総合の目安：${t.level}。${t.comment}`, hint: "再試行、または市のハザードマップで確認" });
       else if (t) push("hazard", { status: "auto", chip: "取得済み", value: `総合の目安：${t.level}。${t.comment}`, hint });
       else push("hazard", { status: "loading", chip: "確認中", value: "国のハザードマップを読んでいます", hint });
     } else push("hazard", { status: "unconfirmed", chip: "未確認", value: "国のデータなし", hint });
