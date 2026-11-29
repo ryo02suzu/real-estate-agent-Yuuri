@@ -120,9 +120,10 @@ export default function Home() {
       if (push) {
         if (url !== here) window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
       }
-      // 覚えた場所を取り消して別の地点として出し直したとき：いまの画面の URL を、その地点に書き換える（読み込み直しても同じ地点が出る。
-      // URL・戻る操作から開いた地点は、もうその URL なので変わらない）
-      else if ("ll" in target && target.plain) window.history.replaceState(window.history.state, "", url);
+      // 画面を積まずに出し直したとき（覚えた場所を取り消して別の地点として出す・画面の「◯◯で探す」や候補を押す）：いまの画面の URL を、
+      // 出した物件に書き換える（読み込み直しても同じ物件が出る。前は、「地番 ◯◯ で探す」を押しても URL が前の住所のままだった）。
+      // URL・戻る操作から開いたときは、もうその URL なので変わらない。入れたとおりに探したとき（literal）は、URL を変えない
+      else if (!literal && url !== here) window.history.replaceState(window.history.state, "", url);
       window.scrollTo(0, 0);
     } catch (e) {
       setError(
