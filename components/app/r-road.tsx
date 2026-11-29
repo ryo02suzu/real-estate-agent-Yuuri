@@ -223,7 +223,7 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
           )}
         </>
       ) : (
-        <GMain onClick={() => open("contact")} icon={<Phone size={18} strokeWidth={1.9} absoluteStrokeWidth />} title="道路の種別は窓口で" sub={`${m.name}の担当の問い合わせ先`} />
+        <GMain onClick={() => open("contact")} icon={<Phone size={18} strokeWidth={1.9} absoluteStrokeWidth />} title="道路の種別は窓口で" sub={contact ? `${m.name}の担当の問い合わせ先` : "役所の代表電話で担当を聞く"} />
       )}
       {/* 確かめたことの記録（地図・窓口で確かめたら、ここから。前は道路のタブに記録の入口が無かった。MF-06） */}
       <GCard className="overflow-hidden">

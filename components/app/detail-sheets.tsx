@@ -190,7 +190,12 @@ export function DetailSheet({
       body = data.building.status === "none" ? <Loading state={data.building} /> : <BuildingDetail state={data.building} />;
       break;
     case "contact":
-      body = result.contact ? <ContactCard contact={result.contact} city={m.name} address={result.matchedAddress} /> : <p className="text-[13px] text-muted">問い合わせ先が登録されていません。</p>;
+      // 問い合わせ先の無い市町村は今は無い（R10 で日向市に足した）。無くなったときも行き止まりにしない
+      body = result.contact ? (
+        <ContactCard contact={result.contact} city={m.name} address={result.matchedAddress} />
+      ) : (
+        <p className="text-[13px] text-muted">MICHILU には、この市町村の窓口がまだ登録されていません。市役所・町村役場の代表電話で、建築基準法の道路の種別を扱う担当を聞いてください。</p>
+      );
       break;
     case "pois":
       body = <PoiSheet data={data} first={arg} />;

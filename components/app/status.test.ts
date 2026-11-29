@@ -167,6 +167,14 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     expect(topicStatuses(result, failedAll, records).find((x) => x.topic === "zoning")!.recorded).toBeUndefined();
   });
 
+  it("道路種別の図がネットに無いわけを取り違えない：非公開・調査中・都市計画区域外（N1。前は 3 つとも「ネット非公開の市町村」）", () => {
+    const none = { ...failedAll, roads: { status: "none" } } as unknown as PropertyData;
+    const road = (coverage: "none" | "unknown" | "outside") => topicStatuses({ ...result, links: [], municipality: { ...m, coverage } }, none, undefined).find((x) => x.topic === "road")!;
+    expect(road("none")).toMatchObject({ chip: "未確認", value: "道路種別：未確認（ネット非公開の市町村）", hint: "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" });
+    expect(road("unknown")).toMatchObject({ chip: "未確認", value: "道路種別：未確認（道路図の公開の有無は調査中）" });
+    expect(road("outside")).toMatchObject({ chip: "未確認", value: "道路種別：未確認（都市計画区域外）", hint: "建築の扱い（接道など）は窓口で確認" });
+  });
+
   it("駅だけ読めなかったときも「近くに駅なし」と言わず、読めなかったと出す", () => {
     const s = topicStatuses(result, failedAll, undefined).find((x) => x.topic === "around")!;
     expect(s.chip).toBe("読み込めず");

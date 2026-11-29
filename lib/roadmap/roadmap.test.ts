@@ -133,14 +133,13 @@ describe("MUNICIPALITIES", () => {
     }
   });
 
-  it("すべての市町村（政令市は全区）に問い合わせ先がある（道路図が調査中の市町村は地図も問い合わせ先もまだ無い）", () => {
+  it("すべての市町村（政令市は全区）に問い合わせ先がある（道路図が調査中の市町村は地図はまだ無いが、問い合わせ先はある。R10）", () => {
     for (const m of ALL_MUNICIPALITIES) {
-      if (m.coverage === "unknown") {
-        expect(m.maps, m.name).toEqual([]);
-        continue;
-      }
+      if (m.coverage === "unknown") expect(m.maps, m.name).toEqual([]);
       for (const c of m.codes) expect(resolveContact(m, c), `${m.name}(${c})`).toBeDefined();
     }
+    // 日向市（市のホームページが臨時のページ）：臨時のページの代表電話と開庁時間
+    expect(resolveContact(findMunicipality("45206")!, "45206")).toMatchObject({ phone: "0982-52-2111（代表）", hours: expect.stringContaining("8:45〜16:30") });
   });
 
   it("さいたま市は区ごとに北部／南部建設事務所へ振り分ける", () => {

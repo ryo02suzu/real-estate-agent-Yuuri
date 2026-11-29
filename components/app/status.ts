@@ -38,6 +38,9 @@ const md = (t: number) => {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 };
 
+/** 道路種別の図がネットに無い市町村の、無いわけ（調査の状況の道路の行。components/coverage.tsx の COVERAGE と同じ分け方） */
+const UNPUBLISHED: Partial<Record<string, string>> = { none: "（ネット非公開の市町村）", unknown: "（道路図の公開の有無は調査中）", outside: "（都市計画区域外）" };
+
 /**
  * 読めなかった行の次にやることと、読み直すデータの種類。公開データの場所が変わった（gone）ときは、読み直しても読めないので
  * 「読み直す」を出さず、確かめる先だけを言う（RES-07。前は柏崎市の道路で、効かない「読み直す」と「読み直すか、…」を出していた）
@@ -76,14 +79,16 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const link = result.links[0];
     // 道路種別の地図がネットに無い市町村（端末のオフラインとは別。前は同じ名前で、読み込み中の一言が端末のオフラインを見ていなかった）
     const unpublished = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
-    const hint = unpublished ? "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
+    // 都市計画区域の外は、種別より先に建築の扱いを窓口で（COVERAGE.outside と同じ考え）
+    const hint = m.coverage === "outside" ? "建築の扱い（接道など）は窓口で確認" : unpublished ? "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
     if (roads.status === "loading") push("road", { status: "loading", chip: WAIT_CHIP, value: waitText(roads, offline, "市の道路データを読み込んでいます…"), hint });
     else if (roads.status === "error") push("road", { status: "failed", chip: FAILED_CHIP, value: failText("市の道路データ", roads.error), ...failNext(roads.error, "公式図で確認", ["roads"]) });
     else if (roads.status === "ok" && roads.roads[0]) {
       const r = roads.roads[0];
       push("road", { status: "auto", chip: "取得済み", value: `${r.direction}側・${roadShort(r.label)}${r.width ? `・幅員 約${r.width}` : ""}（市の地図データ）`, hint: "幅員・接道は現地と窓口で確認" });
     } else if (link && !unpublished) push("road", { status: "official", chip: "公式図を確認", value: `道路種別：未確認（${m.name}の公式道路図で）`, hint });
-    else push("road", { status: "unconfirmed", chip: "未確認", value: unpublished ? "道路種別：未確認（ネット非公開の市町村）" : "道路種別：未確認", hint });
+    // 図が無いわけを取り違えない（前は調査中・都市計画区域外の市町村も「ネット非公開の市町村」と言っていた。N1）
+    else push("road", { status: "unconfirmed", chip: "未確認", value: `道路種別：未確認${UNPUBLISHED[m.coverage] ?? ""}`, hint });
   }
   // 都市計画
   {
