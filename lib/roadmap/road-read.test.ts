@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { nearest, readRoads, readRoadShapes, ringsToPolygons, roadShort, type RoadRead } from "./road-read";
+import { NetError } from "../net";
+import { arcgisError, nearest, readRoads, readRoadShapes, ringsToPolygons, roadShort, type RoadRead } from "./road-read";
 
 const LAT = 35.82;
 const LNG = 139.55;
@@ -97,6 +98,37 @@ describe("地図データを読む", () => {
   it("サーバのエラーは失敗として返す", async () => {
     const f = vi.fn(async () => ({ ok: true, json: async () => ({ error: { code: 400 } }) }));
     await expect(readRoads({ layers: [{ url: `${LAYER}y`, label: "x" }] }, LAT, LNG, { fetchFn: f })).rejects.toThrow();
+  });
+
+  it("消えた・名前が変わったサービス（柏崎市の前のサービスの返事「Invalid URL」）は、場所が変わった失敗（gone）にする（RES-07）", async () => {
+    // 2026-11-29 に前のサービスが実際に返した本文（HTTP 200）
+    const body = { error: { code: 400, message: "Invalid URL", details: ["Invalid URL"] } };
+    const f = vi.fn(async () => ({ ok: true, json: async () => body }));
+    const e = await readRoads({ layers: [{ url: `${LAYER}g`, label: "x" }] }, LAT, LNG, { fetchFn: f }).catch((x) => x);
+    expect(e).toBeInstanceOf(NetError);
+    expect(e).toMatchObject({ kind: "gone", source: "市のデータ", status: 400 });
+    const e2 = await readRoadShapes({ layers: [{ url: `${LAYER}g`, label: "x" }] }, [139, 35, 139.01, 35.01], { fetchFn: f }).catch((x) => x);
+    expect(e2).toMatchObject({ kind: "gone", source: "市のデータ" });
+    // 凡例を読むレイヤ（レイヤの説明が失敗）でも同じ
+    const e3 = await readRoads({ layers: [{ url: `${LAYER}h` }], field: "SYUBETU" }, LAT, LNG, { fetchFn: f }).catch((x) => x);
+    expect(e3).toMatchObject({ kind: "gone" });
+  });
+});
+
+describe("ArcGIS の失敗の本文 → 失敗の種類（arcgisError）", () => {
+  it("404・410・400 の Invalid URL は gone、401・403・498・499 は blocked、ほかは server。失敗でなければ undefined", () => {
+    expect(arcgisError({ error: { code: 404, message: "Service not found" } })).toMatchObject({ kind: "gone", status: 404 });
+    expect(arcgisError({ error: { code: 410 } })).toMatchObject({ kind: "gone" });
+    expect(arcgisError({ error: { code: 400, message: "Invalid URL" } })).toMatchObject({ kind: "gone", status: 400 });
+    expect(arcgisError({ error: { code: 499, message: "Token Required" } })).toMatchObject({ kind: "blocked", status: 499 });
+    expect(arcgisError({ error: { code: 403 } })).toMatchObject({ kind: "blocked" });
+    // 400 でも Invalid URL でなければ（問い合わせの形の失敗など）サーバーの失敗
+    expect(arcgisError({ error: { code: 400, message: "Unable to complete operation." } })).toMatchObject({ kind: "server", status: 400 });
+    expect(arcgisError({ error: { code: 500 } })).toMatchObject({ kind: "server", status: 500 });
+    // 番号の無い失敗・文字だけの失敗も、失敗にする（前と同じく黙って通さない）
+    expect(arcgisError({ error: "bad" })).toMatchObject({ kind: "server" });
+    expect(arcgisError({ features: [] })).toBeUndefined();
+    expect(arcgisError(null)).toBeUndefined();
   });
 });
 

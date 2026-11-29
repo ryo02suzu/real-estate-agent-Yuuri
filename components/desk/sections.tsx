@@ -328,7 +328,7 @@ function NotRead({ source, what, error }: { source: string; what: string; error?
   return (
     <>
       {rowFailText(error)}（市区町村の資料で確認）
-      <RetryButton source={source} what={what} tone="desk" className="ml-1.5" />
+      <RetryButton source={source} what={what} tone="desk" error={error} className="ml-1.5" />
     </>
   );
 }
@@ -490,7 +490,7 @@ export function DealsBlock({ data, limit }: { data: PropertyData; limit?: number
     return (
       <p className="desk-small">
         {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : failText("取引事例", d.error)}
-        {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="desk" className="ml-1.5" />}
+        {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="desk" error={d.error} className="ml-1.5" />}
       </p>
     );
   const inTown = scope === "town" && d.town.length > 0;

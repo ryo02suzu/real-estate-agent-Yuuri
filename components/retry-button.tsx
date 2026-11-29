@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { failText } from "@/lib/app/load-words";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
-import { retry, retryFailed } from "@/lib/app/reload";
+import { rereadable, retry, retryFailed, useFailingCount } from "@/lib/app/reload";
 import { siteProblem, siteProblemText, subscribeSiteProblem, type SiteProblem } from "@/lib/diag";
 import type { NetError } from "@/lib/net";
 import { useOffline } from "./use-offline";
@@ -59,12 +59,14 @@ function Button({ tone, label, title, onClick, className = "", children }: { ton
 
 /**
  * 1つの項目の「読み直す」。what は読み上げの名前（「都市計画を読み直す」）。新しい版が出た・ログインが切れたと分かっていれば、
- * 読み直しでは直らないので「ページを読み込み直す」になる（useReloadNeeded）
+ * 読み直しでは直らないので「ページを読み込み直す」になる（useReloadNeeded）。error（読めなかったわけ）が「公開データの場所が
+ * 変わった」（gone）ときは、何度読んでも同じなので出さない（RES-07。効かないボタンを出さない）
  */
-export function RetryButton({ source, what, tone = "paper", className }: { source: string | readonly string[]; what?: string; tone?: Tone; className?: string }) {
+export function RetryButton({ source, what, tone = "paper", className, error }: { source: string | readonly string[]; what?: string; tone?: Tone; className?: string; error?: NetError }) {
   const reload = useReloadNeeded();
   const sources = typeof source === "string" ? [source] : [...source];
   if (reload) return <ReloadPageButton tone={tone} className={className} />;
+  if (!rereadable(error)) return null;
   return (
     <Button tone={tone} label={what ? `${what}を読み直す` : undefined} onClick={() => retry(...sources)} className={className}>
       読み直す
@@ -81,7 +83,7 @@ export function FailNote({ what, source, error, where = WHERE[typeof source === 
     <p className={className}>
       {failText(what, error)}
       {where ? `${where}。` : ""}
-      <RetryButton source={source} what={what} className="ml-1 align-middle" />
+      <RetryButton source={source} what={what} error={error} className="ml-1 align-middle" />
     </p>
   );
 }
@@ -125,11 +127,16 @@ export function ReloadPageButton({ tone = "paper", className }: { tone?: Tone; c
   );
 }
 
-/** 読めなかったものだけを読み直す（「読めなかった N 件を読み直す」）。新しい版が出た・ログインが切れたと分かっていれば「ページを読み込み直す」 */
+/**
+ * 読めなかったものだけを読み直す（「読めなかった N 件を読み直す」）。新しい版が出た・ログインが切れたと分かっていれば「ページを読み込み直す」。
+ * 読めなかったものが、公開データの場所が変わったもの（読み直しても読めない）だけのときは出さない
+ */
 export function RetryAllButton({ count, tone = "paper", className }: { count: number; tone?: Tone; className?: string }) {
   const reload = useReloadNeeded();
+  const rereadableCount = useFailingCount();
   if (count <= 0) return null;
   if (reload) return <ReloadPageButton tone={tone} className={className} />;
+  if (!rereadableCount) return null;
   return (
     <Button tone={tone} title="読めなかったデータだけを、もう一度読みます" onClick={() => void retryFailed()} className={className}>
       {bulkRetryLabel(count)}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { attemptOf, failedSources, markFailed, retry, retryFailed, visibleRetryDue, VISIBLE_GAP_MS } from "./reload";
+import { NetError } from "../net";
+import { attemptOf, failedSources, failingCount, markFailed, rereadable, retry, retryFailed, visibleRetryDue, VISIBLE_GAP_MS } from "./reload";
 
 describe("読めなかったデータの読み直し（lib/app/reload.ts）", () => {
   it("retry はその種類の読み直しの回数だけを増やす（ほかの種類は読み直さない）", () => {
@@ -45,5 +46,18 @@ describe("読めなかったデータの読み直し（lib/app/reload.ts）", ()
     expect(visibleRetryDue(t0 + 1000)).toBe(false);
     expect(visibleRetryDue(t0 + VISIBLE_GAP_MS - 1)).toBe(false);
     expect(visibleRetryDue(t0 + VISIBLE_GAP_MS)).toBe(true);
+  });
+  it("公開データの場所が変わった失敗（gone）は読み直さない。ほかの失敗・わけの分からない失敗は読み直す（RES-07）", () => {
+    expect(rereadable(new NetError("gone", "市のデータ", 400))).toBe(false);
+    for (const k of ["offline", "noanswer", "server", "blocked", "unreadable"] as const) expect(rereadable(new NetError(k, "市のデータ")), k).toBe(true);
+    expect(rereadable(undefined)).toBe(true);
+  });
+
+  it("読み直せるものの数（一括の読み直しを出すか）は、入れる・外すと変わる", () => {
+    const before = failingCount();
+    const off = markFailed("gone-test");
+    expect(failingCount()).toBe(before + 1);
+    off();
+    expect(failingCount()).toBe(before);
   });
 });

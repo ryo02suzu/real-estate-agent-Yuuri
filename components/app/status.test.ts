@@ -6,6 +6,7 @@ import { COVERAGE } from "../coverage";
 import { copyHasLot, copyText } from "../result-view";
 import { hazardTotal } from "@/lib/app/hazard-level";
 import { HAZARDS, type HazardReport } from "@/lib/roadmap/hazard";
+import { NetError, SOURCE } from "@/lib/net";
 import { parcelStatus, topicStatuses } from "./status";
 import type { PropertyData } from "./use-property";
 
@@ -145,6 +146,16 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     const closed = topicStatuses({ ...result, municipality: { ...none, coverage: "none" } }, loading, undefined, false).find((x) => x.topic === "road")!;
     expect(closed.value).toBe("市の道路データを読み込んでいます…");
     expect(closed.hint).toContain("窓口で種別を確認");
+  });
+
+  it("公開データの場所が変わった失敗（gone。柏崎市の前のサービスの「Invalid URL」）は、わけを言い、「読み直す」を出さない（RES-07）", () => {
+    const gone = { ...failedAll, roads: { status: "error", error: new NetError("gone", SOURCE.city, 400) }, parcels: { status: "error", error: new NetError("noanswer", SOURCE.store) } } as unknown as PropertyData;
+    const s = topicStatuses(result, gone, undefined);
+    const road = s.find((x) => x.topic === "road")!;
+    expect(road).toMatchObject({ status: "failed", chip: "読み込めず", value: "市の道路データを読み込めませんでした。公開データの場所が変わりました（MICHILU の更新待ち）。", hint: "公式図で確認" });
+    expect(road.retry).toBeUndefined();
+    // ほかの失敗（応答なし）は今までどおり読み直せる
+    expect(s.find((x) => x.topic === "parcel")).toMatchObject({ hint: "読み直すか、公図で確認", retry: ["parcels"] });
   });
 
   it("駅だけ読めなかったときも「近くに駅なし」と言わず、読めなかったと出す", () => {

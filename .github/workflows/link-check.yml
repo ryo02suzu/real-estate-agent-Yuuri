@@ -1,5 +1,7 @@
 # 毎週月曜の朝（日本時間 7:00）に、全市区町村の地図リンクが開けるか確認する。
 # 壊れたリンクがあるとこのワークフローが失敗し、GitHub から通知が届く。結果は実行ページの Summary に出る。
+# あわせて、アプリの中に道路の種別を出している市（lib/roadmap/road-read-permission.ts。今は柏崎市）のレイヤが同じ場所・同じ色で、
+# 利用条件が CC BY のままかを確かめる（公開のレイヤとアイテムの説明だけを読む。道路のデータは読まない。鍵は要らない）。
 name: 地図リンクの確認
 
 on:
@@ -22,5 +24,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check-links
+      - name: 表示してよい市の道路データ（公開の説明と利用条件）
+        if: success() || failure()
+        run: npx vitest run lib/roadmap/road-read-live.test.ts -t "表示してよい市"
+        env:
+          ROAD_LIVE: "1"
       - if: always()
         run: cat link-check-report.md >> "$GITHUB_STEP_SUMMARY" || true

@@ -9,6 +9,7 @@
 // - 8 秒たっても読み込み中なら、行の一言を「読み込み中…（通信が遅いようです）」にする（SLOW。lib/app/load-state.ts）
 // 端末にも外にも何も残さない（メモリの中の回数だけ）
 import { useEffect, useState, useSyncExternalStore } from "react";
+import type { NetError } from "../net";
 import { SLOW } from "./load-state";
 
 /** 読み直しの回数（source → 回数） */
@@ -24,12 +25,16 @@ function subscribe(onChange: () => void): () => void {
   return () => listeners.delete(onChange);
 }
 
+const notify = () => {
+  for (const l of listeners) l();
+};
+
 /** その source を読み直す（読めなかった行の「読み直す」。読めているものも、渡せば読み直す） */
 export function retry(...sources: string[]): void {
   if (!sources.length) return;
   for (const s of sources) attempts.set(s, (attempts.get(s) ?? 0) + 1);
   generation++;
-  for (const l of listeners) l();
+  notify();
 }
 
 /** いま読めなかったもの（読み直す対象） */
@@ -48,6 +53,7 @@ export const attemptOf = (source: string): number => attempts.get(source) ?? 0;
 /** source を「読めなかったもの」に入れる。返す関数で外す（同じ source のフックが 2 つあれば、両方が外すまで残る） */
 export function markFailed(source: string): () => void {
   failing.set(source, (failing.get(source) ?? 0) + 1);
+  notify();
   let done = false;
   return () => {
     if (done) return;
@@ -55,8 +61,23 @@ export function markFailed(source: string): () => void {
     const n = (failing.get(source) ?? 1) - 1;
     if (n > 0) failing.set(source, n);
     else failing.delete(source);
+    notify();
   };
 }
+
+/** いま読み直せる（読めなかった）データの種類の数 */
+export const failingCount = (): number => failing.size;
+
+/** 読み直せるものの数（0 なら「読めなかった N 件を読み直す」を出さない。場所が変わった失敗だけのとき。components/retry-button.tsx） */
+export function useFailingCount(): number {
+  return useSyncExternalStore(subscribe, failingCount, () => 0);
+}
+
+/**
+ * 読み直せば読めるかもしれない失敗か。公開データの場所が変わった（NetError の gone：404・410・ArcGIS の「Invalid URL」）は、
+ * 何度読んでも同じなので読み直さない（「読み直す」も出さない。RES-07。画面は「公開データの場所が変わりました（MICHILU の更新待ち）」）
+ */
+export const rereadable = (error?: NetError): boolean => error?.kind !== "gone";
 
 /** 読み直した回数の合計（「読み直す」・「読めなかった N 件を読み直す」・つながったとき・タブに戻ったときに増える） */
 export function useRetryCount(): number {
@@ -78,7 +99,8 @@ export const SLOW_MS = 8000;
  * （読み直すと変わるので、遅いかどうかも数え直す）
  */
 export function useReadState<T extends { status: string }>(source: string, key: string, value: T, partial = false): T {
-  const failed = value.status === "error" || partial;
+  // 場所が変わった失敗（gone）は、一括の読み直し・つながったとき・タブに戻ったときにも読み直さない（何度読んでも同じ）
+  const failed = (value.status === "error" && rereadable((value as { error?: NetError }).error)) || partial;
   useEffect(() => (failed ? markFailed(source) : undefined), [source, failed]);
   const loading = value.status === "loading";
   const [slowKey, setSlowKey] = useState<string | null>(null);

@@ -3,7 +3,7 @@
 // 見ている範囲の道路の形も読み、MICHILU の地図に種別の色で描く（readRoadShapes）。
 // 読むのは地図に載っている道路だけ。どれが前面道路か、幅員・接道の判断はしない（最終確認は窓口）
 import type { Feature, FeatureCollection, MultiLineString, MultiPolygon } from "geojson";
-import { netFetch, SOURCE } from "../net";
+import { NetError, netFetch, SOURCE } from "../net";
 import type { LngLat } from "./parcel";
 
 /**
@@ -60,6 +60,8 @@ function legendOf(url: string, fetchFn: Fetch): Promise<Legend & { simpleColor?:
         drawingInfo?: { renderer?: { type?: string; symbol?: { color?: number[] }; uniqueValueInfos?: { value: string | number; label?: string; symbol?: { color?: number[] } }[] } };
         fields?: { domain?: { codedValues?: { code: string | number; name: string }[] } }[];
       };
+      const failed = arcgisError(info);
+      if (failed) throw failed;
       const legend: Legend & { simpleColor?: string } = new Map();
       const r = info.drawingInfo?.renderer;
       for (const u of r?.uniqueValueInfos ?? []) legend.set(String(u.value), { label: u.label || String(u.value), color: rgb(u.symbol?.color) });
@@ -71,6 +73,23 @@ function legendOf(url: string, fetchFn: Fetch): Promise<Legend & { simpleColor?:
     legends.set(url, p);
   }
   return p;
+}
+
+/**
+ * ArcGIS が HTTP 200 で返す失敗の本文（{"error":{"code":400,"message":"Invalid URL"}}）を、lib/net.ts の失敗の種類にする（失敗でなければ
+ * undefined）。サービスが消えた・名前が変わった（404・410、400 の「Invalid URL」。2026-11-26 に柏崎市がレイヤを作り直したあと、前の
+ * サービスはこう返した）は gone：読み直しても読めないので、画面は「公開データの場所が変わりました（MICHILU の更新待ち）」で「読み直す」を
+ * 出さない（RES-07。前は形の無い失敗にしていたので、わけを言えず、効かない「読み直す」を出していた）。ログインが要る・断られた
+ * （401・403・498・499）は blocked、ほかは server（code は ArcGIS の返した番号）
+ */
+export function arcgisError(body: unknown): NetError | undefined {
+  const e = (body as { error?: unknown } | null | undefined)?.error;
+  if (!e) return undefined;
+  const { code: c, message } = typeof e === "object" ? (e as { code?: unknown; message?: unknown }) : {};
+  const code = Number(c) || undefined;
+  if (code === 404 || code === 410 || (code === 400 && typeof message === "string" && /invalid url/i.test(message))) return new NetError("gone", SOURCE.city, code);
+  if (code === 401 || code === 403 || code === 498 || code === 499) return new NetError("blocked", SOURCE.city, code);
+  return new NetError("server", SOURCE.city, code);
 }
 
 const rgb = (c?: number[]) => (c && c.length >= 3 ? `#${c.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("")}` : undefined);
@@ -99,7 +118,8 @@ export async function readRoads(read: RoadRead, lat: number, lng: number, { fetc
       const res = await fetchFn(`${layer.url}/query?${q}`);
       if (!res.ok) throw new Error(`road layer ${res.ok}`);
       const data = (await res.json()) as { error?: unknown; features?: { attributes: Record<string, unknown>; geometry?: { paths?: LngLat[][]; rings?: LngLat[][] } }[] };
-      if (data.error) throw new Error("road layer error");
+      const failed = arcgisError(data);
+      if (failed) throw failed;
       for (const f of data.features ?? []) {
         const lines = f.geometry?.paths ?? f.geometry?.rings ?? [];
         if (!lines.length) continue;
@@ -172,7 +192,8 @@ export async function readRoadShapes(read: RoadRead, bbox: [number, number, numb
           exceededTransferLimit?: boolean;
           features?: { attributes?: Record<string, unknown>; geometry?: { paths?: LngLat[][]; rings?: LngLat[][] } }[];
         };
-        if (data.error) throw new Error("road layer error");
+        const failed = arcgisError(data);
+        if (failed) throw failed;
         for (const f of data.features ?? []) {
           const code = field ? String(f.attributes?.[field] ?? "").trim() : "";
           const entry = legend?.get(code);

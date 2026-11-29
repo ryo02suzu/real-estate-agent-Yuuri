@@ -11,6 +11,7 @@ import { RetryButton } from "./retry-button";
 import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { LOADING, NONE } from "@/lib/app/load-state";
+import { failText } from "@/lib/app/load-words";
 import { useReadKey, useReadState } from "@/lib/app/reload";
 import { netErrorOf, type NetError } from "@/lib/net";
 
@@ -107,8 +108,9 @@ export function NearbyRoadsBlock({ state }: { state: RoadsState }) {
       )}
       {state.status === "error" && (
         <p className="mt-1 text-[11.5px] text-muted">
-          地図のデータを読み込めませんでした。上のボタンで地図を開いて確かめてください。
-          <RetryButton source="roads" what="道路の地図のデータ" className="ml-1 align-middle" />
+          {/* わけ（「公開データの場所が変わりました（MICHILU の更新待ち）」など）を添える。場所が変わったときは「読み直す」を出さない（RES-07） */}
+          {failText("地図のデータ", state.error)}上のボタンで地図を開いて確かめてください。
+          <RetryButton source="roads" what="道路の地図のデータ" error={state.error} className="ml-1 align-middle" />
         </p>
       )}
       {state.status === "ok" && <NearbyRoadsList state={state} compact />}
