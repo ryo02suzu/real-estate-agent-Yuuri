@@ -75,7 +75,7 @@ import { buildReport, type ReportDetail } from "@/lib/app/report";
 import { docText } from "@/lib/app/doc";
 import { inquiryDeptOf, inquiryInputOf } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
-import { placeDate, placeOf, plainPoint } from "@/lib/app/picked-places";
+import { placeDate, placeOf, plainPoint, unmovedPlace } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
 import { dataHints } from "@/lib/app/todo";
@@ -1267,6 +1267,13 @@ export function MobileApp(props: MobileAppProps) {
             busy={picker.busy}
             onClose={() => setPicker(null)}
             onPick={(lat, lng) => {
+              // 物件の画面の「場所を直す」から開いた地図を、動かさずに確定した：直しではないので、地図を閉じるだけ（前は、道路の筆の上の
+              // ままの点を「直した場所」として覚え、次からは住所検索をせずにその点を出していた）
+              if (picker.start && !picker.here && unmovedPlace(picker.start, { lat, lng })) {
+                setPicker(null);
+                flash("場所を動かしていないので、そのままにしました");
+                return;
+              }
               setPicker({ start: picker.start, here: picker.here, busy: true });
               setPage("home");
               // 物件の画面の「場所を直す」から開いた地図で選んだら、その物件の場所の直し（現在地から開いたときは違う）

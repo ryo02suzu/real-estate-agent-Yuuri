@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LookupResult } from "../roadmap";
-import { clearPlaces, FIX_RADIUS_M, fixBaseOf, forgetPlace, needsPick, PICKED_KEY, PICKED_MAX, placeDate, placeFix, placeKey, placeOf, plainPoint, recallOrSeed, recallPlace, rememberPlace } from "./picked-places";
+import { clearPlaces, FIX_RADIUS_M, fixBaseOf, forgetPlace, keepablePoint, needsPick, PICKED_KEY, PICKED_MAX, placeDate, placeFix, placeKey, placeOf, plainPoint, recallOrSeed, recallPlace, rememberPlace, UNMOVED_M, unmovedPlace } from "./picked-places";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -200,6 +200,21 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
       removeItem: () => {},
     });
     expect(recallOrSeed(Q, seed)).toEqual({ q: Q, lat: NEAR.lat, lng: NEAR.lng, at: 7, address: "東京都渋谷区神南一丁目１９番１１号" });
+  });
+
+  it(`場所を直す地図を動かさずに確定した（${UNMOVED_M}m 以内）は、直しとしない`, () => {
+    expect(unmovedPlace(HERE, HERE)).toBe(true);
+    expect(unmovedPlace(HERE, { lat: HERE.lat + 0.00001, lng: HERE.lng })).toBe(true); // 約 1.1m（指が触れた程度）
+    expect(unmovedPlace(HERE, { lat: HERE.lat + 0.00003, lng: HERE.lng })).toBe(false); // 約 3.3m
+    expect(unmovedPlace(HERE, NEAR)).toBe(false);
+  });
+
+  it("道路・水路（地番の無い筆）の上の地点は、物件の場所として覚えない。地番の付いた筆・筆の無い地点は覚える", () => {
+    expect(keepablePoint({ parcel: { chibanRaw: "道" } })).toBe(false);
+    expect(keepablePoint({ parcel: { chibanRaw: "道-1" } })).toBe(false);
+    expect(keepablePoint({ parcel: { chibanRaw: "水" } })).toBe(false);
+    expect(keepablePoint({ parcel: { chibanRaw: "51-3W2" } })).toBe(true); // 地番の付いた筆（隣地の多い筆は、結果の画面で注意を出す）
+    expect(keepablePoint({})).toBe(true); // 筆のデータが無い地域
   });
 
   it("画面の日付", () => {

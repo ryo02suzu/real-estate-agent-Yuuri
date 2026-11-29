@@ -9,6 +9,7 @@
 import { matchedNumbers, placeSuffix } from "../roadmap/geocode";
 import type { LookupResult } from "../roadmap";
 import type { HistoryItem } from "../history";
+import { roadLikeLot } from "../roadmap/parcel";
 
 export type PickedPlace = {
   /** 入れた住所・地番（覚えたときの書き方。画面に出す） */
@@ -137,6 +138,22 @@ export function fixBaseOf(query: string, result: LookupResult, place?: { q: stri
 function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   return Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
 }
+
+/**
+ * 地図で選んだ地点を、入れた住所・地番の場所として覚えてよいか。道路・水路（地番の無い筆）の上の地点は、物件の土地になることが
+ * 無いので覚えない（画面は直しとして出し、注意と「場所を直す」が出る。読み込み直すと、住所・地番の結果に戻る）。
+ * 地番の付いた大きな筆（隣地が多い）は、学校・団地など本当に物件のことがあるので、ここでは止めない（結果の画面に注意と「この筆で進める」）
+ */
+export const keepablePoint = (r: { parcel?: { chibanRaw: string } }): boolean => !(r.parcel && roadLikeLot({ kind: "picked", chibanRaw: r.parcel.chibanRaw, neighbors: 0 }));
+
+/** 「場所を直す」の地図を、動かさずに確定したとみなす距離（m）。指が触れた程度のずれは、動かしたことにしない */
+export const UNMOVED_M = 2;
+
+/**
+ * 場所を直す地図で、元の地点から動かさずに確定したか。直しではないので、調べ直さず、覚えない
+ * （住所の地点が道路の筆の上のとき、そのままの点が「直した場所」になり、次からは住所検索をせずにその点が出ていた）
+ */
+export const unmovedPlace = (from: { lat: number; lng: number }, to: { lat: number; lng: number }): boolean => metersBetween(from, to) <= UNMOVED_M;
 
 /**
  * 地図で選んだ地点（point。町は国土地理院の逆ジオコーダ）を、いま出している住所・地番（base）の「場所の直し」とするか。

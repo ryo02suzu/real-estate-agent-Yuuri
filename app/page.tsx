@@ -10,15 +10,16 @@ import { propertyIdOf } from "@/lib/property-id";
 import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, type AddressFix, type LookupResult } from "@/lib/roadmap";
 import { buildHash, pageUrl, readUrlState } from "@/lib/app/url";
 import { clearLotOk } from "@/lib/app/lot-ok";
-import { clearPlaces, fixBaseOf, forgetPlace, placeFix, placeKey, placeOf, recallOrSeed, rememberPlace } from "@/lib/app/picked-places";
+import { clearPlaces, fixBaseOf, forgetPlace, keepablePoint, placeFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
 
 /**
  * literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し。スマホで「直した住所で探す」に使う）。
  * place：地図で選んだ場所を覚えた（saved。入れた住所・地番 q の場所として）か、覚えた場所で出した（recalled）。画面の一言に使う。
+ *        prev は、覚える前に q の場所として覚えていた場所（直した場所をもう一度動かしたとき。「取り消す」で、そこへ戻す）。
  * fix：入れた住所・地番 q の場所を、地図で選び直して出している（address は、物件の住所として残している、見つかった住所）。
  *      端末に保存できなくても付く（place は保存できたときだけ）
  */
-type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: { q: string; at: number; kind: "saved" | "recalled" }; fix?: { q: string; address?: string } };
+type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: { q: string; at: number; kind: "saved" | "recalled"; prev?: PickedPlace }; fix?: { q: string; address?: string } };
 
 /** 開いた行（履歴・お気に入り・比較）が持っている直した場所と、その行の日時 */
 type SeedPlace = NonNullable<HistoryItem["place"]> & { at: number };
@@ -87,9 +88,11 @@ export default function Home() {
       // 画面の一言：覚えた場所で出した・この場所を覚えた（端末に保存できたときだけ）
       let place: Shown["place"];
       if (saved) place = { q: saved.q, at: saved.at, kind: "recalled" };
-      else if ("ll" in target && fix) {
+      // 道路・水路（地番の無い筆）の上の地点は覚えない（keepablePoint）
+      else if ("ll" in target && fix && looked.status === "ok" && keepablePoint(looked)) {
+        const prev = recallPlace(fix.q);
         const item = rememberPlace(fix.q, target.ll[0], target.ll[1], Date.now(), fix.address);
-        if (item) place = { q: item.q, at: item.at, kind: "saved" };
+        if (item) place = { q: item.q, at: item.at, kind: "saved", ...(prev ? { prev } : {}) };
       }
       setInput("q" in target ? target.q : query);
       setShown({ query, result, ...(literal ? { literal } : {}), ...(place ? { place } : {}), ...(kept ? { fix: kept } : {}) });
@@ -105,8 +108,8 @@ export default function Home() {
             ...("ll" in target && !filed ? { ll: target.ll } : {}),
             // 同じ物件の見分け（信頼できる識別情報があるときだけ。lib/property-id.ts）
             ...(result.status === "ok" ? { pid: propertyIdOf(query, result) } : {}),
-            // 直した場所は行にも持たせる（覚えた場所が端末から消えても、行を開けば直した場所が出る）
-            ...(result.status === "ok" && placeOf(query, result) ? { place: placeOf(query, result) } : {}),
+            // 直した場所は行にも持たせる（覚えた場所が端末から消えても、行を開けば直した場所が出る）。覚えなかった地点（道路の筆の上）は持たせない
+            ...(place && result.status === "ok" && placeOf(query, result) ? { place: placeOf(query, result) } : {}),
           }),
         );
       }
@@ -156,6 +159,13 @@ export default function Home() {
       const cur = shownRef.current;
       if (place.kind === "recalled") void run({ q: place.q }, false);
       else {
+        // 直す前に覚えていた場所があれば、そこへ戻す（直した場所をうっかりもう一度動かしたとき、「取り消す」で全部を忘れない）。
+        // 入れた住所・地番の物件として出していたら、前の場所で出し直す
+        const prev = place.prev && rememberPlace(place.prev.q, place.prev.lat, place.prev.lng, place.prev.at, place.prev.address);
+        if (prev && cur?.place === place && cur.fix) {
+          void run({ q: place.q }, false);
+          return;
+        }
         // 履歴の行に持たせた直した場所も外す（行は残る。開くと住所・地番で探す。「住所で探し直す」のほうは、探し直した結果で行が書き換わる）
         setHistory(dropHistoryPlace(history, (a) => placeKey(a) === placeKey(place.q)));
         if (cur?.place === place && (cur.result.status === "ok" || cur.result.status === "unsupported")) void run({ ll: [cur.result.lat, cur.result.lng], plain: true }, false);
