@@ -7,7 +7,8 @@ import { MobileApp } from "@/components/app/mobile-app";
 import { loadFavorites, type FavoriteItem } from "@/lib/favorites";
 import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory, restoreHistory, type HistoryItem } from "@/lib/history";
 import { propertyIdOf } from "@/lib/property-id";
-import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, type AddressFix, type LookupResult } from "@/lib/roadmap";
+import { GeocoderUnavailable, lookup, lookupPoint, pastedAddress, ReverseGeocoderUnavailable, type AddressFix, type LookupResult } from "@/lib/roadmap";
+import { netErrorOf } from "@/lib/net";
 import { buildHash, pageUrl, readUrlState } from "@/lib/app/url";
 import { clearLotOk } from "@/lib/app/lot-ok";
 import { clearPlaces, fixBaseOf, forgetPlace, keepablePoint, placeFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
@@ -146,10 +147,16 @@ export default function Home() {
     } catch (e) {
       // 新しい検索に置き換わった検索の失敗（止めた）は出さない
       if (stale()) return;
+      // 国土地理院が失敗を返したときは、利用者の通信のせいにしない。地図で選んでも調べられないときは、地図を勧めない
+      const map = "q" in target ? "地図で場所を選んで調べることもできます。" : "";
       setError(
-        e instanceof GeocoderUnavailable
-          ? "住所検索（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。地図で場所を選んで調べることはできます。"
-          : "通信に失敗しました。電波の良い場所でもう一度お試しください。",
+        e instanceof ReverseGeocoderUnavailable
+          ? "市区町村の判定（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。"
+          : e instanceof GeocoderUnavailable
+            ? "住所検索（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。地図で場所を選んで調べることはできます。"
+            : netErrorOf(e)?.kind === "offline"
+              ? "オフラインです。つながってから、もう一度調べてください。"
+              : `通信できませんでした。接続を確かめて、もう一度調べてください。${map}`,
       );
     } finally {
       if (!stale()) setLoading(false);

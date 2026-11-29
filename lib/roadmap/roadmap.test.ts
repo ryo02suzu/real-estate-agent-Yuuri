@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GSI_CODES from "./data/gsi-muni-codes.json";
-import { GeocoderUnavailable, MUNICIPALITIES, buildLinks, findMunicipality, lookup, lookupPoint, muniFromAddress, muniName, resolveContact } from "./index";
+import { GeocoderUnavailable, MUNICIPALITIES, buildLinks, findMunicipality, lookup, lookupPoint, muniFromAddress, muniName, resolveContact, ReverseGeocoderUnavailable } from "./index";
+import { NetError } from "../net";
 import { ALL_MUNICIPALITIES } from "./municipalities";
 
 // 熊谷市役所（宮町二丁目47）の国土地理院の座標
@@ -1299,9 +1300,17 @@ describe("lookup", () => {
     expect(r.status === "ok" && r.approximate).toBe(true);
   });
 
-  it("API がエラーなら例外を投げる", async () => {
+  it("住所検索が失敗を返したら（503 など）、国土地理院がつながりにくいことにする（利用者の通信のせいにしない）。通信の失敗とは分ける", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503 })));
-    await expect(lookup("埼玉県熊谷市")).rejects.toThrow("503");
+    const e = await lookup("埼玉県熊谷市").catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(GeocoderUnavailable);
+    expect(e).not.toBeInstanceOf(ReverseGeocoderUnavailable);
+    // 通信の失敗（応答なし）は、国土地理院のせいにしない
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    const n = await lookup("埼玉県熊谷市").catch((x: unknown) => x);
+    expect(n).toBeInstanceOf(NetError);
+    expect(n).toMatchObject({ kind: "noanswer", source: "国土地理院" });
+    expect(n).not.toBeInstanceOf(GeocoderUnavailable);
   });
 
   it("逆ジオコーダだけが応答しない（障害）ときは、住所検索で見つかった住所の市区町村・町名で続ける", async () => {
@@ -1328,7 +1337,8 @@ describe("lookup", () => {
           : { ok: false, status: 504 },
       ),
     );
-    await expect(lookup("埼玉県")).rejects.toThrow("504");
+    // 逆ジオコーダが失敗を返した（504）：地図で選んでも調べられないので、住所検索とは分ける
+    await expect(lookup("埼玉県")).rejects.toBeInstanceOf(ReverseGeocoderUnavailable);
   });
 
   it("住所の市区町村コードと町名（逆ジオコーダの代わり）：政令市は区まで・郡の名前は外す・名前に郡の字がある市はそのまま", () => {

@@ -9,7 +9,7 @@ import { loadParcelIndex, type ParcelIndex } from "./parcel-index";
 import { pmtilesParcelSource } from "./parcel-tiles";
 
 export * from "./municipalities";
-export { geocode, geocodeCandidates, GeocoderUnavailable, isApproximate, needsChoice, pastedAddress, reverseGeocode, type GeocodeResult } from "./geocode";
+export { geocode, geocodeCandidates, GeocoderUnavailable, isApproximate, ReverseGeocoderUnavailable, needsChoice, pastedAddress, reverseGeocode, type GeocodeResult } from "./geocode";
 export { toWebMercator } from "./vendors";
 export { changedMarks, type AddressFix, type AddressMiss } from "./address-fix";
 
