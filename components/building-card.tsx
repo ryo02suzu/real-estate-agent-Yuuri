@@ -32,27 +32,27 @@ export function useBuilding(result: Ok, parcels: ParcelInfo): BuildingState {
   const parcel = parcels.status === "ok" ? parcels.parcel : undefined;
   const ready = parcels.status !== "loading";
   const key = useReadKey("building", `${result.lat},${result.lng}`);
-  const [tiles, setTiles] = useState<{ key: string; value: (Building[] | null)[] } | { key: string; error?: NetError }>();
+  // 読んだタイル（読めなかったときは、そのまま画面の「読み込めず」の値）
+  const [state, setState] = useState<{ key: string; value: { status: "ok"; tiles: (Building[] | null)[] } | Extract<BuildingState, { status: "error" }> }>();
   useEffect(() => {
     if (!covered) return;
     let alive = true;
     buildingTiles(result.lat, result.lng, pmtilesBuildingSource)
-      .then((value) => alive && setTiles({ key, value }))
-      .catch((e) => alive && setTiles({ key, error: netErrorOf(e) }));
+      .then((tiles) => alive && setState({ key, value: { status: "ok", tiles } }))
+      .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
     };
     // key に地点と読み直しの回数が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, covered]);
-  const got = tiles?.key === key ? tiles : undefined;
+  const got = state?.key === key ? state.value : LOADING;
   // 読めなかったら筆を待たずに「読み込めず」。読めたら、筆が分かってから選ぶ（筆を読めなかった・無いときは地点だけで）
   const value = useMemo((): BuildingState => {
-    if (!got) return LOADING;
-    if (!("value" in got)) return { status: "error", error: got.error };
+    if (got.status !== "ok") return got;
     if (!ready) return LOADING;
     const polygons = parcel?.pieces.flatMap((p) => p.polygons);
-    const r = buildingPick(result.lat, result.lng, got.value, polygons);
+    const r = buildingPick(result.lat, result.lng, got.tiles, polygons);
     return r ? { status: "ok", result: r, onParcel: !!polygons } : NONE;
   }, [got, ready, parcel, result.lat, result.lng]);
   const read = useReadState("building", key, covered ? value : NONE);
