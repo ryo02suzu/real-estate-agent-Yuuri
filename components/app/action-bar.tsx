@@ -19,9 +19,21 @@ export type BarAction = {
   href?: string;
   /** 押した状態（★など） */
   pressed?: boolean;
-  /** 読み上げ用の名前（label が空のとき。主役は、label を短くしたときの全体の名前：「さいたま市の道路種別の図を開く（新しいタブ）」） */
+  /**
+   * 読み上げ用の名前（label が空のとき。主役は、label を短くしたときの全体の名前：「道路種別の図を開く（さいたま市・新しいタブ）」）。
+   * 見えている字（label）から始める（見えている字で呼べるように。WCAG 2.5.3）。始まっていなければ spokenName が label を前に足す
+   */
   title?: string;
 };
+
+/**
+ * 主役の読み上げの名前。見えている字で始まるようにする（前は「種別・幅員を記録」が「道路の確認を記録」、「都市計画の詳細」が
+ * 「都市計画のくわしい話を開く」と読まれ、見えている字で呼んでも見つからなかった）
+ */
+export function spokenName(p: BarAction): string | undefined {
+  if (!p.title || !p.label || p.title.startsWith(p.label)) return p.title;
+  return `${p.label}（${p.title}）`;
+}
 
 export function ActionBar({ primary, secondary = [], hidden = false, dim = false }: { primary?: BarAction; secondary?: BarAction[]; hidden?: boolean; dim?: boolean }) {
   if (!primary && secondary.length === 0) return null;
@@ -46,11 +58,11 @@ export function ActionBar({ primary, secondary = [], hidden = false, dim = false
         <div className="mx-[14px] mb-[10px] flex items-center gap-[6px] rounded-full p-[5px]" style={DARK_GLASS}>
           {primary &&
             (primary.href ? (
-              <a href={primary.href} target="_blank" rel="noreferrer" onClick={primary.onClick} aria-label={primary.title} className={primaryCls} style={{ fontSize: 15 }}>
+              <a href={primary.href} target="_blank" rel="noreferrer" onClick={primary.onClick} aria-label={spokenName(primary)} className={primaryCls} style={{ fontSize: 15 }}>
                 {body(primary, <ExternalLink size={15} strokeWidth={2} absoluteStrokeWidth className="shrink-0 opacity-75" />)}
               </a>
             ) : (
-              <button onClick={primary.onClick} aria-label={primary.title} className={primaryCls} style={{ fontSize: 15 }}>
+              <button onClick={primary.onClick} aria-label={spokenName(primary)} className={primaryCls} style={{ fontSize: 15 }}>
                 {body(primary, <ChevronRight size={17} strokeWidth={2} absoluteStrokeWidth className="shrink-0 opacity-75" />)}
               </button>
             ))}

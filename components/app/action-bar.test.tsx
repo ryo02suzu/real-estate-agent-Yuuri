@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ActionBar } from "./action-bar";
+import { ActionBar, spokenName } from "./action-bar";
 
 const primary = { label: "レポートを作成", onClick: () => {} };
 const secondary = [
@@ -42,5 +42,16 @@ describe("物件の下の操作バー（components/app/action-bar.tsx）", () =>
     expect(rule![1]).toContain("visibility: hidden");
     expect(rule![1]).toContain("pointer-events: none");
     expect(css).toMatch(/\.action-bar\[data-hidden="1"\] > \* \{\s*pointer-events: none;/);
+  });
+
+  it("主役の読み上げの名前は、見えている字で始まる（始まっていなければ見えている字を前に足す。WCAG 2.5.3）", () => {
+    expect(spokenName({ label: "種別・幅員を記録", title: "種別・幅員を記録（道路の確認の記録を開く）" })).toBe("種別・幅員を記録（道路の確認の記録を開く）");
+    // 前は「道路の確認を記録」「都市計画のくわしい話を開く」で、見えている字が名前に無かった
+    expect(spokenName({ label: "種別・幅員を記録", title: "道路の確認を記録" })).toBe("種別・幅員を記録（道路の確認を記録）");
+    expect(spokenName({ label: "都市計画の詳細", title: "都市計画のくわしい話を開く" })).toBe("都市計画の詳細（都市計画のくわしい話を開く）");
+    expect(spokenName({ label: "レポートを作成" })).toBeUndefined();
+    expect(spokenName({ label: "", title: "お気に入りに保存" })).toBe("お気に入りに保存");
+    const html = renderToStaticMarkup(<ActionBar primary={{ label: "道路種別の図", title: "道路種別の図を開く（さいたま市・新しいタブ）", href: "https://example.lg.jp/" }} />);
+    expect(html).toContain('aria-label="道路種別の図を開く（さいたま市・新しいタブ）"');
   });
 });

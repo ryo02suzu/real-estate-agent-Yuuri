@@ -2154,7 +2154,7 @@ function PropertyView({
         if (roadVisit && !records.items.road?.kind?.done)
           return {
             label: "種別・幅員を記録",
-            title: "道路の確認を記録",
+            title: "種別・幅員を記録（道路の確認の記録を開く）",
             icon: icon(Pencil),
             onClick: () => setRecordTopic("road"),
           };
@@ -2162,7 +2162,7 @@ function PropertyView({
         return link && !offline
           ? {
               label: "道路種別の図",
-              title: `${m.name}の道路種別の図を開く（新しいタブ）`,
+              title: `道路種別の図を開く（${m.name}・新しいタブ）`,
               icon: icon(Route),
               href: link.url,
               onClick: () => noteMapOpen(pid, link, roadMapKind(link, offline)),
@@ -2177,7 +2177,7 @@ function PropertyView({
         return data.zoning.status === "ok"
           ? {
               label: "都市計画の詳細",
-              title: "都市計画のくわしい話を開く",
+              title: "都市計画の詳細を開く（都市計画のくわしい話）",
               icon: icon(Landmark),
               onClick: () => setDetail({ kind: "zoning" }),
             }
@@ -2197,7 +2197,7 @@ function PropertyView({
             : { url: `https://disaportal.gsi.go.jp/maps/?ll=${result.lat.toFixed(6)},${result.lng.toFixed(6)}&z=16&base=pale&vs=c1j0l0u0t0h0z0`, label: KASANERU_NAME };
         return {
           label: "ハザードマップ",
-          title: `${m.name}のハザードマップを開く（新しいタブ）`,
+          title: `ハザードマップを開く（${m.name}・新しいタブ）`,
           icon: icon(Waves),
           href: map.url,
           // 開いたことを覚える（ハザードの記録の方法の初めの値「公式サイト」。lib/app/map-visit.ts）
