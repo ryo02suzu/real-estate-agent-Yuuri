@@ -7,7 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { half } from "@/lib/app/doc";
 import { TRIAGE_NOTE, triageLines, type Action, type Triage } from "@/lib/app/triage";
-import { checklistKey, loadDone, toggleDone } from "@/lib/checklist";
+import { autoMark, checklistKey, loadMarks, toggleMarks, type Marks } from "@/lib/checklist";
 import type { LookupResult } from "@/lib/roadmap";
 import { placeSuffix } from "@/lib/roadmap/geocode";
 import { CopyIcon, ExternalIcon } from "./icons";
@@ -32,12 +32,17 @@ export function TriageSheet({ result, triage, open, onClose }: { result: Ok; tri
   );
 }
 
-/** 済んだやることの印（端末に保存）。物件（地点）ごと */
-export function useChecklist(result: Ok): { done: Set<string>; toggle: (id: string) => void } {
+/**
+ * 済んだやることの印（端末に保存）。物件（地点）ごと。toggle は人が付け外し、mark は MICHILU が付け外す（道路種別と幅員の答えが
+ * そろったとき・答えを全部消したとき。人が付けた印は外さない。auto：MICHILU が付けた印、off：人が外した印。lib/checklist.ts）
+ */
+export type Checklist = { done: Set<string>; toggle: (id: string) => void; auto: ReadonlySet<string>; off: ReadonlySet<string>; mark: (id: string, on: boolean) => void };
+
+export function useChecklist(result: Ok): Checklist {
   const key = checklistKey(result.lat, result.lng);
-  const [state, setState] = useState<{ key: string; done: Set<string> }>();
-  const done = state?.key === key ? state.done : loadDone(key);
-  return { done, toggle: (id) => setState({ key, done: toggleDone(key, id) }) };
+  const [state, setState] = useState<{ key: string; marks: Marks }>();
+  const marks = state?.key === key ? state.marks : loadMarks(key);
+  return { done: marks.done, auto: marks.auto, off: marks.off, toggle: (id) => setState({ key, marks: toggleMarks(key, id) }), mark: (id, on) => setState({ key, marks: autoMark(key, id, on) }) };
 }
 
 /** 中身（シートの中・/check ページから使う） */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, actionToTick, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideNote, sideValue, sourceFor, withUnit } from "./todo";
+import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideNote, sideValue, sourceFor, tickChange, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
@@ -118,10 +118,15 @@ describe("確認の記録のシートの答えの札（R4）", () => {
     expect(answerPatch(undefined, flood, "区域外", { action: "hazard", visits, where: hazardWhere, city: "さいたま市" })).toEqual({ done: true, method: "公式サイト", source: hazardWhere, note: "区域外" });
   });
 
-  it("前に選んだ方法・書いた出典はそのまま。空の答えはその答えだけ消す（確認済みはそのまま）", () => {
+  it("前に選んだ方法・書いた出典はそのまま。空の答えはその答えだけ消し、答えが残らなければ確認済みも外す", () => {
     const prev = { done: true, method: "窓口" as const, source: "建築指導課 窓口", note: "42条2項" };
     expect(answerPatch(prev, kind, "42条1項5号（位置指定）", { action: "road", visits: { road: { label: "地図" } } })).toEqual({ done: true, method: "窓口", source: "建築指導課 窓口", note: "42条1項5号（位置指定）" });
-    expect(answerPatch(prev, kind, "", { action: "road" })).toEqual({ done: true, method: "窓口", source: "建築指導課 窓口", note: undefined });
+    // 札をもう一度押して答えを消した：前は「確認済み」が残り「あなたの確認：道路種別 確認済み」と出ていた
+    expect(answerPatch(prev, kind, "", { action: "road" })).toEqual({ done: false, method: "窓口", source: "建築指導課 窓口", note: undefined });
+    // ほかの道路の答えが残るとき（方角ごとの答え）・ほかのやることの見出しの答えが残るときは確認済みのまま
+    expect(answerPatch({ done: true, note: "北側 4m／東側 6m" }, width, "", { action: "road", side: "東側" })).toMatchObject({ done: true, note: "北側 4m" });
+    const morido = fieldsOf("law", "kuiki")[0].field;
+    expect(answerPatch({ done: true, note: "砂防・急傾斜地などの区域：区域内／盛土規制法の区域：区域外" }, morido, "", { action: "morido" })).toMatchObject({ done: true, note: "砂防・急傾斜地などの区域：区域内" });
   });
 
   it("盛土・砂防のように 1 つの確認事項に 2 つ以上書く所は、見出しごと。確認事項の欄の一覧", () => {
@@ -131,16 +136,53 @@ describe("確認の記録のシートの答えの札（R4）", () => {
     expect(answerPatch({ note: "砂防・急傾斜地などの区域：区域内" }, morido, "区域外", { action: "morido" }).note).toBe("砂防・急傾斜地などの区域：区域内／盛土規制法の区域：区域外");
   });
 
-  it("道路種別と幅員が確認済みになったら、次にやること「前面道路の種別と幅員を確かめる」を済みにする（済みなら何もしない。やることが無い物件も）", () => {
+  describe("次にやること「前面道路の種別と幅員を確かめる」の済みの印（tickChange）", () => {
     const at = 1;
-    const both = { key: "k", label: "", updatedAt: at, items: { road: { kind: { done: true, at }, width: { done: true, at } } } };
-    const one = { ...both, items: { road: { kind: { done: true, at } } } };
+    type Items = Record<string, { done: boolean; note?: string; at: number }>;
+    const recs = (road: Items) => ({ key: "k", label: "", updatedAt: at, items: { road } });
+    const none = { done: new Set<string>(), auto: new Set<string>(), off: new Set<string>() };
     const actions = [{ id: "road" }, { id: "touki" }];
-    expect(actionToTick(both, "road", new Set(), actions)).toBe("road");
-    expect(actionToTick(one, "road", new Set(), actions)).toBeUndefined();
-    expect(actionToTick(both, "road", new Set(["road"]), actions)).toBeUndefined();
-    expect(actionToTick(both, "road", new Set(), [{ id: "touki" }])).toBeUndefined();
-    expect(actionToTick(both, "zoning", new Set(), actions)).toBeUndefined();
+    const kindOnly = recs({ kind: { done: true, note: "42条2項", at } });
+    const both = recs({ kind: { done: true, note: "42条2項", at }, width: { done: true, note: "4m", at } });
+
+    it("道路種別と幅員の答えがそろったときに済みにする（そろったのが書く前なら何もしない。やることが無い物件・ほかの項目も何もしない）", () => {
+      expect(tickChange(kindOnly, both, "road", "width", none, actions)).toEqual({ id: "road", on: true });
+      expect(tickChange(both, both, "road", "width", none, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, both, "road", "width", none, [{ id: "touki" }])).toBeUndefined();
+      expect(tickChange(kindOnly, both, "zoning", "width", none, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, both, "road", "setback", none, actions)).toBeUndefined();
+      // 済みなら何もしない
+      expect(tickChange(kindOnly, both, "road", "width", { ...none, done: new Set(["road"]) }, actions)).toBeUndefined();
+    });
+
+    it("答えの無い丸だけでは済みにしない（前は幅員の丸を押しただけで済みになった）", () => {
+      const circle = recs({ kind: { done: true, note: "42条2項", at }, width: { done: true, at } });
+      expect(tickChange(kindOnly, circle, "road", "width", none, actions)).toBeUndefined();
+      // メモに先に書いてから丸を付けたとき（人が外していなければ）は済みにする
+      const memo = recs({ kind: { done: true, note: "42条2項", at }, width: { done: false, note: "3.6m", at } });
+      expect(tickChange(memo, both, "road", "width", none, actions)).toEqual({ id: "road", on: true });
+    });
+
+    it("人が済みを外したあとは、答えが空から入ったときだけ付け直す（メモを書き足す・丸を付け直すだけでは付けない）", () => {
+      const off = { ...none, off: new Set(["road"]) };
+      // 前は外したあと、メモを 1 字書くと付け直していた
+      expect(tickChange(both, recs({ kind: { done: true, note: "42条2項。", at }, width: { done: true, note: "4m", at } }), "road", "kind", off, actions)).toBeUndefined();
+      const unticked = recs({ kind: { done: false, note: "42条2項", at }, width: { done: true, note: "4m", at } });
+      expect(tickChange(unticked, both, "road", "kind", off, actions)).toBeUndefined();
+      // 答えを消してから入れ直した（空 → 答え）ときは付け直す
+      expect(tickChange(recs({ width: { done: true, note: "4m", at } }), both, "road", "kind", off, actions)).toEqual({ id: "road", on: true });
+    });
+
+    it("答えを全部消したら、MICHILU が付けた済みだけを外す（人が付けた済みは外さない。答えが 1 つ残るうちは外さない）", () => {
+      const auto = { done: new Set(["road"]), auto: new Set(["road"]), off: new Set<string>() };
+      const hand = { done: new Set(["road"]), auto: new Set<string>(), off: new Set<string>() };
+      const gone = recs({});
+      expect(tickChange(kindOnly, gone, "road", "kind", auto, actions)).toEqual({ id: "road", on: false });
+      expect(tickChange(both, kindOnly, "road", "width", auto, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, gone, "road", "kind", hand, actions)).toBeUndefined();
+      // 丸を外しても、答え（メモ）が残っていれば外さない
+      expect(tickChange(kindOnly, recs({ kind: { done: false, note: "42条2項", at } }), "road", "kind", auto, actions)).toBeUndefined();
+    });
   });
 });
 

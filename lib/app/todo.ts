@@ -270,8 +270,8 @@ export function sourceFor(method: Method | undefined, o: { action: string; where
 }
 
 /**
- * 確認の記録の項目と、それを確かめる次にやること（R4）。subs の確認事項が全部「確認済み」になったら、やることを済みにする
- * （前は記録しても次にやることが済みにならず、進み具合が 0 のままだった）。記録を外しても、済みは外さない（人が付けた印かもしれない）
+ * 確認の記録の項目と、それを確かめる次にやること（R4）。subs の確認事項が全部「答えのある確認済み」になったら、やることを済みにする
+ * （前は記録しても次にやることが済みにならず、進み具合が 0 のままだった）。付け外しの決まりは tickChange
  */
 export const ACTION_OF_TOPIC: Partial<Record<RecordTopic, { action: string; subs: string[] }>> = { road: { action: "road", subs: ["kind", "width"] } };
 
@@ -292,14 +292,45 @@ export function answerPatch(
 ): { done: boolean; method?: Method; source?: string; note?: string } {
   const v = withUnit(f, value);
   const note = o.side ? sideNote(prev?.note, o.side, v) : mergeNote(prev?.note, f, v);
-  if (!v) return { done: !!prev?.done, method: prev?.method, source: prev?.source, note };
+  // 答えを消したら、答えが残っているときだけ確認済みのまま（前は札をもう一度押して答えを消しても「確認済み」が残り、
+  // 「あなたの確認：道路種別 確認済み」と出ていた。やることのシートの「確かめた結果」と同じ決まり）
+  if (!v) return { done: !!prev?.done && !!note, method: prev?.method, source: prev?.source, note };
   const method = prev?.method ?? defaultMethod(o.action, o.visits);
   return { done: true, method, source: prev?.source || sourceFor(method, { action: o.action, where: o.where, visits: o.visits, city: o.city }), note };
 }
 
-/** 項目の確認事項が全部確認済みになり、まだ済みでない次にやることがあれば、その id（R4。無ければ undefined） */
-export function actionToTick(records: PropertyRecords, topic: RecordTopic, done: ReadonlySet<string>, actions: readonly { id: string }[]): string | undefined {
+type Sub = { done?: boolean; note?: string } | undefined;
+/** 答えのある確認事項（メモに答え。札・数字・自由に書いた字） */
+const hasAnswer = (r: Sub) => !!r?.note?.trim();
+/** 答えのある確認済み */
+const answered = (r: Sub) => !!r?.done && hasAnswer(r);
+
+/**
+ * 確認の記録を 1 つ書いた・消したあと、次にやることの済みの印をどう変えるか（R4。無ければ undefined）。before・after は書く前と後の記録。
+ * - 済みにする：書いた確認事項で、項目の確認事項（道路種別・幅員）が全部「答えのある確認済み」になったとき（書く前はそろっていなかった）。
+ *   答えの無い丸を付けただけ・答えのそろったあとのメモの書き足しでは付けない。人が済みを外したあと（off）は、書いた確認事項の答えが
+ *   空から入ったときだけ付け直す
+ * - 済みを外す：答えを全部消したとき（道路種別も幅員も答えが無くなった）。MICHILU が付けた済み（auto）だけで、人が付けた済みは外さない
+ * 前は答えの無い丸だけで済みにし、人が外したあともメモを 1 字書くと付け直し、記録を消しても済みのままだった
+ */
+export function tickChange(
+  before: PropertyRecords,
+  after: PropertyRecords,
+  topic: RecordTopic,
+  sub: string,
+  list: { done: ReadonlySet<string>; auto: ReadonlySet<string>; off: ReadonlySet<string> },
+  actions: readonly { id: string }[],
+): { id: string; on: boolean } | undefined {
   const link = ACTION_OF_TOPIC[topic];
-  if (!link || done.has(link.action) || !actions.some((a) => a.id === link.action)) return undefined;
-  return link.subs.every((sub) => records.items[topic]?.[sub]?.done) ? link.action : undefined;
+  if (!link || !link.subs.includes(sub) || !actions.some((a) => a.id === link.action)) return undefined;
+  const b = before.items[topic] ?? {};
+  const a = after.items[topic] ?? {};
+  if (!list.done.has(link.action)) {
+    const all = (x: Record<string, Sub>) => link.subs.every((s) => answered(x[s]));
+    if (all(b) || !all(a)) return undefined;
+    if (list.off.has(link.action) && hasAnswer(b[sub])) return undefined;
+    return { id: link.action, on: true };
+  }
+  if (!list.auto.has(link.action)) return undefined;
+  return link.subs.some((s) => hasAnswer(b[s])) && !link.subs.some((s) => hasAnswer(a[s])) ? { id: link.action, on: false } : undefined;
 }

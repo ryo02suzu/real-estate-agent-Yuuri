@@ -6,7 +6,7 @@
 import { Check, ChevronDown, ExternalLink, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
-import { actionToTick, answerPatch, fieldsOf, fieldValue, sideValue, type ResultField } from "@/lib/app/todo";
+import { answerPatch, fieldsOf, fieldValue, sideValue, tickChange, type ResultField } from "@/lib/app/todo";
 import type { Action } from "@/lib/app/triage";
 import { parsePhones } from "@/lib/phone";
 import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
@@ -16,6 +16,7 @@ import { MapIcon } from "../icons";
 import { useMapHref } from "../result-view";
 import { RetryButton } from "../retry-button";
 import { Sheet } from "../sheet";
+import type { Checklist } from "../triage-sheet";
 import { StatusChip } from "./research";
 import type { TopicStatus } from "./status";
 import { Answer } from "./todo-sheet";
@@ -72,8 +73,8 @@ export function RecordSheet({
   hints?: Record<string, string>;
   /** 次にやること（答えの出典の窓口・済みにするやること） */
   actions?: Action[];
-  /** 次にやることの済んだ印（道路種別と幅員がそろったら「前面道路の種別と幅員を確かめる」を済みにする。R4） */
-  checklist?: { done: Set<string>; toggle: (id: string) => void };
+  /** 次にやることの済んだ印（道路種別と幅員の答えがそろったら「前面道路の種別と幅員を確かめる」を済みにする。R4。lib/app/todo.ts の tickChange） */
+  checklist?: Checklist;
   /** 物件が接する道路の方角（「北側」など。lib/app/todo.ts の roadSides）。2 つ以上なら、道路種別・幅員を方角ごとに書ける（R6） */
   sides?: string[];
   onClose: () => void;
@@ -82,8 +83,8 @@ export function RecordSheet({
   // 開いている確認事項（方法・出典・メモの欄）
   const [openSub, setOpenSub] = useState<string | null>(null);
   const [saved, setSaved] = useState<"ok" | "fail" | null>(null);
-  // 記録で済みにした次にやること（シートを閉じるまで知らせる）
-  const [ticked, setTicked] = useState<string | null>(null);
+  // 記録で済みにした・済みを外した次にやること（シートを閉じるまで知らせる）
+  const [ticked, setTicked] = useState<{ title: string; on: boolean } | null>(null);
   // この物件の公式の地図を開いたか（答えの札を押したときの方法の初めの値。lib/app/map-visit.ts）。道路の答えには道路種別の図だけ、
   // ハザードの答えにはハザードマップだけを使う（lib/app/todo.ts の MapVisits）
   const visits = { road: useMapOpened(pid, ["road"]), hazard: useMapOpened(pid, ["hazard"]) };
@@ -91,17 +92,20 @@ export function RecordSheet({
   const item = RECORD_ITEMS[topic];
   const recs = records.items[topic] ?? {};
   const done = item.subs.filter((s) => recs[s.id]?.done).length;
+  // 道路種別と幅員の答えがそろったら次にやることを済みにし、答えを全部消したら MICHILU が付けた済みだけを外す（R4。決まりは tickChange）
+  const tick = (sub: string, after: PropertyRecords) => {
+    const change = checklist && actions ? tickChange(records, after, topic, sub, checklist, actions) : undefined;
+    if (!change) return;
+    checklist!.mark(change.id, change.on);
+    const title = actions!.find((a) => a.id === change.id)?.title;
+    if (title) setTicked({ title, on: change.on });
+  };
   const write = (sub: string, patch: Partial<Omit<SubRecord, "at">>) => {
     const cur = recs[sub];
     const r = writeRecord(pid, label, topic, sub, { done: cur?.done ?? false, method: cur?.method, source: cur?.source, note: cur?.note, ...patch });
     onChange(r.records);
     setSaved(r.saved ? "ok" : "fail");
-    // 道路種別と幅員がどちらも確認済みになったら、次にやることを済みにする（外しても済みは外さない。R4）
-    const tick = r.saved && checklist && actions ? actionToTick(r.records, topic, checklist.done, actions) : undefined;
-    if (tick) {
-      checklist!.toggle(tick);
-      setTicked(actions!.find((a) => a.id === tick)?.title ?? null);
-    }
+    if (r.saved) tick(sub, r.records);
   };
   // 答えの札を押した（数字を書いて「記録」を押した）：答えをメモに入れて確認済みにする。方法・出典は黙って決めない（R5）
   const answer = (sub: string, action: string, f: ResultField, value: string, side: string | null) =>
@@ -114,6 +118,7 @@ export function RecordSheet({
     const r = removeRecord(pid, topic, sub);
     onChange(r.records);
     setSaved(r.saved ? "ok" : "fail");
+    if (r.saved) tick(sub, r.records);
     if (openSub === sub) setOpenSub(null);
   };
 
@@ -192,8 +197,8 @@ export function RecordSheet({
         })}
       </ul>
       {ticked && (
-        <p className="mt-2 text-[12.5px] font-semibold leading-[1.6]" style={{ color: STATUS.confirmed.color }}>
-          次にやること「{ticked}」を済みにしました。
+        <p className="mt-2 text-[12.5px] font-semibold leading-[1.6]" style={{ color: ticked.on ? STATUS.confirmed.color : undefined }}>
+          {ticked.on ? `次にやること「${ticked.title}」を済みにしました。` : `答えを消したので、次にやること「${ticked.title}」の済み（MICHILU が付けた印）を外しました。`}
         </p>
       )}
       <p className={`mt-2 text-[12px] leading-[1.6] ${saved === "fail" ? "text-[#c2561f]" : "text-muted"}`}>
