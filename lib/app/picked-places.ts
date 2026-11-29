@@ -6,10 +6,13 @@
 // 2026-11-28：住所が番地・号まで見つかっていて、地点だけが建物からずれているとき（前の道路の筆に乗る・街区の代表点）も、
 // 「場所を直す」で近くを選び直したら覚える。そのときは見つかった住所も一緒に覚え、物件の住所として出し続ける
 // （前は、選び直すと住所が町名までになり、同じ住所を調べるたびに道路の筆に戻っていた）。PC とスマホで同じ
+// 2026-11-29：選んだ地点が別の市区町村のとき・街区や番地の代表点から別の町や遠くを選んだときは、入れた住所・地番の場所として
+// 覚えない（別の物件のことがある。placeFix）。前に覚えたものは、そのまま
 import { matchedNumbers, placeSuffix } from "../roadmap/geocode";
 import type { LookupResult } from "../roadmap";
 import type { HistoryItem } from "../history";
 import { roadLikeLot } from "../roadmap/parcel";
+import { PREF_HEAD } from "../roadmap/dept";
 
 export type PickedPlace = {
   /** 入れた住所・地番（覚えたときの書き方。画面に出す） */
@@ -105,16 +108,21 @@ export function needsPick(result: LookupResult, query: string): boolean {
 /** 地図で選び直した地点を「同じ物件の場所の直し」とみなす距離（m）。これより遠くは、別の場所として調べる */
 export const FIX_RADIUS_M = 300;
 
+/** 市区町村（都道府県と名前。政令市は市。lib/roadmap/municipalities.ts の Municipality） */
+type Muni = { pref: string; name: string };
+
 /** 「場所の直し」の元：いま出している、入れた住所・地番 q の結果。ここから地図で選んだ地点を、q の場所として覚えるかを決める */
 export type FixBase = {
   q: string;
-  /** 場所が確かでない結果（needsPick）：どこを選んでも q の場所として覚える（181 のとおり） */
+  /** 場所が確かでない結果（needsPick）：場所を直す操作でなくても、同じ市区町村の地点を q の場所として覚える（181 のとおり。代表点は近くだけ） */
   loose: boolean;
   /** 見つかった住所（番地・号まで見つかったときだけ）。同じ町の近くを選んだら、物件の住所として残す */
   address?: string;
   /** 結果の地点と町（近さと、同じ町かを見る）。住所が見つからなかったときは無い */
   at?: { lat: number; lng: number; town: string };
-  /** 結果の地点が、物件の場所の手がかりにならない（町の中心・入れた町が見つからず別の町を出している）。遠くを選んでも q の物件として出す */
+  /** 結果の市区町村。住所が見つからなかったときは無い（入れた住所・地番に書いた市区町村と比べる） */
+  muni?: Muni;
+  /** 結果の地点が、物件の場所の手がかりにならない（町の中心・入れた町が見つからず別の町を出している）。同じ市区町村なら、遠くを選んでも q の物件として出す */
   vague?: true;
 };
 
@@ -126,12 +134,13 @@ export function fixBaseOf(query: string, result: LookupResult, place?: { q: stri
   if (result.status === "not_found") return placeKey(query) ? { q: query, loose: true } : undefined;
   if (result.status !== "ok") return undefined;
   const at = { lat: result.lat, lng: result.lng, town: result.town };
+  const muni = { pref: result.municipality.pref, name: result.municipality.name };
   // 前に選び直した場所を出しているとき：もう一度直せば、同じ住所・地番の場所として覚え直す
-  if (result.picked) return place ? { q: place.q, loose: false, ...(place.address ? { address: place.address } : {}), at } : undefined;
+  if (result.picked) return place ? { q: place.q, loose: false, ...(place.address ? { address: place.address } : {}), at, muni } : undefined;
   if (result.parcel || !placeKey(query)) return undefined;
   // 入れた町が見つからず別の町を出しているとき・町の中心のときは、住所として残さない
   const address = !result.miss && !result.approximate && matchedNumbers(result.matchedAddress).length > 0 ? result.matchedAddress : undefined;
-  return { q: query, loose: needsPick(result, query), ...(address ? { address } : {}), at, ...(result.miss || result.approximate ? { vague: true as const } : {}) };
+  return { q: query, loose: needsPick(result, query), ...(address ? { address } : {}), at, muni, ...(result.miss || result.approximate ? { vague: true as const } : {}) };
 }
 
 /** 2 地点の距離（m。近い 2 点なので平面で足りる） */
@@ -155,25 +164,56 @@ export const UNMOVED_M = 2;
  */
 export const unmovedPlace = (from: { lat: number; lng: number }, to: { lat: number; lng: number }): boolean => metersBetween(from, to) <= UNMOVED_M;
 
+const sameMuni = (a: Muni, b: Muni) => a.pref === b.pref && a.name === b.name;
+
 /**
- * 地図で選んだ地点（point。町は国土地理院の逆ジオコーダ）を、いま出している住所・地番（base）の「場所の直し」とするか。
- * 直しなら、覚える住所・地番 q と、物件の住所として残す住所（address）を返す。
- * gesture：場所を直す操作で選んだ（物件のピンを動かした・「場所を直す」を押してから選んだ・スマホの「場所を直す」の地図で選んだ）。
- * 住所の地点が道路らしい筆の上、というだけでは直しとしない（近くの別の建物を「ここで調べる」で見ただけで、その建物がこの住所の物件に
- * なってしまうため）。
- * 住所を残すのは、この操作で、同じ町の FIX_RADIUS_M 以内を選んだときだけ（地図のほかの所をクリックして調べるのは、隣の物件など
- * 別の土地のことがある。その土地に前の住所を付けない）。場所の確かな結果は、そのときだけ直しとする。
- * 場所が確かでない結果からは、どこを選んでも覚える（181 のとおり。住所は、上の条件のときだけ残す）。
- * apart：覚えるだけで、q の物件としては出さない（検索欄・履歴・URL は選んだ地点のもの）。街区・番地の代表点は、物件のおおよその
- * 場所は分かっているので、別の町や FIX_RADIUS_M より遠くを選んだら別の土地のことがある（900m 先の家が、入れた住所の行になっていた）。
- * 住所が見つからない・町の中心（手がかりが無い）から選んだ地点は、どこでも q の物件として出す
+ * 入れた住所・地番 q が、その市区町村の住所か（住所が見つからなかったときに、選んだ地点が同じ市区町村かを見る）。
+ * 都道府県（書いてあれば同じ都道府県）と郡のあとが、市区町村の名前で始まるとき（「千葉市中央区…」は東京都の「中央区」ではない）
  */
-export function placeFix(base: FixBase | undefined, point: { lat: number; lng: number; town: string }, gesture: boolean): { q: string; address?: string; apart?: true } | undefined {
+function namesMuni(q: string, m: Muni): boolean {
+  const key = (s: string) => placeKey(s).replace(/[ヶヵ]/g, "ケ");
+  let s = key(q).replace(/^地番:?/, "");
+  const pref = s.match(PREF_HEAD)?.[1];
+  if (pref) {
+    if (pref !== m.pref) return false;
+    s = s.slice(pref.length);
+  }
+  const name = key(m.name);
+  return s.startsWith(name) || s.replace(/^[^郡]{1,5}郡/, "").startsWith(name);
+}
+
+/**
+ * 地図で選んだ地点（point。町と市区町村は国土地理院の逆ジオコーダ）を、いま出している住所・地番（base）の「場所の直し」とするか。
+ * 直しなら、覚える住所・地番 q と、物件の住所として残す住所（address）を返す。直しでなければ undefined（別の地点として調べる：
+ * 検索欄・履歴・URL は選んだ地点のもの。入れた住所の場所として覚えない）。
+ * gesture：場所を直す操作で選んだ（物件のピンを動かした・「場所を直す」を押してから選んだ・スマホの「場所を直す」の地図で選んだ）。
+ * - 別の市区町村の地点は、直しとしない（別の物件。住所が見つからなかったときは、入れた住所・地番に書いた市区町村と比べる）
+ * - 場所の確かな住所（覚えた場所で出しているときも）は、場所を直す操作で、同じ町の FIX_RADIUS_M 以内を選んだときだけ
+ *   （住所の地点が道路らしい筆の上、というだけでは直しとしない。近くの別の建物を「ここで調べる」で見ただけで、その建物がこの住所の
+ *   物件になってしまう）
+ * - 街区・番地の代表点（番地の点が出ている、筆の見つからない地番も）は、同じ町の FIX_RADIUS_M 以内だけ（物件のおおよその場所は
+ *   分かっている。別の町・遠くは別の土地のことがある：900m 先の家・40km 先の別の区が、入れた住所の場所として覚えられていた）
+ * - 住所が見つからない・町の中心・別の町を出している結果（場所の手がかりが無い）からは、同じ市区町村ならどこを選んでも（181 のとおり。
+ *   町の広い所もあるので、距離では切らない）
+ * 住所を残すのは、場所を直す操作で、同じ町の FIX_RADIUS_M 以内を選んだときだけ（地図のほかの所をクリックして調べるのは、隣の物件など
+ * 別の土地のことがある。その土地に前の住所を付けない）
+ */
+export function placeFix(base: FixBase | undefined, point: { lat: number; lng: number; town: string; muni: Muni }, gesture: boolean): { q: string; address?: string } | undefined {
   if (!base) return undefined;
+  if (!(base.muni ? sameMuni(base.muni, point.muni) : namesMuni(base.q, point.muni))) return undefined;
   const near = !!base.at && base.at.town === point.town && metersBetween(base.at, point) <= FIX_RADIUS_M;
-  if (!base.loose && !(gesture && near)) return undefined;
-  const apart = !!base.at && !base.vague && !near;
-  return { q: base.q, ...(base.address && near && gesture ? { address: base.address } : {}), ...(apart ? { apart: true as const } : {}) };
+  if (base.loose ? !!base.at && !base.vague && !near : !(gesture && near)) return undefined;
+  return { q: base.q, ...(base.address && near && gesture ? { address: base.address } : {}) };
+}
+
+/**
+ * 地図で選んだ地点の結果（picked。lookupPoint の結果）が、選んだときに出していた結果（cur）の、入れた住所・地番の「場所の直し」か
+ * （app/page.tsx の run。fixBaseOf と placeFix）。cur.fix：覚えた場所・直した場所で出しているときの、その住所・地番と残した住所。
+ * 直しとするのは、物件の画面になる地点だけ（未対応の地点を、この住所・地番の場所として覚えない）
+ */
+export function pickFix(cur: { query: string; result: LookupResult; fix?: { q: string; address?: string } } | null | undefined, picked: LookupResult, gesture: boolean): { q: string; address?: string } | undefined {
+  if (!cur || picked.status !== "ok") return undefined;
+  return placeFix(fixBaseOf(cur.query, cur.result, cur.fix), { lat: picked.lat, lng: picked.lng, town: picked.town, muni: picked.municipality }, gesture);
 }
 
 /**

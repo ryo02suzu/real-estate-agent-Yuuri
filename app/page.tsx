@@ -12,7 +12,7 @@ import { netErrorOf } from "@/lib/net";
 import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
 import { clearLotOk } from "@/lib/app/lot-ok";
-import { clearPlaces, fixBaseOf, forgetPlace, keepablePoint, placeFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
+import { clearPlaces, forgetPlace, keepablePoint, pickFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
 
 /**
  * literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し。スマホで「直した住所で探す」に使う）。
@@ -91,19 +91,16 @@ export default function Home() {
         looked = await lookup(target.q, { exact: false, signal });
       }
       if (stale()) return;
-      // 地図で選んだ地点：いま出している住所・地番の場所の直しか（直しなら、その住所・地番 q と、物件の住所として残す住所）
-      const base = "ll" in target && !target.plain && cur ? fixBaseOf(cur.query, cur.result, cur.fix) : undefined;
-      // 直しとするのは、物件の画面になる地点だけ（未対応の地点を、この住所・地番の場所として覚えない）
-      const fix = "ll" in target && looked.status === "ok" ? placeFix(base, { lat: target.ll[0], lng: target.ll[1], town: looked.town }, !!target.fix) : undefined;
-      // 入れた住所・地番の物件として出す直し。代表点から別の町・遠くを選んだ地点（apart）は、覚えるだけで、別の地点として出す
-      // （検索欄・履歴・URL を、入れた住所のままにしない。別の物件のことがある）
-      const filed = fix && !fix.apart ? { q: fix.q, ...(fix.address ? { address: fix.address } : {}) } : undefined;
-      const kept = saved ? { q: saved.q, ...(saved.address ? { address: saved.address } : {}) } : filed;
+      // 地図で選んだ地点：いま出している住所・地番の場所の直しか（直しなら、その住所・地番 q と、物件の住所として残す住所。
+      // lib/app/picked-places.ts の pickFix）。直しでない地点（別の市区町村・街区や番地の代表点から別の町や遠く）は、別の地点として出す
+      // （検索欄・履歴・URL もその地点。入れた住所の場所として覚えない。別の物件のことがある）
+      const fix = "ll" in target && !target.plain ? pickFix(cur, looked, !!target.fix) : undefined;
+      const kept = saved ? { q: saved.q, ...(saved.address ? { address: saved.address } : {}) } : fix;
       // 住所で調べた物件の場所を選び直したときは、見つかった住所を物件の住所として残す（地点・町・筆は選んだ地点のもの）
       const result: LookupResult = kept?.address && looked.status === "ok" ? { ...looked, matchedAddress: kept.address, addressKept: true } : looked;
       // 書き間違いを直して見つけたら、履歴・URL には直した住所を残す（次に開くと直さずに一度で見つかる）
       const fixed = result.status === "ok" ? result.fix?.query : undefined;
-      const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : filed ? filed.q : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
+      const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : fix ? fix.q : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
       // 画面の一言：覚えた場所で出した・この場所を覚えた（端末に保存できたときだけ）
       let place: Shown["place"];
       if (saved) place = { q: saved.q, at: saved.at, kind: "recalled" };
@@ -124,7 +121,7 @@ export default function Home() {
             coverage: result.status === "ok" ? result.municipality.coverage : undefined,
             at: Date.now(),
             // 場所の直しは、入れた住所・地番の行のまま（地点の行を足さない。開き直すと、覚えた場所で出る）
-            ...("ll" in target && !filed ? { ll: target.ll } : {}),
+            ...("ll" in target && !fix ? { ll: target.ll } : {}),
             // 同じ物件の見分け（信頼できる識別情報があるときだけ。lib/property-id.ts）
             ...(result.status === "ok" ? { pid: propertyIdOf(query, result) } : {}),
             // 直した場所は行にも持たせる（覚えた場所が端末から消えても、行を開けば直した場所が出る）。覚えなかった地点（道路の筆の上）は持たせない
@@ -134,7 +131,7 @@ export default function Home() {
       }
       // 端末の「戻る」でひとつ前の画面に戻れるよう、結果画面を履歴に積む。物件は URL の「#」の後ろに入れる
       // （「#」以降はサーバーに送られないので、リロード・共有リンクでも住所が外に出ない。lib/app/url.ts）
-      const url = pageUrl(window.location, buildHash("q" in target || filed ? { q: query } : { ll: target.ll }, window.location.hash));
+      const url = pageUrl(window.location, buildHash("q" in target || fix ? { q: query } : { ll: target.ll }, window.location.hash));
       const now = readUrlState(window.location);
       const here = pageUrl(window.location, buildHash(now, window.location.hash));
       // 積む・書き換える・そのまま（lib/app/url.ts の historyStep）。いまの画面と同じ URL なら積まない。画面の「◯◯で探す」や候補を
