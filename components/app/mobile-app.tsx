@@ -14,6 +14,7 @@ import {
   Landmark,
   Info,
   LoaderCircle,
+  Pencil,
   Phone,
   Receipt,
   Route,
@@ -108,7 +109,7 @@ import { copyHasLot, copyText, loaded } from "../result-view";
 import { useChecklist } from "../triage-sheet";
 import { useCopy } from "../use-copy";
 import { ActionBar, type BarAction } from "./action-bar";
-import { noteMapOpen } from "@/lib/app/map-visit";
+import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
 import {
   MapAppsSheet,
   pickSections,
@@ -1551,6 +1552,8 @@ function PropertyView({
   useLoadAnnouncer(data.triage.pending.length, data.triage.failed.length);
   // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
   const pid = propertyIdOf(query, result);
+  // この物件の公式の道路の地図を開いたか（このタブのメモリだけ。lib/app/map-visit.ts）。戻ってきたら下の帯を記録にする（R12）
+  const roadVisit = useMapOpened(pid);
   // 前回見ていた所（7日以内）：タブは戻す。シートは 30 分以内なら戻す（公式道路図・電話から戻ったとき）
   const [resume] = useState(() => loadResume(pid));
   const [tab, setTab] = useState<TabKey>(() => tabOf(resume?.tab) ?? "basic");
@@ -2144,6 +2147,14 @@ function PropertyView({
       case "road": {
         const link = result.links[0];
         const offline = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
+        // 物件の地図を開いて戻ってきて、道路種別をまだ記録していないときは、記録を主役にする（地図はタブの上のボタンから開ける。R12）
+        if (roadVisit && !records.items.road?.kind?.done)
+          return {
+            label: "種別・幅員を記録",
+            title: "道路の確認を記録",
+            icon: icon(Pencil),
+            onClick: () => setRecordTopic("road"),
+          };
         // 字は帯に入る長さにする（前は「さいたま市の道路種別の図」が切れていた。COPY-05）。読み上げは市の名前まで
         return link && !offline
           ? {

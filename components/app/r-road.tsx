@@ -4,10 +4,12 @@
 // 国土地理院の地図の道路の幅の区分）、市町村の道路種別の図がネットでどこまで見られるか、その図を開く大きなボタン（MICHILU の中心の機能）、
 // その地図の開き方（市のページのどこを押すか）と市の注意書き、地図の色と幅員のくわしい話、問い合わせ先、窓口で確かめること。
 // どれも地図のデータの参考で、建築基準法の道路か・接道の条件を満たすかは判断しない（市の図と窓口で確かめる）
-import { deptLabel, prefUnit } from "@/lib/roadmap/dept";
-import { ListChecks, Phone, Route } from "lucide-react";
+import { deptLabel } from "@/lib/roadmap/dept";
+import { ListChecks, Pencil, Phone, Route } from "lucide-react";
 import { roadGuide } from "@/lib/app/road-guide";
 import { noteMapOpen } from "@/lib/app/map-visit";
+import { recordSummary } from "@/lib/app/confirmed";
+import { topicProgress } from "@/lib/records";
 import { parsePhones } from "@/lib/phone";
 import { G, GBadge, GCard, GFaint, GHead, GMain, GNote, GPill, GRow, TILE, TILE_GOLD } from "./g-ui";
 import { RoadIcon } from "./icons";
@@ -34,7 +36,12 @@ const COVER_STEPS: { key: string; label: string }[] = [
 /** 窓口で確かめること（どの物件でも聞くこと） */
 const ASK = ["前面道路が、建築基準法のどの道路か（種別）", "道路の幅（幅員）と、道路の中心から下がる（後退）必要があるか", "道路との境界（官民境界）が決まっているか"];
 
-export function RoadTab({ result, data, open, front, pick, pid }: TabProps) {
+const md = (t: number) => {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+
+export function RoadTab({ result, data, open, front, pick, pid, records, record }: TabProps) {
   const m = result.municipality;
   const roads = data.roads;
   const list = roads.status === "ok" ? roads.roads.slice(0, 3) : [];
@@ -60,8 +67,15 @@ export function RoadTab({ result, data, open, front, pick, pid }: TabProps) {
   const opened = (l: { url: string; label: string }) => () => noteMapOpen(pid, l);
   const waterSides = plan?.status === "ok" ? [...new Set(plan.roads.filter((r) => r.kind === "water" && r.side).map((r) => r.side!.dir))] : [];
 
-  return (
-    <div className="flex flex-col gap-[10px]">
+  // MICHILU が道路の種別を読める市（使ってよいと確かめた市。今は柏崎市）は、今までどおり読んだ道路のカードが先。読めない市町村
+  // （ほとんど全部）は、公式の地図のボタンと記録を先にする（前は読めないという文が先で、地図のボタンが画面の下の外にあった。R12・MF-06。71 の並びは読める市で守る）
+  const canRead = result.links.some((l) => l.read);
+  // 確かめた答えの記録（R3）。記録が無ければ「確かめた種別・幅員を記録」
+  const mine = recordSummary(records, "road");
+  const progress = topicProgress(records, "road");
+
+  const card = (
+    <>
       {/* 前面道路（地図のデータ）。PC・照会文・やることと同じ言葉（前は「前の道路」。D23） */}
       <div className="rounded-[18px] px-[13px] pb-[12px] pt-[12px]" style={TILE_GOLD}>
         <div className="flex items-center justify-between gap-[8px]">
@@ -98,16 +112,19 @@ export function RoadTab({ result, data, open, front, pick, pid }: TabProps) {
               地点から50m以内に、市町村の地図で色の付いた道路はありません。
             </li>
           )}
-          {roads.status === "none" && (
+          {/* 読めない市町村の一文。地図のボタンはこのカードの上にあるので「上の」。道路種別の図がある市で、地理院の地図の道路が
+              出るときは、文は出さない（ボタンが上にあり、言うことが無い） */}
+          {roads.status === "none" && (offline || !mapLink || !front?.length) && (
             <li className="py-[8px] leading-[1.5]" style={{ fontSize: 13, color: G.sub }}>
-              {m.name}の道路の種別は、MICHILU では読めません。
               {!offline && mapLink
-                ? `下のボタンから${prefUnit(mapLink.label, m.pref) ?? m.name}の図を開いて確かめてください。`
-                : m.coverage === "unknown"
-                  ? "道路種別の図の公開の有無を調べている途中なので、窓口で確かめてください。"
-                  : m.coverage === "outside"
-                    ? "全域が都市計画区域の外で、道路種別の図はありません。建築確認などは窓口で確かめてください。"
-                    : `道路種別の図はネットに無いので、窓口で確かめてください${mapLink ? "（下の参考の地図は、市町村道かどうかの目安）" : ""}。`}
+                ? `道路の種別は、上の「${m.name}の道路種別の図」で確かめます。`
+                : `${m.name}の道路の種別は、MICHILU では読めません。${
+                    m.coverage === "unknown"
+                      ? "道路種別の図の公開の有無を調べている途中なので、窓口で確かめてください。"
+                      : m.coverage === "outside"
+                        ? "全域が都市計画区域の外で、道路種別の図はありません。建築確認などは窓口で確かめてください。"
+                        : `道路種別の図はネットに無いので、窓口で確かめてください${mapLink ? "（上の参考の地図は、市町村道かどうかの目安）" : ""}。`
+                  }`}
             </li>
           )}
           {roads.status === "error" && (
@@ -160,6 +177,12 @@ export function RoadTab({ result, data, open, front, pick, pid }: TabProps) {
           </button>
         )}
       </div>
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-[10px]">
+      {canRead && card}
 
       {/* 市町村の道路種別の図（いちばん使う操作） */}
       {mapLink ? (
@@ -202,6 +225,16 @@ export function RoadTab({ result, data, open, front, pick, pid }: TabProps) {
       ) : (
         <GMain onClick={() => open("contact")} icon={<Phone size={18} strokeWidth={1.9} absoluteStrokeWidth />} title="道路の種別は窓口で" sub={`${m.name}の担当の問い合わせ先`} />
       )}
+      {/* 確かめたことの記録（地図・窓口で確かめたら、ここから。前は道路のタブに記録の入口が無かった。MF-06） */}
+      <GCard className="overflow-hidden">
+        <GRow
+          icon={<Pencil size={17} strokeWidth={1.8} absoluteStrokeWidth color="#fff" />}
+          title={mine ? `あなたの確認：${mine.text}` : "確かめた種別・幅員を記録"}
+          sub={mine ? `${[md(mine.at), ...mine.methods].join("・")}・押すと直せます（${progress.done}/${progress.total} 件）` : `公式の図・窓口で確かめたら（${progress.done}/${progress.total} 件）`}
+          onClick={() => record("road")}
+          minH={56}
+        />
+      </GCard>
       {result.links.length > 1 && (
         <div className="no-scrollbar -mx-[14px] flex gap-[6px] overflow-x-auto px-[14px]">
           {result.links.slice(1).map((l) => (
@@ -211,6 +244,8 @@ export function RoadTab({ result, data, open, front, pick, pid }: TabProps) {
           ))}
         </div>
       )}
+
+      {!canRead && card}
 
       <GCard className="overflow-hidden">
         <GRow icon={<RoadIcon size={18} stroke={1.7} color="#fff" />} title="地図の色と幅員のくわしい話" sub={guide.length ? "地図の開き方と注意・近くの道路・色の見方" : m.note ? "道路の調べ方の注意・近くの道路・色の見方" : "近くの道路の種別・市町村の地図の色の見方"} onClick={() => open("roads")} minH={56} />
