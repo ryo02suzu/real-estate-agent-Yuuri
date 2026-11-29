@@ -16,15 +16,33 @@ export type RoadReadPermission = {
   credit: string;
   /** 根拠を確かめた日 */
   date: string;
+  /** ライセンスの全文の URL（出典と一緒に出す。CC BY 4.0 は、ライセンスの URI かリンクを添えることを求めている） */
+  licenseUrl?: string;
+  /**
+   * 根拠にした ArcGIS のアイテムの ID（利用条件 licenseInfo が書かれている所）。週に一度の確かめ（road-read-live.test.ts の
+   * 「表示してよい市」）が、利用条件に「CC BY」が残っているかを読む。読むのは公開の情報だけ（鍵は要らない）
+   */
+  items?: string[];
 };
 
 export const ROAD_READ_PERMITTED: Record<string, RoadReadPermission> = {
-  // 柏崎市：市が ArcGIS Online で公開している「位置指定道路」（2020年3月30日時点）・「法第42条2項道路」（2020年5月7日時点）。
-  // どちらもアイテムの利用条件に「CC BY 2.1 JP」と書かれている（持ち主 kashiwazaki_admin。2026-11-13 に確認）
+  // 柏崎市：市（ArcGIS Online の持ち主 kashiwazaki_admin）が公開している「位置指定道路」「法第42条2項道路」（どちらも令和8年11月26日時点）。
+  // どちらもアイテムの利用条件（licenseInfo）が「CC BY 4.0 JP」（2026-11-29 に読んだ：
+  //   https://www.arcgis.com/home/item.html?id=482af60833724ba4ab14c555fb2725b9 ・ https://www.arcgis.com/home/item.html?id=ba59dca712ee4e658117f1a7c351a448 。
+  //   前のアイテムは「CC BY 2.1 JP」。2026-11-26 に市が作り直した）。
+  // CC BY 4.0（https://creativecommons.org/licenses/by/4.0/legalcode.ja）第3条(a)(1)：共有するときは「ライセンス対象物の作者…を識別する情報」を保持し、
+  //   「ライセンス対象物を改変した場合はその旨を記し」、「ライセンス対象物が本パブリック・ライセンスに基づきライセンスされていることを示すこと、
+  //   および、本パブリック・ライセンスの全文またはそのURIか本パブリック・ライセンスへのハイパーリンクのいずれかを含めること」。
+  // MICHILU は地点のまわりの道路を選んで文字にし、地図に自分の線で描き直すので「加工」にあたる → 出典に市の書き方（CC BY 4.0 JP）と
+  //   「MICHILU で加工して表示」を書き、ライセンスの全文へのリンクを添える。
+  // 市のページ（地図と窓口）：https://www.city.kashiwazaki.lg.jp/soshikiichiran/toshiseibibu/kenchikujutakuka/4/2/1/6189.html
+  //   （「まちナビの道路図と指定道路調書を公に証明する資料としてご利用される場合は…必ず市役所の建築住宅課の窓口にてお問い合わせください」）
   "15205": {
-    basis: "柏崎市が公開しているデータの利用条件が CC BY 2.1 JP（表示すれば複製・加工・営利目的の利用ができる）",
-    credit: "出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 2.1 JP）を MICHILU が表示",
-    date: "2026-11-13",
+    basis: "柏崎市が公開しているデータの利用条件が CC BY 4.0 JP（出典・ライセンス・加工したことを示せば、複製・加工・営利目的の利用ができる）",
+    credit: "出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）（MICHILU で加工して表示）",
+    date: "2026-11-29",
+    licenseUrl: "https://creativecommons.org/licenses/by/4.0/deed.ja",
+    items: ["482af60833724ba4ab14c555fb2725b9", "ba59dca712ee4e658117f1a7c351a448"],
   },
 };
 

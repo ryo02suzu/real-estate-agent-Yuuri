@@ -121,12 +121,17 @@ const KASHIWAZAKI: Municipality = {
       build: arcgisExperience("0e686a1a7bae470c820d1327324c0b76", "widget_6"),
       verified: true,
       tip: "道路を押すと指定道路調書（PDF）が開く。証明には使えないので建築住宅課の窓口で確かめる",
-      // 市が CC BY 2.1 JP で公開しているデータ（位置指定道路は 2020年3月30日時点、2項道路は 2020年5月7日時点）。
-      // 載っているのはこの2種別だけ（1号〜4号は市の地図にも無い）。色は市の地図の線の色
+      // 市が ArcGIS Online で公開しているデータ（どちらも令和8年（2026年）11月26日時点。アイテムの利用条件は「CC BY 4.0 JP」。
+      // 使ってよい根拠と出典の書き方は road-read-permission.ts）。2026-11-26 に市がレイヤを作り直し、前のサービス
+      // （位置指定道路_NEW・法第42項道路_NEW20200507）は {"error":{"code":400,"message":"Invalid URL"}} を返すようになった。
+      // 2026-11-29 に市のサービスの一覧（https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services?f=json）で新しい名前を確かめ、
+      // 市の「指定道路図」（Experience 0e686a1a… の地図 widget_6 = Web マップ 9c6a598e…）がこの2つだけを描いていることを確かめた
+      // （位置指定道路 1,046 本・2項道路 533 本。道路を押すと指定道路調書の PDF が開くのも同じ）。
+      // 載っているのはこの2種別だけ（1号〜4号は市の地図にも無い）。色は市の地図の線の色（Web マップは色を変えていないので、レイヤの描画設定の色）
       read: {
         layers: [
-          { url: "https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services/位置指定道路_NEW/FeatureServer/0", label: "位置指定道路（法第42条第1項第5号。2020年3月30日時点）", color: "#ffaa00" },
-          { url: "https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services/法第42項道路_NEW20200507/FeatureServer/0", label: "法第42条第2項道路（2020年5月7日時点）", color: "#00c5ff" },
+          { url: "https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services/位置指定道路2/FeatureServer/0", label: "位置指定道路（法第42条第1項第5号。2026年11月26日時点）", color: "#87822b" },
+          { url: "https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services/法第42条2項道路/FeatureServer/0", label: "法第42条第2項道路（2026年11月26日時点）", color: "#9e3d4c" },
         ],
       },
     },

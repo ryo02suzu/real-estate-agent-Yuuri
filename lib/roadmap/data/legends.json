@@ -2,7 +2,7 @@
  "chuo-map.jp/map.php": {"map":"中央区都市計画情報等閲覧システム 【L】建築基準法上の道路種別","legend":[{"label":"1号道路(第42条第1項第1号)","color":"#2ca10b"},{"label":"2号道路(第42条第1項第2号)","color":"#ff69b4"},{"label":"3号道路(第42条第1項第3号)","color":"#36ff7b"},{"label":"4号道路(第42条第1項第4号)","color":"#ff7100"},{"label":"5号道路(第42条第1項第5号)","color":"#ffae00"},{"label":"2項道路(第42条第2項)","color":"#61dcff"},{"label":"3項道路(第42条第3項)","color":"#003380"},{"label":"地区施設(通路)※3項道路と同等の扱い","color":"#ff0000"}]},
  "ds.icba-info.jp/siteidouro/chiba/pref": {"map":"千葉県 指定道路情報地図","legend":[{"label":"第42条第1項第4号","color":"#ff6b00"},{"label":"第42条第1項第5号","color":"#fdb000"},{"label":"第42条第2項","color":"#61dcff"}]},
  "ds.icba-info.jp/siteidouro/tochigi/pref": {"map":"栃木県 指定道路台帳","legend":[{"label":"第42条第1項第5号","color":"#dc8604"}]},
- "experience.arcgis.com/experience/0e686a1a7bae470c820d1327324c0b76": {"map":"まちナビ柏崎 指定道路図","legend":[{"label":"位置指定道路","color":"#ffaa00"},{"label":"法第42条2項道路","color":"#00c5ff"}]},
+ "experience.arcgis.com/experience/0e686a1a7bae470c820d1327324c0b76": {"map":"まちナビ柏崎 指定道路図","legend":[{"label":"位置指定道路","color":"#87822b"},{"label":"法第42条2項道路","color":"#9e3d4c"}]},
  "gis-gifu.jp/gifu/11017": {"map":"可児市 建築基準法上の道路種別","legend":[{"label":"建基法42条1項2号道路","color":"#ff6600"},{"label":"建基法42条2項道路","color":"#00ff00"},{"label":"道路位置指定","color":"#ff00ff"}]},
  "gis.pref.yamanashi.jp/webgis": {"map":"まっぷDE山梨 建築基準法指定道路図（建設事務所ごとの4地図とも同じ）","legend":[{"label":"4号道路","color":"#ef7d1a"},{"label":"5号道路","color":"#eeea38"},{"label":"2項道路","color":"#6fc7d5"}]},
  "gisshibatamap.geogeo.jp/maps?mid=11": {"map":"新発田市市民公開地理情報システム 位置指定道路情報","legend":[{"label":"指定道路","color":"#ff8000"},{"label":"指定道路_幅員","color":"#008000"}]},

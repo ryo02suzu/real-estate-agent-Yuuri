@@ -20,6 +20,8 @@ export type RoadRead = {
   width?: [string, string];
   /** 画面に出す出典（ライセンスが求める書き方。buildLinks が road-read-permission.ts から入れる） */
   credit?: string;
+  /** ライセンスの全文の URL（出典に添える。同じく road-read-permission.ts から） */
+  licenseUrl?: string;
 };
 
 export type NearbyRoad = {

@@ -477,11 +477,22 @@ describe("市の道路種別のデータをアプリの中に表示するのは�
     }
   });
 
-  it("柏崎市（CC BY 2.1 JP）は、位置指定道路と2項道路を読み、出典を添える", () => {
+  it("柏崎市（CC BY 4.0 JP）は、2026-11-26 に作り直された位置指定道路と2項道路を読み、市の書き方の出典・加工したこと・ライセンスへのリンクを添える", () => {
     const m = findMunicipality("15205")!;
     const link = buildLinks(m, 37.37, 138.56).find((l) => l.read)!;
-    expect(link.read!.layers.map((l) => l.label)).toEqual(["位置指定道路（法第42条第1項第5号。2020年3月30日時点）", "法第42条第2項道路（2020年5月7日時点）"]);
-    expect(link.read!.credit).toContain("CC BY 2.1 JP");
+    expect(link.read!.layers.map((l) => l.label)).toEqual(["位置指定道路（法第42条第1項第5号。2026年11月26日時点）", "法第42条第2項道路（2026年11月26日時点）"]);
+    // 前のサービス（位置指定道路_NEW・法第42項道路_NEW20200507）は「Invalid URL」を返す。今のサービスの名前
+    expect(link.read!.layers.map((l) => decodeURI(l.url))).toEqual([
+      "https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services/位置指定道路2/FeatureServer/0",
+      "https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services/法第42条2項道路/FeatureServer/0",
+    ]);
+    // 色は市の地図（Web マップ）が描く色
+    expect(link.read!.layers.map((l) => l.color)).toEqual(["#87822b", "#9e3d4c"]);
+    expect(link.legend?.map((l) => l.color)).toEqual(["#87822b", "#9e3d4c"]);
+    expect(link.read!.credit).toBe("出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）（MICHILU で加工して表示）");
+    expect(link.read!.licenseUrl).toBe("https://creativecommons.org/licenses/by/4.0/deed.ja");
+    // 週に一度の確かめが利用条件を読むアイテム（市の持ち物）
+    expect(ROAD_READ_PERMITTED["15205"].items).toEqual(["482af60833724ba4ab14c555fb2725b9", "ba59dca712ee4e658117f1a7c351a448"]);
   });
 });
 

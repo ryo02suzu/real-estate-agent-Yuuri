@@ -1675,15 +1675,15 @@
  },
  "experience.arcgis.com/experience/0e686a1a7bae470c820d1327324c0b76": {
   "map": "まちナビ柏崎 指定道路図",
-  "source": "https://kashiwazaki.maps.arcgis.com/sharing/rest/content/items/9c6a598e897e43b88da2436f4f93152a/data?f=json（Web マップのレイヤのサービスの描画設定）",
+  "source": "https://kashiwazaki.maps.arcgis.com/sharing/rest/content/items/9c6a598e897e43b88da2436f4f93152a/data?f=json（Web マップは色を変えていないので、レイヤのサービスの描画設定 …/位置指定道路2/FeatureServer/0 rgb(135,130,43)・…/法第42条2項道路/FeatureServer/0 rgb(158,61,76)。市が 2026-11-26 に作り直したレイヤ。2026-11-29 に読んだ）",
   "legend": [
    {
     "label": "位置指定道路",
-    "color": "#ffaa00"
+    "color": "#87822b"
    },
    {
     "label": "法第42条2項道路",
-    "color": "#00c5ff"
+    "color": "#9e3d4c"
    }
   ]
  },

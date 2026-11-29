@@ -236,7 +236,7 @@ export function buildLinks(m: Municipality, lat: number, lng: number, town?: str
       tip: link.sheets && !sheet ? "この場所を含む図は見つかりませんでした。一覧に無ければ、下の問い合わせ先で確認してください。" : link.tip,
       sheet,
       // 市のデータをアプリの中に表示するのは、利用規約・ライセンスで使ってよいと確かめた市だけ（road-read-permission.ts）
-      ...(link.read && permission ? { read: { ...link.read, credit: permission.credit } } : {}),
+      ...(link.read && permission ? { read: { ...link.read, credit: permission.credit, ...(permission.licenseUrl ? { licenseUrl: permission.licenseUrl } : {}) } } : {}),
       ...(legend ? { legend } : {}),
     };
   });

@@ -14,7 +14,7 @@ import { LOADING, NONE } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
 import { netErrorOf, type NetError } from "@/lib/net";
 
-export type RoadsState = { status: "none" } | { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; roads: NearbyRoad[]; label: string; /** データの出典（ライセンスが求める書き方） */ credit?: string };
+export type RoadsState = { status: "none" } | { status: "loading" } | { status: "error"; error?: NetError } | { status: "ok"; roads: NearbyRoad[]; label: string; /** データの出典（ライセンスが求める書き方） */ credit?: string; /** ライセンスの全文の URL */ licenseUrl?: string };
 
 /** 結果の地図のうち、道路の種別を読める地図があれば、物件のまわりの道路を読む */
 export function useNearbyRoads(links: ResolvedLink[], lat: number, lng: number): RoadsState {
@@ -26,7 +26,7 @@ export function useNearbyRoads(links: ResolvedLink[], lat: number, lng: number):
     if (!read || !link) return;
     let alive = true;
     readRoads(read, lat, lng)
-      .then((roads) => alive && setState({ key, value: { status: "ok", roads, label: link.label, ...(read.credit ? { credit: read.credit } : {}) } }))
+      .then((roads) => alive && setState({ key, value: { status: "ok", roads, label: link.label, ...(read.credit ? { credit: read.credit } : {}), ...(read.licenseUrl ? { licenseUrl: read.licenseUrl } : {}) } }))
       .catch((e) => alive && setState({ key, value: { status: "error", error: netErrorOf(e) } }));
     return () => {
       alive = false;
@@ -141,7 +141,21 @@ function NearbyRoadsList({ state, compact }: { state: Extract<RoadsState, { stat
         <p>
           「{state.label}」のデータを読み、物件の地点から{ROAD_RADIUS_M}m以内にある道路を近い順に出しています。地図に色の無い道は載っていません。どれが前面道路か・幅員は地図と現地で確かめ、最終確認は窓口で行ってください。
         </p>
-        {state.credit && <p>{state.credit}</p>}
+        {state.credit && (
+          <p>
+            {state.credit}
+            {/* CC BY 4.0 はライセンスの全文の URI かリンクを添えることを求めている（road-read-permission.ts） */}
+            {state.licenseUrl && (
+              <>
+                （
+                <a href={state.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                  ライセンスの全文
+                </a>
+                ）
+              </>
+            )}
+          </p>
+        )}
       </Notes>
     </div>
   );

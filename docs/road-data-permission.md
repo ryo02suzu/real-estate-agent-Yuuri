@@ -20,7 +20,19 @@ MICHILU の地図に種別の色で描いたり、「北 約6m：2項道路」�
 
 | 市 | データ | 根拠 |
 | --- | --- | --- |
-| 新潟県 柏崎市 | 位置指定道路（2020年3月30日時点）・法第42条2項道路（2020年5月7日時点） | 市が公開しているデータの利用条件が「CC BY 2.1 JP」（出典を書けば、複製・加工・営利目的の利用ができる）。出典は画面に出している |
+| 新潟県 柏崎市 | 位置指定道路・法第42条2項道路（どちらも 2026年11月26日時点） | 市が公開しているデータの利用条件が「CC BY 4.0 JP」（出典・ライセンス・加工したことを示せば、複製・加工・営利目的の利用ができる）。出典「出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）（MICHILU で加工して表示）」とライセンスの全文へのリンクを画面に出している |
+
+柏崎市の確かめ（2026-11-29）：市は 2026-11-26 に 2 つのレイヤを作り直した（前のサービス「位置指定道路_NEW」「法第42項道路_NEW20200507」は
+`{"error":{"code":400,"message":"Invalid URL"}}` を返す）。新しいサービスは「位置指定道路2」「法第42条2項道路」
+（[市のサービスの一覧](https://services1.arcgis.com/XlTFoh9FvQbdpw6d/arcgis/rest/services?f=json)）。
+アイテム（[位置指定道路](https://www.arcgis.com/home/item.html?id=482af60833724ba4ab14c555fb2725b9)・
+[法第42条2項道路](https://www.arcgis.com/home/item.html?id=ba59dca712ee4e658117f1a7c351a448)。持ち主 kashiwazaki_admin、公開）の
+利用条件はどちらも「CC BY 4.0 JP」（前のアイテムは「CC BY 2.1 JP」。2026-11-13 に確認）。
+CC BY 4.0（[ライセンスの全文](https://creativecommons.org/licenses/by/4.0/legalcode.ja)）の第3条(a)(1) は、共有するときに
+作者を識別する情報・「ライセンス対象物を改変した場合はその旨」・ライセンスの全文の URI かリンクを求めている。
+MICHILU は地点のまわりの道路を選んで文字にし、地図に自分の線で描き直すので、出典に「MICHILU で加工して表示」と書く。
+市のページ：[まちナビで建築基準法の指定道路と指定道路調書を公開します](https://www.city.kashiwazaki.lg.jp/soshikiichiran/toshiseibibu/kenchikujutakuka/4/2/1/6189.html)。
+利用条件が CC BY のままかは、週に一度 GitHub で確かめる（`.github/workflows/link-check.yml`・`lib/roadmap/road-read-live.test.ts` の「表示してよい市」）。
 
 ## 設定はあるが、許可をもらうまで表示を止めている所（26市区町）
 
