@@ -278,7 +278,7 @@ export function GNote({ children, className = "" }: { children: ReactNode; class
 }
 
 /** 読み込み中・データなしの薄い字 */
-export function GFaint({ children = "確認中…" }: { children?: ReactNode }) {
+export function GFaint({ children = "読み込み中…" }: { children?: ReactNode }) {
   return (
     <span className="font-normal" style={{ color: G.faint }}>
       {children}

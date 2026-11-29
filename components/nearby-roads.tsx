@@ -8,6 +8,7 @@ import { readRoads, ROAD_RADIUS_M, type NearbyRoad, type RoadRead } from "@/lib/
 import { ChevronRightIcon, MapIcon } from "./icons";
 import { Notes } from "./notes";
 import { RetryButton } from "./retry-button";
+import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { LOADING, NONE } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -55,7 +56,11 @@ export function NearbyRoadsLine({ state, onShowMap }: { state: RoadsState; onSho
         className="mt-1.5 flex w-full items-center gap-1.5 rounded-lg bg-[#f7f3ec] px-2 py-1 text-left text-[12px] leading-[1.5] lg:py-1.5 lg:text-[13px] text-ink"
       >
         <span className="shrink-0 text-muted">近くの道路</span>
-        {state.status === "loading" && <span className="truncate text-muted">地図のデータを読んでいます…</span>}
+        {state.status === "loading" && (
+          <span className="truncate text-muted">
+            <Wait state={state} text="地図のデータを読み込んでいます…" />
+          </span>
+        )}
         {state.status === "error" && <span className="truncate text-muted">地図のデータを読めませんでした</span>}
         {state.status === "ok" && !first && <span className="truncate text-muted">{ROAD_RADIUS_M}m以内に色の付いた道路はありません</span>}
         {first && (
@@ -95,7 +100,11 @@ export function NearbyRoadsBlock({ state }: { state: RoadsState }) {
   return (
     <div className="mt-2 rounded-xl bg-[#f7f3ec] px-3 py-2">
       <p className="text-[11.5px] font-semibold text-ink">物件のまわりの道路（地図データ）</p>
-      {state.status === "loading" && <p className="mt-1 text-[11.5px] text-muted">地図のデータを読んでいます…</p>}
+      {state.status === "loading" && (
+        <p className="mt-1 text-[11.5px] text-muted">
+          <Wait state={state} text="地図のデータを読み込んでいます…" />
+        </p>
+      )}
       {state.status === "error" && (
         <p className="mt-1 text-[11.5px] text-muted">
           地図のデータを読み込めませんでした。上のボタンで地図を開いて確かめてください。

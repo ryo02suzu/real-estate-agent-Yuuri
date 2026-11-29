@@ -3,6 +3,9 @@
 //   遅くても届き続けている間は待つ（400kbps の回線でも全部読める）
 // - 一時的な失敗（通信の失敗・応答なし・408・425・429・5xx）は、少し待って読み直す（約 0.6 秒・1.8 秒・5 秒。ばらつきを付ける。
 //   Retry-After は 10 秒まで従う）。401・403・404 などは読み直さない（何度読んでも同じ）
+// - ただし応答が無いまま時間切れになったときは、読み直すのは 1 回まで（返事が 1 つも無いときは、1 回の待ちが 30 秒以上の大きい
+//   ファイルは読み直さない）。応答しないサーバーを、約 30 秒で「応答がありません」にする（前は 15 秒 × 4 回と待ちで約 70 秒）。
+//   すぐ返ってくる失敗は 3 回まで
 // - オフラインの間は読み直しの回数を使わず、つながるまで待つ（offline: "fail" ならすぐ失敗にする。住所検索のように人が待っている所）
 // - 失敗は、種類（kind）と提供元（source）の付いた NetError にする。画面の言い方を種類で分けられるように
 //   （docs/features.md の 200。言い方は words-res の決まり）。失敗に残すのは提供元の名前と HTTP の状態だけで、
@@ -62,6 +65,18 @@ export type NetOptions = {
 
 /** 読み直すまでの待ち（ミリ秒。0.5〜1.5 倍のばらつきを掛ける） */
 const WAITS = [600, 1800, 5000];
+/** 1 回の待ちがこれ以上なら、時間切れのあと読み直さない（大きいファイル。待ちがすでに長い） */
+const LONG_WAIT_MS = 30_000;
+/**
+ * 応答が無いまま時間切れになった失敗（すぐ返ってくる通信の失敗と分けて、読み直しを 1 回までにする）。head は返事（ヘッダー）が
+ * 1 つも無かった、body は本文の途中で止まった
+ */
+const timedOut = new WeakMap<NetError, "head" | "body">();
+function timeoutError(source: string, phase: "head" | "body"): NetError {
+  const e = new NetError("noanswer", source);
+  timedOut.set(e, phase);
+  return e;
+}
 /** Retry-After に従う上限 */
 const MAX_RETRY_AFTER = 10_000;
 /** 本文を持てない HTTP の状態 */
@@ -150,7 +165,7 @@ async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Resp
   signal?.addEventListener("abort", onAbort, { once: true });
   const release = () => signal?.removeEventListener("abort", onAbort);
   /** p を待つ。応答が timeoutMs 来ない・止める合図が来たら、待つのをやめて通信も止める（通信が止まるのを待たない） */
-  const wait = <T>(p: Promise<T>) =>
+  const wait = <T>(p: Promise<T>, phase: "head" | "body") =>
     new Promise<T>((resolve, reject) => {
       if (signal?.aborted) return reject(signal.reason);
       const done = () => {
@@ -164,7 +179,7 @@ async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Resp
       const t = setTimeout(() => {
         done();
         ac.abort();
-        reject(new NetError("noanswer", source));
+        reject(timeoutError(source, phase));
       }, timeoutMs);
       signal?.addEventListener("abort", stopped, { once: true });
       p.then(
@@ -180,7 +195,7 @@ async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Resp
     });
   let res: Response;
   try {
-    res = await wait(fetch(url, { ...(sameOrigin(url) ? { redirect: "manual" as const } : {}), ...o.init, signal: ac.signal }));
+    res = await wait(fetch(url, { ...(sameOrigin(url) ? { redirect: "manual" as const } : {}), ...o.init, signal: ac.signal }), "head");
   } catch (e) {
     release();
     if (signal?.aborted) throw signal.reason ?? e;
@@ -202,7 +217,7 @@ async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Resp
   const watched = new ReadableStream<Uint8Array>({
     async pull(ctrl) {
       try {
-        const r = await wait(reader.read());
+        const r = await wait(reader.read(), "body");
         if (r.done) {
           release();
           ctrl.close();
@@ -228,6 +243,8 @@ async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Resp
 async function request<T>(url: string, o: NetOptions, read?: (res: Response) => Promise<T>): Promise<T | Response | null> {
   const { source, timeoutMs = 15_000, retries = 3, signal, accept = [], offline = "wait" } = o;
   let tries = 0;
+  // 時間切れのあと読み直す回数（応答しないサーバーを待ち続けない）。返事が 1 つも無いとき、待ちの長い大きいファイルは読み直さない
+  const left = { head: timeoutMs >= LONG_WAIT_MS ? 0 : 1, body: 1 };
   for (;;) {
     signal?.throwIfAborted();
     if (isOffline()) {
@@ -265,6 +282,8 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
         continue;
       }
       if (!(e.kind === "noanswer" || (e.kind === "server" && e.status !== undefined && retryable(e.status)))) throw e;
+      const phase = timedOut.get(e);
+      if (phase && left[phase]-- <= 0) throw e;
       err = e;
     }
     if (tries >= retries) throw err;

@@ -12,6 +12,7 @@ import { Fact } from "./fact";
 import { ChevronRightIcon, SchoolIcon } from "./icons";
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
+import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -166,9 +167,7 @@ export function SchoolButton({ state, onOpen, tile, className }: { state: School
         {onOpen ? (
           <>
             <span className="shrink-0 text-muted">学区</span>
-            <span className="truncate">
-              {s ? names : "確認中…"}
-            </span>
+            <span className="truncate">{s ? names : <Wait state={state} />}</span>
           </>
         ) : (
           "学区"
@@ -194,7 +193,11 @@ export function SchoolCard({ state }: { state: SchoolState }) {
         <SchoolIcon className="h-4 w-4 text-brand-light" />
         学区（参考）
       </h3>
-      {state.status === "loading" && <p className="text-[12px] text-muted">学区を確認しています…</p>}
+      {state.status === "loading" && (
+        <p className="text-[12px] text-muted">
+          <Wait state={state} text="学区を読み込んでいます…" />
+        </p>
+      )}
       {state.status === "error" && <FailNote what="学区のデータ" source="schools" />}
       {state.status === "ok" && <SchoolDetail schools={state.schools} />}
     </section>

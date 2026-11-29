@@ -35,6 +35,13 @@ function historyDepth(): number {
 
 export default function Home() {
   const [input, setInput] = useState("");
+  // 検索欄のいまの字（調べている間に打ち直した字を、前の検索の結果で書き換えないため）
+  const inputRef = useRef(input);
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
+  // いま調べている住所・地番（PC の検索ボタン：打ち直した字なら「調べる」のまま押せる）。地図で選んだ地点は null
+  const [searching, setSearching] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -70,6 +77,9 @@ export default function Home() {
     const stale = () => id !== runRef.current.id;
     // 調べている途中に画面が描けなくなっても、「ページを読み込み直す」でこの住所・地点から調べ直せるように（メモリの中だけ）
     setPendingSearch("q" in target ? { q: target.q } : { ll: target.ll });
+    // 検索欄の字（結果が出たとき、この字のままなら整えた字・見つかった住所にする。打ち直していれば、そのまま残す）
+    const typed = "q" in target ? target.q : inputRef.current;
+    setSearching("q" in target ? target.q : null);
     setLoading(true);
     setError(null);
     try {
@@ -111,7 +121,7 @@ export default function Home() {
         const item = rememberPlace(fix.q, target.ll[0], target.ll[1], Date.now(), fix.address);
         if (item) place = { q: item.q, at: item.at, kind: "saved", ...(prev ? { prev } : {}) };
       }
-      setInput("q" in target ? target.q : query);
+      if (inputRef.current === typed) setInput("q" in target ? target.q : query);
       setShown({ query, result, ...(literal ? { literal } : {}), ...(place ? { place } : {}), ...(kept ? { fix: kept } : {}) });
       if ("q" in target) setFocus((n) => n + 1);
       if (!literal && (result.status === "ok" || result.status === "unsupported")) {
@@ -160,6 +170,7 @@ export default function Home() {
     } finally {
       if (!stale()) {
         setLoading(false);
+        setSearching(null);
         setPendingSearch(null);
       }
     }
@@ -248,6 +259,7 @@ export default function Home() {
         input={input}
         setInput={setInput}
         loading={loading}
+        searching={searching}
         error={error}
         history={history}
         favorites={favorites}

@@ -31,10 +31,11 @@ import { Fact } from "./fact";
 import { AlertIcon, ChevronRightIcon, ExternalIcon, HazardIcon, MapIcon } from "./icons";
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
+import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
-import { importRetry, netErrorOf, type NetError } from "@/lib/net";
-import { useReadKey, useReadState } from "@/lib/app/reload";
+import { importRetry, type NetError } from "@/lib/net";
+import { SLOW_MS, useReadKey, useReadState } from "@/lib/app/reload";
 
 export type HazardState =
   | { status: "loading" }
@@ -64,10 +65,22 @@ const KEEP = "keep" as const;
 /** 一部だけ読めなかった（読み直す）か：読めなかった種類か、市区町村のハザードマップのページの一覧 */
 const partialOf = (v: HazardState) => v.status === "ok" && (failedHazardKinds(v.report).length > 0 || !!v.mapsUnread);
 
+/** 一緒に読む種類のまとまり（洪水は、洪水の区域で読む浸水継続時間・家屋倒壊等と一緒）。先頭の種類が画面の「読み込み中」の名前 */
+function unitsOf(kinds: readonly HazardKind[]): HazardKind[][] {
+  const flood = kinds.includes("flood");
+  const out: HazardKind[][] = flood ? [["flood", "kaoku", "keizoku"]] : [];
+  for (const k of new Set(kinds)) if (k !== "flood" && !(flood && (k === "kaoku" || k === "keizoku"))) out.push([k]);
+  return out;
+}
+
+/** はじめに読む種類（浸水継続時間・家屋倒壊等は、洪水の区域の中か近いときに洪水と一緒に読む） */
+const FIRST: HazardKind[] = ["flood", "naisui", "takashio", "tsunami", "dosha"];
+
 /**
- * 地点の災害リスクと地面の高さ、市区町村のハザードマップのページを読む。一部の種類だけ読めなかったのを読み直すときは、
- * 読めなかった種類だけを読み（読めた種類はもう一度ダウンロードしない）、その間も読めた種類は出したまま、読み直している種類だけを
- * 読み込み中にする（reading。lib/app/reload.ts）
+ * 地点の災害リスクと地面の高さ、市区町村のハザードマップのページを読む。種類ごとに並べて読み、8 秒たっても読み終わらない種類が
+ * あれば、届いた種類から出し、残りの種類だけを読み込み中にする（応答しない 1 枚のタイルで、災害リスク全体を待たせない。reading）。
+ * 一部の種類だけ読めなかったのを読み直すときは、読めなかった種類だけを読み（読めた種類はもう一度ダウンロードしない）、その間も読めた
+ * 種類は出したまま、読み直している種類だけを読み込み中にする（lib/app/reload.ts）
  */
 export function useHazard(lat: number, lng: number, municipality: Municipality): HazardState {
   const codes = municipality.codes.join(",");
@@ -77,48 +90,85 @@ export function useHazard(lat: number, lng: number, municipality: Municipality):
   useEffect(() => {
     let alive = true;
     const list = codes.split(",");
-    // 同じ地点で一部の種類だけ読めなかったときの前の結果（読み直すのは読めなかったものだけ）
-    const prev = state?.base === base && state.value.status === "ok" && partialOf(state.value) ? state.value : undefined;
-    const failed = prev ? failedHazardKinds(prev.report) : [];
-    // 洪水を読み直すときは、洪水の区域で読む浸水継続時間・家屋倒壊等も（区域の中か近ければ）
-    const kinds: HazardKind[] = failed.includes("flood") ? [...new Set<HazardKind>([...failed, "kaoku", "keizoku"])] : failed;
-    Promise.all([
-      // タイルごとの読み直しは lib/net.ts がする（応答なし・混雑のとき、少し待って読み直す）
-      prev ? (kinds.length ? hazardAt(lat, lng, browserTileFetcher, kinds) : {}) : hazardAt(lat, lng, browserTileFetcher),
-      prev ? prev.elevation : elevationAt(lat, lng, browserTileFetcher).catch(() => null),
-      // 市区町村のハザードマップのページの一覧（大きいので遅れて読む JS の塊）。読めなければ少し待って読み直す。それでも読めなくても
-      // 災害リスクは出す（一覧の欄だけ「読み込めませんでした」）
-      prev && !prev.mapsUnread
-        ? KEEP
-        : importRetry(() => import("@/lib/roadmap/data/hazard-maps.json"))
-            .then((m) => m.default as HazardMapIndex)
-            .catch(() => undefined),
-    ])
-      .then(([fresh, elevation, index]) => {
-        if (!alive) return;
-        const report: HazardReport = prev ? { ...withoutFailed(prev.report), ...fresh } : fresh;
-        const read = HAZARD_KINDS.filter((k) => report[k]);
-        // どの種類も読めなかったときは「読み込めませんでした」
-        if (read.length > 0 && read.every((k) => report[k]?.status === "error")) return setState({ key, base, value: { status: "error" } });
-        const maps = index === KEEP ? prev!.maps : index ? hazardMapsFor(list, index) : {};
-        setState({
-          key,
-          base,
-          value: { status: "ok", report, elevation, maps, ...(index === undefined ? { mapsUnread: true as const } : {}), muniCd: list[0], ground: groundMaps(lat, lng) },
+    // 同じ地点で一部の種類だけ読めなかった・読み終わっていないときの前の結果（読むのは、読めなかった種類と読み終わっていない種類だけ）
+    const prev = state?.base === base && state.value.status === "ok" && (partialOf(state.value) || !!state.value.reading?.length) ? state.value : undefined;
+    const units = unitsOf(prev ? [...failedHazardKinds(prev.report), ...(prev.reading ?? [])] : FIRST);
+    const report: HazardReport = prev ? withoutFailed(prev.report) : {};
+    const done = new Set<HazardKind[]>();
+    // 地面の高さ（undefined はまだ）と、市区町村のハザードマップのページの一覧（null はまだ、undefined は読めなかった）
+    let elevation: Elevation | null | undefined = prev ? prev.elevation : undefined;
+    let index: HazardMapIndex | typeof KEEP | null | undefined = prev && !prev.mapsUnread ? KEEP : null;
+    // 届いた種類から出すか（読み直しのときはすぐ。はじめは 8 秒たっても読み終わらないとき）
+    let early = !!prev;
+    const shown = (final: boolean): HazardState => ({
+      status: "ok",
+      report: { ...report },
+      elevation: elevation ?? null,
+      maps: index === KEEP ? prev!.maps : index ? hazardMapsFor(list, index) : {},
+      ...(index === undefined ? { mapsUnread: true as const } : index === null ? { mapsReading: true as const } : {}),
+      muniCd: list[0],
+      ground: groundMaps(lat, lng),
+      ...(final ? {} : { reading: units.filter((u) => !done.has(u)).map((u) => u[0]) }),
+    });
+    const update = () => {
+      if (!alive) return;
+      if (done.size < units.length || elevation === undefined || index === null) {
+        if (early && (done.size > 0 || prev)) setState({ key, base, value: shown(false) });
+        return;
+      }
+      const read = HAZARD_KINDS.filter((k) => report[k]);
+      // どの種類も読めなかったときは「読み込めませんでした」（わけは最初の種類の失敗）
+      if (read.length > 0 && read.every((k) => report[k]?.status === "error")) {
+        const first = report[read[0]];
+        return setState({ key, base, value: { status: "error", ...(first?.status === "error" && first.error ? { error: first.error } : {}) } });
+      }
+      setState({ key, base, value: shown(true) });
+    };
+    // タイルごとの読み直しは lib/net.ts がする（応答なし・混雑のとき、少し待って読み直す）
+    for (const u of units)
+      hazardAt(lat, lng, browserTileFetcher, u)
+        .catch((): HazardReport => ({ [u[0]]: { status: "error" } }))
+        .then((r) => {
+          Object.assign(report, r);
+          done.add(u);
+          update();
         });
-      })
-      .catch((e) => alive && setState({ key, base, value: { status: "error", error: netErrorOf(e) } }));
+    if (elevation === undefined)
+      elevationAt(lat, lng, browserTileFetcher)
+        .catch(() => null)
+        .then((v) => {
+          elevation = v;
+          update();
+        });
+    // 市区町村のハザードマップのページの一覧（大きいので遅れて読む JS の塊）。読めなければ少し待って読み直す。それでも読めなくても
+    // 災害リスクは出す（一覧の欄だけ「読み込めませんでした」）
+    if (index === null)
+      importRetry(() => import("@/lib/roadmap/data/hazard-maps.json"))
+        .then((m) => m.default as HazardMapIndex)
+        .catch(() => undefined)
+        .then((v) => {
+          index = v;
+          update();
+        });
+    else if (!units.length) queueMicrotask(update);
+    const timer = prev
+      ? undefined
+      : setTimeout(() => {
+          early = true;
+          update();
+        }, SLOW_MS);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
     // key に lat・lng・codes と読み直しの回数が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   // 一部の種類を読み直している間：読めた種類は出したまま、読み直している種類だけ読み込み中（報告から外し、reading に入れる）
   const reading = useMemo((): HazardState | undefined => {
-    if (!state || state.key === key || state.base !== base || state.value.status !== "ok" || !partialOf(state.value)) return undefined;
+    if (!state || state.key === key || state.base !== base || state.value.status !== "ok" || !(partialOf(state.value) || state.value.reading?.length)) return undefined;
     const v = state.value;
-    return { ...v, report: withoutFailed(v.report), reading: failedHazardKinds(v.report), ...(v.mapsUnread ? { mapsUnread: undefined, mapsReading: true as const } : {}) };
+    return { ...v, report: withoutFailed(v.report), reading: [...new Set([...failedHazardKinds(v.report), ...(v.reading ?? [])])], ...(v.mapsUnread ? { mapsUnread: undefined, mapsReading: true as const } : {}) };
   }, [state, key, base]);
   const value = state?.key === key ? state.value : LOADING;
   return useReadState("hazard", key, value === LOADING && reading ? reading : value, partialOf(value));
@@ -183,7 +233,11 @@ export function HazardLine({
       >
         <HazardIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />
         <span className={compact ? "sr-only" : "shrink-0 text-muted"}>災害リスク</span>
-        {state.status === "loading" && <span className="truncate text-muted">確認中…</span>}
+        {state.status === "loading" && (
+          <span className="truncate text-muted">
+            <Wait state={state} />
+          </span>
+        )}
         {state.status === "error" && <span className="truncate text-muted">データを読み込めませんでした</span>}
         {state.status === "ok" && (
           // 1行に収まる分だけ出す（入らない印は折り返して隠れる。全部は押して開く一覧で見る）
@@ -231,7 +285,11 @@ export function HazardCard({ state, city, onShowMap }: { state: HazardState; cit
         <HazardIcon className="h-4 w-4 text-brand-light" />
         災害リスク（参考）
       </h3>
-      {state.status === "loading" && <p className="text-[12px] text-muted">国のハザードマップのデータを確認しています…</p>}
+      {state.status === "loading" && (
+        <p className="text-[12px] text-muted">
+          <Wait state={state} text="国のハザードマップのデータを読み込んでいます…" />
+        </p>
+      )}
       {state.status === "error" && <FailNote what="ハザードマップのデータ" source="hazard" />}
       {state.status === "ok" && <HazardDetail state={state} city={city} onShowMap={onShowMap} />}
     </section>

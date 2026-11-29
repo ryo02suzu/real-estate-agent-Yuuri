@@ -330,7 +330,7 @@ export function walkDistances(lines: LngLat[][], from: LngLat, targets: { id: nu
 let stationsPromise: Promise<Station[]> | undefined;
 function loadStations(): Promise<Station[]> {
   // 駅のファイルは大きい（約 2MB）ので、応答の無い時間を長めに待つ（遅い回線でも、届き続けている間は待つ。lib/net.ts）
-  stationsPromise ??= netJson<{ stations: Station[] }>(STATION_DATA.url, { source: FROM.store, timeoutMs: 45_000 })
+  stationsPromise ??= netJson<{ stations: Station[] }>(STATION_DATA.url, { source: FROM.store, timeoutMs: 30_000 })
     .then((d) => {
       if (!Array.isArray(d?.stations)) throw new NetError("unreadable", FROM.store);
       return d.stations;

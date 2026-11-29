@@ -42,6 +42,8 @@ import { RecordSheet } from "../app/record-sheet";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
 import { RetryAllButton } from "../retry-button";
+import { Wait } from "../wait";
+import { useOffline } from "../use-offline";
 import { displayAddress } from "../app/r-ui";
 import { topicStatuses } from "../app/status";
 import type { FrontRoad, HazardPick } from "../app/types";
@@ -172,7 +174,9 @@ export function DeskProperty(props: Props) {
     return () => removeEventListener(RECORDS_EVENT, reload);
   }, [pid]);
   const [recordTopic, setRecordTopic] = useState<RecordTopic | null>(null);
-  const statuses = topicStatuses(result, data, records);
+  // オフラインの間は、読み込み中の行に「つながると自動で読み直します」と出す
+  const offline = useOffline();
+  const statuses = topicStatuses(result, data, records, offline);
 
   // 見出しの数字（スマホの物件の画面と同じ決まり）。住所で調べたときの筆は「住所の地点の筆（参考）」で、面積は出さない
   const shownParcel = data.parcels.status === "ok" ? data.parcels.parcel : undefined;
@@ -468,7 +472,11 @@ export function DeskProperty(props: Props) {
             )}
             {refLot && <span className="chip gold">住所の地点の筆 {refLot}（参考）</span>}
             {result.addressKept && lotNumber && <span className="chip gold">地図で選んだ筆</span>}
-            {data.parcels.status === "loading" && <span>筆を確認しています…</span>}
+            {data.parcels.status === "loading" && (
+              <span>
+                <Wait state={data.parcels} text="筆を読み込んでいます…" />
+              </span>
+            )}
           </div>
           <PlaceNoteList notes={notes} />
         </div>
@@ -480,7 +488,7 @@ export function DeskProperty(props: Props) {
               <b className="num">
                 {doneN} / {data.triage.actions.length}
               </b>
-              {data.triage.pending.length > 0 && <span className="hint ml-2">確認中：{data.triage.pending.slice(0, 2).join("・")}</span>}
+              {data.triage.pending.length > 0 && <span className="hint ml-2">読み込み中：{data.triage.pending.slice(0, 2).join("・")}</span>}
             </span>
             <span className="chips">
               <span className={`chip ${warns ? "warn" : "ok"}`}>要注意 {warns}</span>

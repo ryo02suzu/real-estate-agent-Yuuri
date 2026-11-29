@@ -25,6 +25,7 @@ export function Topbar({
   input,
   setInput,
   loading,
+  searching,
   onSearch,
   onPick,
   onHome,
@@ -40,6 +41,8 @@ export function Topbar({
   input: string;
   setInput: (v: string) => void;
   loading: boolean;
+  /** いま調べている住所・地番（地図で選んだ地点は null） */
+  searching?: string | null;
   onSearch: () => void;
   /** 入力途中の候補を選んだ（その住所で調べる） */
   onPick?: (address: string) => void;
@@ -56,6 +59,8 @@ export function Topbar({
   onPickHistory?: (item: HistoryItem) => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  // 調べている住所のままなら「調べています」。打ち直したら「調べる」（押すと新しい検索が前の検索に代わる）
+  const busy = loading && (searching == null || input.trim() === searching.trim());
   // 入力途中の候補：入力が止まって 0.35 秒たったら、国土地理院の住所検索に聞く（古い返事は捨てる）
   const [sugs, setSugs] = useState<Suggestion[]>([]);
   const [active, setActive] = useState(-1);
@@ -171,9 +176,10 @@ export function Topbar({
         <span className="kbd" aria-hidden title="検索欄へ">
           {mac ? "⌘K" : "Ctrl+K"}
         </span>
-        <button type="submit" className="btn primary go" disabled={loading || !input.trim()}>
-          {loading ? <LoaderCircle size={15} className="animate-spin" aria-hidden /> : null}
-          {loading ? "調べています" : "調べる"}
+        {/* 調べている間も押せる（応答の無い検索で検索欄が止まらない。新しい検索が前の検索に代わる）。打ち直した字なら「調べる」 */}
+        <button type="submit" className="btn primary go" disabled={!input.trim()}>
+          {busy ? <LoaderCircle size={15} className="animate-spin" aria-hidden /> : null}
+          {busy ? "調べています" : "調べる"}
         </button>
         {showSugs && (
           <ul id="address-suggest" role="listbox" aria-label="住所の候補" className="desk-suggest">

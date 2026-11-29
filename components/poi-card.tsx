@@ -9,6 +9,7 @@ import { pmtilesPoiSource } from "@/lib/roadmap/poi-tiles";
 import { ShopIcon } from "./icons";
 import { Notes } from "./notes";
 import { FailNote } from "./retry-button";
+import { Wait } from "./wait";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
 import { netErrorOf, type NetError } from "@/lib/net";
@@ -46,7 +47,12 @@ export function usePois(lat: number, lng: number): PoiState {
 
 /** 施設の一覧（種類・名前・徒歩の目安）と注意・出典。シートで入りきらなければ詰める（components/sheet.tsx の useDense） */
 export function PoiList({ state }: { state: PoiState }) {
-  if (state.status === "loading") return <p className="py-2 text-[13px] text-muted">周辺の施設を確認しています…</p>;
+  if (state.status === "loading")
+    return (
+      <p className="py-2 text-[13px] text-muted">
+        <Wait state={state} text="周辺の施設を読み込んでいます…" />
+      </p>
+    );
   if (state.status === "error") return <FailNote what="施設のデータ" source="around" className="py-2 text-[13px] leading-[1.6] text-muted" />;
   if (!state.pois.length) return <p className="py-2 text-[13px] text-muted">歩いて行ける範囲（約1.2km）に、データにある施設がありません。</p>;
   return (

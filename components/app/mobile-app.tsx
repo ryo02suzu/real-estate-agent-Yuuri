@@ -1549,7 +1549,7 @@ function PropertyView({
     return () => removeEventListener(RECORDS_EVENT, reload);
   }, [pid]);
   const [recordTopic, setRecordTopic] = useState<RecordTopic | null>(null);
-  const statuses = topicStatuses(result, data, records);
+  const statuses = topicStatuses(result, data, records, offline);
   const [mapApps, setMapApps] = useState(false);
   const [triage, setTriage] = useState(false);
   // レポートのシートを結果の文面の画面で開くか（書類・出力のページで「結果の文面」を選んだとき）

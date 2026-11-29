@@ -5,6 +5,7 @@
 // 寸法は幅393ptの値（1px = 1pt。画面の幅に合わせて拡大・縮小する）
 import { ChevronRight, ExternalLink } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { waitText } from "@/lib/app/load-words";
 import { NAVY } from "./ui";
 
 export const HEAD = "#0f1b33";
@@ -146,7 +147,7 @@ export function Note({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-/** 読み込み中・読めなかった・データなしを分けて言う */
-export function pendingText(status: string, none = "データなし"): string {
-  return status === "loading" ? "確認中…" : status === "error" ? "読み込めず" : none;
+/** 読み込み中・読めなかった・データなしを分けて言う（読み込み中が長いときは「（通信が遅いようです）」も。lib/app/load-words.ts） */
+export function pendingText(state: { status: string }, none = "データなし", offline = false): string {
+  return state.status === "loading" ? waitText(state, offline) : state.status === "error" ? "読み込めず" : none;
 }

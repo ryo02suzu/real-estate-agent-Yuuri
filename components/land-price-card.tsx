@@ -24,6 +24,7 @@ import { Fact } from "./fact";
 import { ChevronRightIcon, ExternalIcon, LandPriceIcon, MapIcon } from "./icons";
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
+import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -115,7 +116,7 @@ export function LandPriceLine({
       >
         <LandPriceIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />
         <span className={compact ? "sr-only" : "shrink-0 text-muted"}>近くの地価</span>
-        {state.status === "loading" && <span className="truncate text-muted">{compact ? "地価…" : "確認中…"}</span>}
+        {state.status === "loading" && <span className="truncate text-muted">{compact ? "地価…" : <Wait state={state} />}</span>}
         {state.status === "error" && <span className="truncate text-muted">{compact ? "地価" : "データを読み込めませんでした"}</span>}
         {top && (
           <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap">
@@ -262,7 +263,11 @@ export function LandPriceCard({ state, onShowMap }: { state: LandPriceState; onS
         <LandPriceIcon className="h-4 w-4 text-brand-light" />
         近くの地価（参考）
       </h3>
-      {state.status === "loading" && <p className="text-[12px] text-muted">地価公示・地価調査の地点を確認しています…</p>}
+      {state.status === "loading" && (
+        <p className="text-[12px] text-muted">
+          <Wait state={state} text="地価公示・地価調査の地点を読み込んでいます…" />
+        </p>
+      )}
       {state.status === "error" && <FailNote what="地価のデータ" source="landPrice" />}
       {state.status === "ok" && <LandPriceDetail hits={state.hits} rosenka={state.rosenka} onShowMap={onShowMap} />}
     </section>

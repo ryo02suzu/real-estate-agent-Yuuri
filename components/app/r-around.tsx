@@ -17,6 +17,8 @@ import { projector } from "./tile-map";
 import type { TabProps } from "./types";
 import { Stars } from "./ui";
 import { RetryButton } from "../retry-button";
+import { Wait } from "../wait";
+import { WAIT } from "@/lib/app/load-words";
 
 const MAP_W = 365;
 const MAP_H = 140;
@@ -79,7 +81,7 @@ export function AroundTab({ result, data, open, expand, mapApps, has3d }: TabPro
         <GRow
           icon={<TrainOutline size={19} stroke={1.9} color="#a9d4ff" />}
           iconBg="rgba(116,187,255,0.14)"
-          title={stations.status === "loading" ? "確認中…" : st[0] ? `${st[0].name}駅` : stations.status === "error" ? "駅を読み込めず" : "近くに駅がありません"}
+          title={stations.status === "loading" ? <Wait state={stations} /> : st[0] ? `${st[0].name}駅` : stations.status === "error" ? "駅を読み込めず" : "近くに駅がありません"}
           sub={st[0] ? st[0].lines.slice(0, 2).map((l) => lineLabel(l)).join("・") : "最寄り駅"}
           right={st[0] ? walkText(st[0]) : undefined}
           rightColor={st[0]?.routed ? G.gold : G.sub}
@@ -155,7 +157,7 @@ export function AroundTab({ result, data, open, expand, mapApps, has3d }: TabPro
  */
 function schoolRow(schools: TabProps["data"]["schools"], muniCd: string, city: string): { title: string; sub: string } {
   const any = "学区（小学校・中学校）";
-  if (schools.status === "loading") return { title: "確認中…", sub: any };
+  if (schools.status === "loading") return { title: WAIT, sub: any };
   if (schools.status === "error") return { title: "学区を読み込めず", sub: any };
   const s = schools.status === "ok" ? schools.schools : null;
   const e = s?.elementary;
@@ -230,7 +232,7 @@ function CatCell({ title, icon, poi, loading, failed, noData, onClick }: { title
       </span>
       <span className="mt-[5px] block truncate font-semibold leading-[1.15]" style={{ fontSize: 13.5, color: poi ? G.text : G.faint }}>
         {/* 施設は OpenStreetMap にあるものだけ（載っていない店もある）ので、「無い」とは言い切らない */}
-        {poi ? shortName(poi.name) : loading ? "確認中…" : failed ? "読み込めず" : noData ? "準備中" : "データになし"}
+        {poi ? shortName(poi.name) : loading ? WAIT : failed ? "読み込めず" : noData ? "準備中" : "データになし"}
       </span>
       <span className="mt-[3px] block truncate leading-none" style={{ fontSize: 10.5, color: poi?.routed ? G.gold : G.faint, minHeight: 11 }}>
         {poi ? `${walkText(poi)}・${metersText(wayMeters(poi))}` : loading || failed ? "" : "約1.2km以内"}

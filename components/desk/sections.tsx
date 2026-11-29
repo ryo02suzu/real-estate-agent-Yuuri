@@ -29,6 +29,8 @@ import { ParcelButton, ParcelCard, ParcelDetail, registryNeighbors, type ParcelP
 import { PoiCard } from "../poi-card";
 import { MapButton } from "../result-view";
 import { RetryButton } from "../retry-button";
+import { Wait } from "../wait";
+import { WAIT } from "@/lib/app/load-words";
 import { SchoolButton, SchoolCard } from "../school-card";
 import { StationCard, StationLine } from "../station-card";
 import { ZoningCard, ZoningLine } from "../zoning-card";
@@ -79,7 +81,7 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
   const m = result.municipality;
   switch (k) {
     case "basic":
-      return data.triage.pending.length ? "確認中…" : data.triage.headline;
+      return data.triage.pending.length ? WAIT : data.triage.headline;
     case "road": {
       if (data.roads.status === "ok" && data.roads.roads[0]) {
         const r = data.roads.roads[0];
@@ -88,30 +90,30 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
       return `${m.name}・${COVERAGE[m.coverage].short}`;
     }
     case "law": {
-      if (data.zoning.status !== "ok") return data.zoning.status === "loading" ? "確認中…" : "読み込めず";
+      if (data.zoning.status !== "ok") return data.zoning.status === "loading" ? WAIT : "読み込めず";
       const y = data.zoning.zoning.youto[0];
       if (!y) return noYoutoSummary(data.zoning.zoning, data.zoning.st);
       return `${youtoShort(y.name)}${y.bcr && y.far ? ` ${y.bcr}/${y.far}` : ""}`;
     }
     case "hazard": {
-      if (data.hazard.status !== "ok") return data.hazard.status === "loading" ? "確認中…" : data.hazard.status === "error" ? "読み込めず" : "国のデータなし";
+      if (data.hazard.status !== "ok") return data.hazard.status === "loading" ? WAIT : data.hazard.status === "error" ? "読み込めず" : "国のデータなし";
       const t = hazardTotal(data.hazard.report);
-      return t ? `目安：${t.level}` : "確認中…";
+      return t ? `目安：${t.level}` : WAIT;
     }
     case "around": {
       const st = data.stations.status === "ok" ? data.stations.stations[0] : undefined;
       const es = data.schools.status === "ok" ? data.schools.schools.elementary : undefined;
-      return [st ? `${st.name}駅${st.routed ? ` 徒歩${st.minutes}分` : ""}` : data.stations.status === "loading" ? "確認中…" : "", es?.name ?? ""].filter(Boolean).join("・") || "—";
+      return [st ? `${st.name}駅${st.routed ? ` 徒歩${st.minutes}分` : ""}` : data.stations.status === "loading" ? WAIT : "", es?.name ?? ""].filter(Boolean).join("・") || "—";
     }
     case "price": {
-      if (data.landPrice.status !== "ok") return data.landPrice.status === "loading" ? "確認中…" : "読み込めず";
+      if (data.landPrice.status !== "ok") return data.landPrice.status === "loading" ? WAIT : "読み込めず";
       const y = data.zoning.status === "ok" ? data.zoning.zoning.youto[0]?.name : undefined;
       const top = refLandPoint(data.landPrice.hits, y).top;
       return top ? `${top.kind === "公示" ? "公示" : "調査"} ${(top.price / 10000).toFixed(1)}万円/㎡・${distanceText(top.distance)}` : "近くに地点なし";
     }
     case "parcel": {
       const p = data.parcels;
-      if (p.status === "loading") return "確認中…";
+      if (p.status === "loading") return WAIT;
       if (p.status !== "ok") return p.status === "error" ? "読み込めず" : "筆のデータなし";
       return `隣地 ${registryNeighbors(p).length}筆`;
     }
@@ -354,13 +356,13 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
       <p className="desk-subhead">国の地点データ</p>
       <dl className="desk-kv">
         <dt>液状化の発生傾向</dt>
-        <dd>{data.liq.status === "loading" ? "確認中…" : liq ? `${liq.label}（${liq.landform}）` : data.liq.status === "none" ? "データ準備中" : data.liq.status === "error" ? <NotRead source="liq" what="液状化の発生傾向" /> : "データなし"}</dd>
+        <dd>{data.liq.status === "loading" ? <Wait state={data.liq} /> : liq ? `${liq.label}（${liq.landform}）` : data.liq.status === "none" ? "データ準備中" : data.liq.status === "error" ? <NotRead source="liq" what="液状化の発生傾向" /> : "データなし"}</dd>
         <dt>大規模盛土造成地</dt>
-        <dd>{data.zousei.status === "loading" ? "確認中…" : zousei ? zouseiText(zousei) : data.zousei.status === "none" ? "データ準備中" : data.zousei.status === "error" ? <NotRead source="zousei" what="大規模盛土造成地" /> : "—"}</dd>
+        <dd>{data.zousei.status === "loading" ? <Wait state={data.zousei} /> : zousei ? zouseiText(zousei) : data.zousei.status === "none" ? "データ準備中" : data.zousei.status === "error" ? <NotRead source="zousei" what="大規模盛土造成地" /> : "—"}</dd>
         <dt>災害履歴</dt>
-        <dd>{data.rireki.status === "loading" ? "確認中…" : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? <NotRead source="rireki" what="災害履歴" /> : "—"}</dd>
+        <dd>{data.rireki.status === "loading" ? <Wait state={data.rireki} /> : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? <NotRead source="rireki" what="災害履歴" /> : "—"}</dd>
         <dt>避難場所</dt>
-        <dd>{data.evac.status === "loading" ? "確認中…" : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? "3km以内になし" : <NotRead source="evac" what="避難場所" />}</dd>
+        <dd>{data.evac.status === "loading" ? <Wait state={data.evac} /> : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? "3km以内になし" : <NotRead source="evac" what="避難場所" />}</dd>
       </dl>
       <p className="desk-small">{liq ? LIQ_CREDIT : "国土交通省 不動産情報ライブラリ・国土数値情報など（参考）。"}</p>
       <Row>
@@ -483,7 +485,7 @@ export function DealsBlock({ data, limit }: { data: PropertyData; limit?: number
   if (d.status !== "ok")
     return (
       <p className="desk-small">
-        {d.status === "loading" ? "取引事例を読んでいます…" : "取引事例を読み込めませんでした。"}
+        {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : "取引事例を読み込めませんでした。"}
         {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="desk" className="ml-1.5" />}
       </p>
     );

@@ -12,6 +12,7 @@ import { BuildingIcon } from "./icons";
 import { Notes } from "./notes";
 import type { ParcelInfo } from "./parcel-card";
 import { FailNote } from "./retry-button";
+import { Wait } from "./wait";
 import { LOADING, NONE } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
 import { netErrorOf, type NetError } from "@/lib/net";
@@ -63,7 +64,12 @@ function Rows({ hit }: { hit: BuildingHit }) {
 
 /** 地点の建物の中身（PC のカード・スマホの地番の一覧の中） */
 export function BuildingDetail({ state }: { state: Exclude<BuildingState, { status: "none" }> }) {
-  if (state.status === "loading") return <p className="text-[12px] text-muted">建物を確認しています…</p>;
+  if (state.status === "loading")
+    return (
+      <p className="text-[12px] text-muted">
+        <Wait state={state} text="建物のデータを読み込んでいます…" />
+      </p>
+    );
   if (state.status === "error") return <FailNote what="建物のデータ" source="building" />;
   const { hit, others } = state.result;
   return (

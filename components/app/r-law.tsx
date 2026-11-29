@@ -17,6 +17,8 @@ import { G, GCard, GCell, GFaint, GNote, GRow, NUM, TILE } from "./g-ui";
 import { AlertFill } from "./icons";
 import { pendingText } from "./r-ui";
 import { RetryButton } from "../retry-button";
+import { useOffline } from "../use-offline";
+import { WAIT } from "@/lib/app/load-words";
 import type { TabProps } from "./types";
 
 export function LawTab({ result, data, open }: TabProps) {
@@ -24,7 +26,8 @@ export function LawTab({ result, data, open }: TabProps) {
   const m = result.municipality;
   const z = zoning.status === "ok" ? zoning.zoning : undefined;
   const y = z?.youto[0];
-  const pend = <GFaint>{pendingText(zoning.status)}</GFaint>;
+  const offline = useOffline();
+  const pend = <GFaint>{pendingText(zoning, undefined, offline)}</GFaint>;
   const roadList = roads.status === "ok" ? roads.roads : [];
   const hit = building.status === "ok" ? building.result.hit : undefined;
   const hint = y && (!y.bcr || !y.far) && data.landPrice.status === "ok" ? ratioHint(y.name, data.landPrice.hits) : undefined;
@@ -144,7 +147,7 @@ export function LawTab({ result, data, open }: TabProps) {
           icon={<AlertFill size={16} color={warnNotes.length ? "#ffb57a" : "#fff"} />}
           iconBg={warnNotes.length ? "rgba(255,183,94,0.18)" : "rgba(255,255,255,0.1)"}
           title="建築時の注意点"
-          sub={notes.length ? `${notes.length}件：${notes.slice(0, 3).map((n) => n.title).join("・")}` : zoning.status === "loading" ? "確認中…" : "都市計画のデータなし（窓口で確認）"}
+          sub={notes.length ? `${notes.length}件：${notes.slice(0, 3).map((n) => n.title).join("・")}` : zoning.status === "loading" ? WAIT : zoning.status === "error" ? "都市計画のデータを読み込めず" : "都市計画のデータなし（窓口で確認）"}
           right={warnNotes.length ? <span style={{ color: G.warn }}>要注意 {warnNotes.length}</span> : undefined}
           minH={56}
           onClick={notes.length ? () => open("notes") : undefined}

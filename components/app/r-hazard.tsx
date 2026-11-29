@@ -17,6 +17,8 @@ import { PropertyMap } from "./property-map";
 import { metersText } from "./shared";
 import type { HazardPick, TabProps } from "./types";
 import { RetryButton } from "../retry-button";
+import { Wait } from "../wait";
+import { WAIT_CHIP } from "@/lib/app/load-words";
 
 const ICONS: Record<HazardPick | "ekijo", ReactNode> = {
   flood: <WavesFill size={19} color="#8ec5ff" />,
@@ -63,7 +65,7 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
     : (["flood", "naisui", "takashio", "tsunami", "dosha"] as HazardPick[]).map((k) => ({
         kind: k,
         title: k === "dosha" ? "土砂災害" : HAZARDS[k].short,
-        chip: hazard.status === "error" ? "読み込めず" : "確認中",
+        chip: hazard.status === "error" ? "読み込めず" : WAIT_CHIP,
         tone: "none" as Tone,
         lines: [],
       }));
@@ -121,7 +123,7 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
             </p>
           ) : (
             <p className="mt-[10px] font-bold leading-[1.3]" style={{ fontSize: 18, color: G.text }}>
-              {at ? at.label : sel?.chip === "区域外" ? "想定区域の外" : (sel?.chip ?? "確認中")}
+              {at ? at.label : sel?.chip === "区域外" ? "想定区域の外" : (sel?.chip ?? WAIT_CHIP)}
             </p>
           )}
           {sel?.lines.map((l) => (
@@ -167,7 +169,7 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
           icon={<Runner size={20} color="#8ff0c8" />}
           iconBg="rgba(69,211,158,0.14)"
           title={`避難場所${site ? `：${site.name}` : ""}`}
-          right={<GBadge tone={siteM !== undefined && siteM <= EVAC_NEAR_M ? "near" : "none"}>{evac.status === "loading" ? "確認中" : evac.status === "error" ? "読み込めず" : site ? (site.walk ? `徒歩${site.walk.minutes}分` : `直線${metersText(site.straight)}`) : "3km以内になし"}</GBadge>}
+          right={<GBadge tone={siteM !== undefined && siteM <= EVAC_NEAR_M ? "near" : "none"}>{evac.status === "loading" ? WAIT_CHIP : evac.status === "error" ? "読み込めず" : site ? (site.walk ? `徒歩${site.walk.minutes}分` : `直線${metersText(site.straight)}`) : "3km以内になし"}</GBadge>}
           onClick={() => open("evac")}
           minH={52}
         />
@@ -180,10 +182,10 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
             </span>
             <span className="mt-[5px] flex items-baseline gap-[8px] leading-none">
               <b className="shrink-0 font-bold" style={{ fontSize: 17, color: total ? LEVEL_COLOR[total.tone] : G.faint }}>
-                {total ? total.level : hazard.status === "error" ? "読み込めず" : "確認中"}
+                {total ? total.level : hazard.status === "error" ? "読み込めず" : WAIT_CHIP}
               </b>
               <span className="truncate" style={{ fontSize: 12, color: G.sub }}>
-                {total ? total.comment : "国のデータを読んでいます"}
+                {total ? total.comment : hazard.status === "error" ? "国のハザードマップを読み込めませんでした" : <Wait state={hazard} text="国のデータを読み込んでいます…" />}
               </span>
             </span>
           </span>

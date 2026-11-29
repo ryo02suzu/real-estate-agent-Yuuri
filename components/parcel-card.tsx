@@ -19,6 +19,7 @@ import { Fact } from "./fact";
 import { ChevronRightIcon, CopyIcon, ExternalIcon, ParcelIcon } from "./icons";
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
+import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { Tabs } from "./tabs";
 import { useCopy } from "./use-copy";
@@ -260,7 +261,9 @@ export function ParcelCard({ info, chibanzu }: { info: ParcelInfo; chibanzu?: Ch
         謄本・公図を取るときの地番
       </h3>
       {info.status === "loading" ? (
-        <p className="text-[12px] text-muted">筆を確認しています…</p>
+        <p className="text-[12px] text-muted">
+          <Wait state={info} text="筆を読み込んでいます…" />
+        </p>
       ) : info.status === "error" ? (
         <FailNote what="地番の地図データ" source="parcels" />
       ) : info.status === "none" ? (

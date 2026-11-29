@@ -26,6 +26,9 @@ import { displayAddress, manYen, pendingText, yen } from "./r-ui";
 import { Expand, ResearchCard } from "./research";
 import { metersText } from "./shared";
 import { RetryButton } from "../retry-button";
+import { Wait } from "../wait";
+import { useOffline } from "../use-offline";
+import { WAIT } from "@/lib/app/load-words";
 import { statusSummary } from "./status";
 import type { TabProps } from "./types";
 
@@ -33,6 +36,7 @@ const TSUBO = 400 / 121;
 
 export function BasicTab({ result, data, go, open, expand, mapApps, statuses, record, triage, checklist, has3d, neighbors, setNeighbors, pick, motion }: TabProps) {
   const { zoning, parcels, building, stations, schools, landPrice } = data;
+  const offline = useOffline();
   const parcel = parcels.status === "ok" ? parcels.parcel : undefined;
   const z = zoning.status === "ok" ? zoning.zoning : undefined;
   const zst = zoning.status === "ok" ? zoning.st : undefined;
@@ -101,7 +105,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
                 // 「指定なし」「都市計画区域外」と言えるのは、その市のデータがあるときだけ（PC の行と同じ）
                 z.senbiki === "市街化調整区域" ? "指定なし（調整区域）" : !z.tokei && !z.jyuntoshi ? zoningArea(z, zst, noCityPlanning(result.municipality)) : noneLabel(zst, "youto")
               ) : (
-                <GFaint>{pendingText(zoning.status)}</GFaint>
+                <GFaint>{pendingText(zoning, undefined, offline)}</GFaint>
               )
             }
             sub={bcr || far ? `建ぺい${bcr ?? "―"}・容積${far ?? "―"}` : z ? (z.senbiki ?? "都市計画で確認") : ""}
@@ -112,7 +116,9 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             label="地番"
             value={
               parcels.status === "loading" ? (
-                <GFaint />
+                <GFaint>
+                  <Wait state={parcels} />
+                </GFaint>
               ) : parcel ? (
                 <span style={NUM}>{chibanLabel(parcel.chibanRaw).replace(/^地番 /, "")}</span>
               ) : (
@@ -126,27 +132,27 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
           />
           <GCell
             label={condo ? "敷地全体の面積（図面上）" : "面積（図面上）"}
-            value={parcels.status === "loading" ? <GFaint /> : area ? <span style={NUM}>約{areaLabel(area, roughArea)}㎡</span> : <GFaint>{parcels.status === "error" ? "読み込めず" : townCenter || offLot ? "場所を直すと出ます" : "登記で確認"}</GFaint>}
+            value={parcels.status === "loading" ? <GFaint>{WAIT}</GFaint> : area ? <span style={NUM}>約{areaLabel(area, roughArea)}㎡</span> : <GFaint>{parcels.status === "error" ? "読み込めず" : townCenter || offLot ? "場所を直すと出ます" : "登記で確認"}</GFaint>}
             sub={area ? (roughArea ? `公図の形からの目安・約${Math.round(area / TSUBO)}坪` : parcels.status === "ok" && parcels.kind === "address" ? `住所の地点の筆（参考）・約${(area / TSUBO).toFixed(1)}坪` : `約${(area / TSUBO).toFixed(1)}坪・公簿は登記で確認`) : ""}
             onClick={parcel ? () => open("parcel") : undefined}
           />
           <GCell
             label="現況（建物）"
-            value={townCenter ? <GFaint>場所を直すと出ます</GFaint> : building.status === "loading" ? <GFaint /> : building.status === "none" ? <GFaint>データなし</GFaint> : building.status === "error" ? <GFaint>読み込めず</GFaint> : hit ? "建物あり" : "建物なし（データ上）"}
+            value={townCenter ? <GFaint>場所を直すと出ます</GFaint> : building.status === "loading" ? <GFaint><Wait state={building} /></GFaint> : building.status === "none" ? <GFaint>データなし</GFaint> : building.status === "error" ? <GFaint>読み込めず</GFaint> : hit ? "建物あり" : "建物なし（データ上）"}
             sub={hit ? [usageShort(hit.building.usage) || "用途不明", hit.building.above ? `${hit.building.above}階` : "", hit.building.year ? `${hit.building.year}年` : ""].filter(Boolean).join("・") : building.status === "ok" ? "PLATEAU（国交省）のデータ" : ""}
             onClick={building.status !== "none" ? () => open("building") : undefined}
             action={building.status === "error" && <RetryButton source="building" what="建物" tone="glass" />}
           />
           <GCell
             label="最寄り駅"
-            value={stations.status === "loading" ? <GFaint /> : st ? `${st.name}駅` : <GFaint>{stations.status === "error" ? "読み込めず" : "近くに駅なし"}</GFaint>}
+            value={stations.status === "loading" ? <GFaint><Wait state={stations} /></GFaint> : st ? `${st.name}駅` : <GFaint>{stations.status === "error" ? "読み込めず" : "近くに駅なし"}</GFaint>}
             sub={st ? (st.routed ? `徒歩${st.minutes}分・${metersText(st.meters)}` : `直線${metersText(st.straight)}`) : ""}
             onClick={() => open("stations")}
             action={stations.status === "error" && <RetryButton source="stations" what="最寄り駅" tone="glass" />}
           />
           <GCell
             label="小学校区"
-            value={schools.status === "loading" ? <GFaint /> : school ? schoolLabel(school) : <GFaint>{schools.status === "error" ? "読み込めず" : "データなし"}</GFaint>}
+            value={schools.status === "loading" ? <GFaint><Wait state={schools} /></GFaint> : school ? schoolLabel(school) : <GFaint>{schools.status === "error" ? "読み込めず" : "データなし"}</GFaint>}
             sub={school ? (school.walk ? `徒歩${school.walk.minutes}分` : school.owner ? `${school.owner}立` : "小学校区") : schoolWhy ? schoolGapShort(schoolWhy, result.municipality.name) : ""}
             onClick={schools.status === "ok" || schools.status === "none" ? () => open("schools") : undefined}
             action={schools.status === "error" && <RetryButton source="schools" what="学区" tone="glass" />}
@@ -176,7 +182,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             </span>
           ) : (
             <span className="mt-[6px] block leading-none" style={{ fontSize: 14, color: G.faint }}>
-              {landPrice.status === "loading" ? "確認中…" : landPrice.status === "error" ? "読み込めませんでした" : "近くに地価の地点がありません"}
+              {landPrice.status === "loading" ? <Wait state={landPrice} /> : landPrice.status === "error" ? "読み込めませんでした" : "近くに地価の地点がありません"}
             </span>
           )}
         </span>
@@ -229,7 +235,7 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
         <span className="min-w-0 flex-1">
           <span className="block truncate leading-[1.3]" style={{ fontSize: 15, color: G.text }}>
             {loading ? (
-              <b className="font-semibold">確認中…</b>
+              <b className="font-semibold">{WAIT}</b>
             ) : (
               <>
                 <b className="font-bold">{`要注意 ${warns.length}`}</b>
@@ -238,7 +244,7 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
             )}
           </span>
           <span className="mt-[2px] block truncate leading-[1.35]" style={{ fontSize: 12, color: G.sub }}>
-            {loading ? `${triage.pending.join("・")}を読んでいます` : titles || "データで見つかった注意はありません"}
+            {loading ? `${triage.pending.join("・")}を読み込んでいます` : titles || "データで見つかった注意はありません"}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-[2px] font-semibold" style={{ fontSize: 12, color: warns.length ? G.warn : "rgba(255,255,255,0.8)" }}>

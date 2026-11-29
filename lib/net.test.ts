@@ -125,6 +125,35 @@ describe("応答の無い時間で打ち切る（全体の時間の上限では�
     expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].signal!.aborted).toBe(true);
   });
 
+  it("応答しないサーバーは約 30 秒で「応答なし」：時間切れのあとは 1 回だけ読み直す（前は 4 回で約 70 秒）", async () => {
+    const f = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", f);
+    const p = caught(netFetch(URL_, { source: SOURCE.store }));
+    await vi.advanceTimersByTimeAsync(15_000 + 600 + 15_000);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(await p).toEqual({ kind: "noanswer", source: "MICHILU のデータ置き場", status: undefined });
+  });
+
+  it("1 回の待ちが 30 秒以上の大きいファイルは、返事が無ければ読み直さない（約 30 秒で失敗）", async () => {
+    const f = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", f);
+    const p = caught(netJson(URL_, { source: SOURCE.store, timeoutMs: 30_000 }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(await p).toEqual({ kind: "noanswer", source: "MICHILU のデータ置き場", status: undefined });
+  });
+
+  it("すぐ返ってくる通信の失敗（つながらない）は、今までどおり 3 回まで読み直す", async () => {
+    const f = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", f);
+    const p = caught(netFetch(URL_, { source: SOURCE.gsi }));
+    await vi.advanceTimersByTimeAsync(600 + 1800 + 5000);
+    expect(f).toHaveBeenCalledTimes(4);
+    expect(await p).toEqual({ kind: "noanswer", source: "国土地理院", status: undefined });
+  });
+
   it("遅くても届き続けていれば待つ（10 秒ごとに少しずつ、合わせて 50 秒）", async () => {
     let n = 0;
     const body = new ReadableStream<Uint8Array>({

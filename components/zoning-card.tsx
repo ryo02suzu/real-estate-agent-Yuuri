@@ -25,6 +25,7 @@ import { AlertIcon, ChevronRightIcon, ZoningIcon } from "./icons";
 import { Fact } from "./fact";
 import { Notes } from "./notes";
 import { FailNote, RetryButton } from "./retry-button";
+import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -194,7 +195,11 @@ export function ZoningLine({ state, city, onOpen, tile }: { state: ZoningState; 
       >
         <ZoningIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />
         <span className={`shrink-0 text-muted ${state.status === "ok" && !onOpen ? "short:hidden" : ""}`}>都市計画</span>
-        {state.status === "loading" && <span className="truncate text-muted">確認中…</span>}
+        {state.status === "loading" && (
+          <span className="truncate text-muted">
+            <Wait state={state} />
+          </span>
+        )}
         {state.status === "error" && <span className="truncate text-muted">データを読み込めませんでした</span>}
         {state.status === "ok" && (
           // 1行に収まる分だけ出す（入らない印は折り返して隠れる。全部は押して開く一覧で見る）
@@ -231,7 +236,11 @@ export function ZoningCard({ state, city }: { state: ZoningState; city: string }
         <ZoningIcon className="h-4 w-4 text-brand-light" />
         法令に基づく制限（参考）
       </h3>
-      {state.status === "loading" && <p className="text-[12px] text-muted">都市計画を確認しています…</p>}
+      {state.status === "loading" && (
+        <p className="text-[12px] text-muted">
+          <Wait state={state} text="都市計画のデータを読み込んでいます…" />
+        </p>
+      )}
       {state.status === "error" && <FailNote what="都市計画のデータ" source="zoning" />}
       {state.status === "ok" && <ZoningDetail state={state} city={city} />}
     </section>

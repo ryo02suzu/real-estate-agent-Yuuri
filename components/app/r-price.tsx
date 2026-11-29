@@ -15,6 +15,7 @@ import { DealsSection } from "./r-deals";
 import { manYen, yen } from "./r-ui";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
+import { Wait } from "../wait";
 
 /** 「3.02億円」「12.4億円」「8,500万円」 */
 export function okuText(v: number): string {
@@ -89,7 +90,7 @@ export function PriceTab(props: TabProps) {
             <GStat
               label="地価×面積"
               value={area ? `約${okuText(area * top.price)}` : "―"}
-              note={area ? `${Math.round(area).toLocaleString("ja-JP")}㎡×上の単価` : parcels.status === "loading" ? "筆を確認中…" : rough ? "推定の筆は対象外" : condo ? "マンションの敷地は対象外" : !matched && want ? `近くに${want}の地点なし` : "地番か地図で調べると出ます"}
+              note={area ? `${Math.round(area).toLocaleString("ja-JP")}㎡×上の単価` : parcels.status === "loading" ? "筆を読み込み中…" : rough ? "推定の筆は対象外" : condo ? "マンションの敷地は対象外" : !matched && want ? `近くに${want}の地点なし` : "地番か地図で調べると出ます"}
               small
             />
           </div>
@@ -118,7 +119,7 @@ export function PriceTab(props: TabProps) {
         </>
       ) : (
         <div className="rounded-[18px] px-[14px] py-[16px] leading-[1.6]" style={{ ...TILE, fontSize: 14, color: G.sub }}>
-          {landPrice.status === "loading" ? "地価公示・地価調査の地点を確認しています…" : landPrice.status === "error" ? "地価のデータを読み込めませんでした。" : "4km以内に地価公示・地価調査の地点がありません。"}
+          {landPrice.status === "loading" ? <Wait state={landPrice} text="地価公示・地価調査の地点を読み込んでいます…" /> : landPrice.status === "error" ? "地価のデータを読み込めませんでした。" : "4km以内に地価公示・地価調査の地点がありません。"}
           {landPrice.status === "error" && (
             <span className="mt-[8px] flex justify-end">
               <RetryButton source="landPrice" what="地価" tone="glass" />

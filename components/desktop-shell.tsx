@@ -123,6 +123,7 @@ export function DesktopShell({
   input,
   setInput,
   loading,
+  searching,
   error,
   history,
   favorites,
@@ -143,6 +144,8 @@ export function DesktopShell({
   input: string;
   setInput: (v: string) => void;
   loading: boolean;
+  /** いま調べている住所・地番（地図で選んだ地点は null） */
+  searching?: string | null;
   error: string | null;
   history: HistoryItem[];
   favorites: FavoriteItem[];
@@ -381,7 +384,7 @@ export function DesktopShell({
             toolsClassName="desk-map-tools"
             skin="desk"
             places={ok ? places : undefined}
-            waitLabel={loading ? input : undefined}
+            waitLabel={loading ? (searching ?? input) : undefined}
             deskTod={tod}
             deskMotion={motionOn}
             deskIntro={intro}
@@ -398,7 +401,7 @@ export function DesktopShell({
       <div className="desk-ui">
         {/* ページの見出し（画面には出さない。前はホームの真ん中のカードにあった） */}
         <h1 className="sr-only">MICHILU：住所か地番から、物件のまわりの道路・法令・ハザードを地図と 3D で調べる</h1>
-        <Topbar input={input} setInput={setInput} loading={loading} onSearch={onSearch} onPick={onPickAddress} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={onPickHistory} />
+        <Topbar input={input} setInput={setInput} loading={loading} searching={searching} onSearch={onSearch} onPick={onPickAddress} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={onPickHistory} />
         <Rail
           open={overlay}
           onOpen={onRail}

@@ -4,6 +4,7 @@
 // 市区町村が水防法・土砂災害防止法に基づいて作るハザードマップではないので、重要事項説明には使えない。
 // 画面では参考として出し、市区町村のハザードマップ（わがまちハザードマップの登録先）へ案内する
 import { cityCode } from "./codes";
+import { netErrorOf, type NetError } from "../net";
 
 /** 地点を読むタイルのズーム（約 1m の画素。重ねるハザードマップのタイルは z17 まで） */
 export const HAZARD_ZOOM = 17;
@@ -327,7 +328,8 @@ export type KindReport =
       /** 国のデータがこの辺り（約40km四方）に無い（内水だけ調べる。市区町村が国にデータを出していない） */
       noData?: boolean;
     }
-  | { status: "error" };
+  /** error：読めなかったわけ（失敗の種類と提供元。lib/net.ts） */
+  | { status: "error"; error?: NetError };
 
 export type HazardReport = Partial<Record<HazardKind, KindReport>>;
 
@@ -357,8 +359,9 @@ async function readKind(kind: HazardKind, lat: number, lng: number, fetchTile: T
       if (!region) return { status: "ok", hits, noData: true };
     }
     return { status: "ok", hits };
-  } catch {
-    return { status: "error" };
+  } catch (e) {
+    const error = netErrorOf(e);
+    return error ? { status: "error", error } : { status: "error" };
   }
 }
 

@@ -11,6 +11,7 @@ import { ChevronRightIcon, TrainIcon } from "./icons";
 import { Notes } from "./notes";
 import { PoiList, type PoiState } from "./poi-card";
 import { FailNote, RetryButton } from "./retry-button";
+import { Wait } from "./wait";
 import { Sheet } from "./sheet";
 import { Tabs } from "./tabs";
 import { LOADING } from "@/lib/app/load-state";
@@ -97,7 +98,7 @@ export function StationLine({ state, pois, onOpen, tile }: { state: StationState
       >
         <TrainIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />
         <span className={onOpen ? "shrink-0 text-muted" : "sr-only"}>最寄り駅</span>
-        {state.status === "loading" && <span className="truncate text-muted">{onOpen ? "確認中…" : "最寄り駅を確認中…"}</span>}
+        {state.status === "loading" && <span className="truncate text-muted">{onOpen ? <Wait state={state} /> : "最寄り駅を読み込み中…"}</span>}
         {state.status === "error" && <span className="truncate text-muted">{onOpen ? "道路のデータを読み込めませんでした" : "最寄り駅を出せませんでした"}</span>}
         {top && (
           <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap">
@@ -165,7 +166,11 @@ export function StationCard({ state }: { state: StationState }) {
         <TrainIcon className="h-4 w-4 text-brand-light" />
         最寄り駅（徒歩の目安）
       </h3>
-      {state.status === "loading" && <p className="mt-1 text-[12px] text-muted">確認中…</p>}
+      {state.status === "loading" && (
+        <p className="mt-1 text-[12px] text-muted">
+          <Wait state={state} />
+        </p>
+      )}
       {state.status === "error" && <FailNote what="最寄り駅" source="stations" className="mt-1 text-[12px] leading-[1.6] text-muted" />}
       {state.status === "ok" && <StationList stations={state.stations} />}
     </section>

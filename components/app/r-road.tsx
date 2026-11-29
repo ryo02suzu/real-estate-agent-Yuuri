@@ -12,6 +12,7 @@ import { G, GBadge, GCard, GFaint, GHead, GMain, GNote, GPill, GRow, TILE, TILE_
 import { RoadIcon } from "./icons";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
+import { Wait } from "../wait";
 
 /** 市町村の道路種別の地図が、ネットでどこまで見られるか */
 export const COVER: Record<string, string> = {
@@ -83,7 +84,9 @@ export function RoadTab({ result, data, open, front, pick }: TabProps) {
           ))}
           {roads.status === "loading" && (
             <li className="py-[8px]" style={{ fontSize: 14 }}>
-              <GFaint>市町村の道路の地図を読んでいます…</GFaint>
+              <GFaint>
+                <Wait state={roads} text="市町村の道路の地図を読み込んでいます…" />
+              </GFaint>
             </li>
           )}
           {roads.status === "ok" && !list.length && (

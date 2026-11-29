@@ -1,0 +1,52 @@
+// 読み込みの言い方（docs/features.md の 200 の B。PC・スマホ・コピー・書類で同じ言葉にする）。
+// - 機械が読んでいる間は「読み込み中…」（「確認」は人がすること：確認済み・要確認・公式図を確認）。住所検索だけは「調べています…」
+// - 8 秒たっても届かなければ「読み込み中…（通信が遅いようです）」、オフラインで待っている間は「オフラインです。つながると自動で読み直します」
+// - 読めなかったときは「〈何〉を読み込めませんでした」と、失敗の種類（lib/net.ts の NetError）から言えるわけ。利用者の電波のせいにしない・
+//   効かないことを頼まない
+// - 3 つの状態の字は混ぜない：「該当なし」（読んで、何も無い）・「国のデータなし」（データが無い所。確かめる先を言う）・「読み込めず」（読めなかった）
+import { SOURCE, type NetError } from "../net";
+import { isSlow } from "./load-state";
+
+/** 読み込み中（行の一言） */
+export const WAIT = "読み込み中…";
+/** 読み込み中（札） */
+export const WAIT_CHIP = "読み込み中";
+/** 8 秒たっても届かないときに添える */
+export const SLOW_NOTE = "（通信が遅いようです）";
+/** オフラインで待っている間（つながると lib/net.ts が続きを読む） */
+export const OFFLINE_WAIT = "オフラインです。つながると自動で読み直します";
+/** 読めなかった（札） */
+export const FAILED_CHIP = "読み込めず";
+
+/** 読み込み中の行の一言。base は行の言い方（無ければ「読み込み中…」） */
+export function waitText(state: { status: string }, offline: boolean, base = WAIT): string {
+  if (offline) return OFFLINE_WAIT;
+  return isSlow(state) ? `${base}${SLOW_NOTE}` : base;
+}
+
+/** 読めなかったわけ（失敗の種類から。言えないときは undefined） */
+export function failCause(e?: NetError): string | undefined {
+  switch (e?.kind) {
+    case "offline":
+      return OFFLINE_WAIT;
+    case "noanswer":
+      return `${e.source}から応答がありません`;
+    case "server":
+      return `${e.source}のサーバーが混んでいます${e.status ? `（${e.status}）` : ""}`;
+    case "blocked":
+      // ログイン画面への転送（保護されたプレビュー）は MICHILU のデータ置き場だけ。ほかの提供元に断られたときは、効かないことを頼まない
+      return e.source === SOURCE.store ? "ログインが切れています。ページを読み込み直してください" : undefined;
+    case "gone":
+      return "公開データの場所が変わりました（MICHILU の更新待ち）";
+    case "unreadable":
+      return "データの形が読めませんでした";
+    default:
+      return undefined;
+  }
+}
+
+/** 「〈何〉を読み込めませんでした。〈わけ〉。」（わけが言えなければ前だけ） */
+export function failText(what: string, e?: NetError): string {
+  const cause = failCause(e);
+  return `${what}を読み込めませんでした。${cause ? `${cause}。` : ""}`;
+}

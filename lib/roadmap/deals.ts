@@ -179,5 +179,5 @@ export function totalText(yen: number): string {
 export async function loadDeals(code: string, base = DEALS_DATA.url): Promise<DealFile | null> {
   if (!base) return null;
   // 市区町村のファイルは大きいことがあるので、応答の無い時間を長めに待つ（lib/net.ts）。無い（404）ときは null
-  return netJson<DealFile>(`${base.replace(/\/$/, "")}/${dealFile(code)}.json`, { source: FROM.store, accept: [404], timeoutMs: 45_000 });
+  return netJson<DealFile>(`${base.replace(/\/$/, "")}/${dealFile(code)}.json`, { source: FROM.store, accept: [404], timeoutMs: 30_000 });
 }
