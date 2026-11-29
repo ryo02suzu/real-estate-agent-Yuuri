@@ -29,7 +29,7 @@ export type TopicStatus = {
   hint: string;
   /** 読めなかったとき、「読み直す」で読み直すデータの種類（lib/app/reload.ts） */
   retry?: string[];
-  /** あなたが確かめて記録した答えの要約（「道路種別 42条2項、幅員 3.6m」。PC の項目の見出しの横に出す。R3） */
+  /** あなたが確かめて記録した答えの短い要約（「道路種別 42条2項、幅員 3.6m」。方角ごとの答えは「北側 42条2項 ほか1本」。PC の項目の見出しの横に 1 行で出す。R3） */
   recorded?: string;
 };
 
@@ -70,7 +70,7 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const r = recorded(records, topic);
     // 確かめた答えがあれば、行の字もあなたの記録にする（前は札だけ「一部確認 2/4」になり、字は「道路種別：未確認」のままだった。R3）
     const sum = recordSummary(records, topic);
-    out.push({ topic, label: RECORD_ITEMS[topic].label, ...auto, ...(r ?? {}), ...(sum ? { value: recordSummaryText(sum), recorded: sum.text } : {}) });
+    out.push({ topic, label: RECORD_ITEMS[topic].label, ...auto, ...(r ?? {}), ...(sum ? { value: recordSummaryText(sum), recorded: sum.short } : {}) });
   };
 
   // 道路：市の公開データで種別が読めれば取得済み。読めない市は公式図（リンク）か窓口

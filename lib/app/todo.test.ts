@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideNote, sideValue, sourceFor, tickChange, withUnit } from "./todo";
+import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideConflict, sideNote, sideValue, sourceFor, tickChange, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
@@ -249,13 +249,37 @@ describe("道路が 2 本以上のときの方角ごとの答え（R6）", () =>
     expect(roadSides(null)).toEqual([]);
   });
 
-  it("方角の所だけ入れ替え・足し・消す。方角の無い前からの答えは残る", () => {
+  it("方角の所だけ入れ替え・足し・消す", () => {
     expect(sideNote(undefined, "北側", "42条1項1号")).toBe("北側 42条1項1号");
     expect(sideNote("北側 42条1項1号", "東側", "42条2項")).toBe("北側 42条1項1号／東側 42条2項");
     expect(sideNote("北側 42条1項1号／東側 42条2項", "北側", "42条1項5号（位置指定）")).toBe("東側 42条2項／北側 42条1項5号（位置指定）");
     expect(sideNote("北側 42条1項1号／東側 42条2項", "東側", "")).toBe("北側 42条1項1号");
     expect(sideNote("北側 42条1項1号", "北側", "")).toBeUndefined();
-    expect(sideNote("42条2項", "北側", "42条1項1号")).toBe("42条2項／北側 42条1項1号");
+  });
+
+  it("1本だけの答えと方角ごとの答えは混ぜない。書くと消える答えは sideConflict で先に分かる（画面で聞いてから書く）", () => {
+    // 前は「42条2項／北側 42条1項1号」と混ざっていた
+    expect(sideConflict("42条2項", "北側")).toEqual(["42条2項"]);
+    expect(sideNote("42条2項", "北側", "42条1項1号")).toBe("北側 42条1項1号");
+    // 前は「1本だけ」で札を押すと、方角ごとの答えが黙って消えていた（今は消える答えを見せて聞く）
+    expect(sideConflict("北側 42条1項1号／東側 42条2項", null)).toEqual(["北側 42条1項1号", "東側 42条2項"]);
+    expect(sideNote("北側 42条1項1号／東側 42条2項", null, "43条2項")).toBe("43条2項");
+    // 消えるものが無ければ聞かない
+    expect(sideConflict("北側 42条1項1号", "東側")).toEqual([]);
+    expect(sideConflict("42条2項", null)).toEqual([]);
+    expect(sideConflict(undefined, "北側")).toEqual([]);
+    // 答えを消すだけのときは、その答えだけ（もう一方の書き方の答えは消さない）
+    expect(sideNote("42条2項／北側 42条1項1号", null, "")).toBe("北側 42条1項1号");
+    expect(sideNote("42条2項／北側 42条1項1号", "北側", "")).toBe("42条2項");
+    // 1本だけの答えは 1 つ（前と同じ）
+    expect(sideNote("42条2項", null, "42条1項1号")).toBe("42条1項1号");
+  });
+
+  it("記録のシートを開いたときの方角：方角ごとの答えのある最初の方角（道路種別・幅員のどちらでも）。無ければ 1本だけ", () => {
+    expect(firstSide(["東側 42条2項／北側 42条1項1号", undefined], ["北側", "東側"])).toBe("北側");
+    expect(firstSide([undefined, "東側 4m"], ["北側", "東側"])).toBe("東側");
+    expect(firstSide(["42条2項", "4m"], ["北側", "東側"])).toBeNull();
+    expect(firstSide(["北側 42条2項"], [])).toBeNull();
   });
 
   it("方角の答えを読む。方角を選んでいないとき（1本だけ）は方角の付いていない答え", () => {

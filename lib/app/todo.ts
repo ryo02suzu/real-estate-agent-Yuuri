@@ -164,7 +164,7 @@ export function mergeNote(note: string | undefined, f: ResultField, value: strin
 /** 方角（北から時計回り。lib/app/neighbor-plan.ts の DIRS と同じ並び） */
 const SIDE_ORDER = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
 /** 方角の付いた答えの頭（「北側 」） */
-const SIDE_HEAD = /^(北東|北西|南東|南西|北|南|東|西)側 /;
+export const SIDE_HEAD = /^(北東|北西|南東|南西|北|南|東|西)側 /;
 
 /**
  * 物件が接する道路の方角（R6）：地理院の地図で土地に接する道路（front）と、地番の地図で接する道路の筆の向き（水路は入れない）。
@@ -176,15 +176,32 @@ export function roadSides(front: readonly { direction: string }[] | null | undef
   return SIDE_ORDER.filter((d) => dirs.has(d)).map((d) => `${d}側`);
 }
 
+/** 方角の答えか（side が null なら、方角の付いていない答え＝「1本だけ」の答え） */
+const ofSide = (side: string | null) => (x: string) => (side ? x.startsWith(`${side} `) : !SIDE_HEAD.test(x));
+
 /**
  * 道路が 2 本以上のとき、方角ごとの答え（R6）：「北側 42条1項1号／東側 42条2項」。side の所だけ入れ替える（無ければ足す。value が
- * 空なら消す）。方角の無い答え（前からの「42条2項」）はそのまま残す。書き方は文字のまま（書類にはそのまま載る。82）
+ * 空なら、その答えだけ消す）。side が null（1本だけ）なら、方角の付いていない 1 つの答え。答えを書くと、もう一方の書き方の答え（方角で
+ * 書くときは 1本だけの答え、1本だけで書くときは方角ごとの答え）は消える（「42条2項／北側 42条1項1号」のように混ぜない）ので、
+ * 消える答えがあるときは書く前に画面で確かめる（sideConflict）。書き方は文字のまま（書類にはそのまま載る。82）
  */
-export function sideNote(note: string | undefined, side: string, value: string): string | undefined {
-  const head = `${side} `;
+export function sideNote(note: string | undefined, side: string | null, value: string): string | undefined {
   const v = value.trim();
-  const next = [...(note ?? "").split(SEP).filter((x) => x && !x.startsWith(head)), ...(v ? [head + v] : [])].join(SEP);
-  return next || undefined;
+  const parts = (note ?? "").split(SEP).filter(Boolean);
+  const next = !v ? parts.filter((x) => !ofSide(side)(x)) : side ? [...parts.filter((x) => SIDE_HEAD.test(x) && !ofSide(side)(x)), `${side} ${v}`] : [v];
+  return next.join(SEP) || undefined;
+}
+
+/** side で答えを書くと消える、もう一方の書き方の答え（方角で書くときは 1本だけの答え、1本だけで書くときは方角ごとの答え）。無ければ空 */
+export function sideConflict(note: string | undefined, side: string | null): string[] {
+  const parts = (note ?? "").split(SEP).filter(Boolean);
+  return side ? parts.filter((x) => !SIDE_HEAD.test(x)) : parts.filter((x) => SIDE_HEAD.test(x));
+}
+
+/** 記録のシートを開いたときの方角：方角ごとの答えのある最初の方角（sides の並び）。無ければ null（1本だけ） */
+export function firstSide(notes: readonly (string | undefined)[], sides: readonly string[]): string | null {
+  const parts = notes.flatMap((n) => (n ?? "").split(SEP));
+  return sides.find((d) => parts.some((x) => x.startsWith(`${d} `))) ?? null;
 }
 
 /** 方角の答え（無ければ空）。side が無ければ、方角の付いていない答え */
@@ -288,10 +305,10 @@ export function answerPatch(
   prev: { done?: boolean; method?: Method; source?: string; note?: string } | undefined,
   f: ResultField,
   value: string,
-  o: { action: string; visits?: MapVisits; where?: string; city?: string; /** 方角（道路が 2 本以上のとき。R6） */ side?: string | null },
+  o: { action: string; visits?: MapVisits; where?: string; city?: string; /** 道路種別・幅員の方角（null は 1本だけ。R6・sideNote）。ほかの欄は undefined */ side?: string | null },
 ): { done: boolean; method?: Method; source?: string; note?: string } {
   const v = withUnit(f, value);
-  const note = o.side ? sideNote(prev?.note, o.side, v) : mergeNote(prev?.note, f, v);
+  const note = o.side !== undefined ? sideNote(prev?.note, o.side, v) : mergeNote(prev?.note, f, v);
   // 答えを消したら、答えが残っているときだけ確認済みのまま（前は札をもう一度押して答えを消しても「確認済み」が残り、
   // 「あなたの確認：道路種別 確認済み」と出ていた。やることのシートの「確かめた結果」と同じ決まり）
   if (!v) return { done: !!prev?.done && !!note, method: prev?.method, source: prev?.source, note };

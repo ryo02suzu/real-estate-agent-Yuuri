@@ -6,7 +6,7 @@
 import { Check, ChevronDown, ExternalLink, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
-import { answerPatch, fieldsOf, fieldValue, sideValue, tickChange, type ResultField } from "@/lib/app/todo";
+import { answerPatch, fieldsOf, fieldValue, firstSide, sideConflict, sideValue, tickChange, withUnit, type ResultField } from "@/lib/app/todo";
 import type { Action } from "@/lib/app/triage";
 import { parsePhones } from "@/lib/phone";
 import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
@@ -88,10 +88,15 @@ export function RecordSheet({
   // この物件の公式の地図を開いたか（答えの札を押したときの方法の初めの値。lib/app/map-visit.ts）。道路の答えには道路種別の図だけ、
   // ハザードの答えにはハザードマップだけを使う（lib/app/todo.ts の MapVisits）
   const visits = { road: useMapOpened(pid, ["road"]), hazard: useMapOpened(pid, ["hazard"]) };
+  // 道路が 2 本以上のとき、どの道路の答えか（R6）。道路種別と幅員で同じ方角を使う（前は別々で、幅員を開くと「1本だけ」に戻り、
+  // 方角の無い幅員になっていた）。選んでいなければ、方角ごとの答えのある最初の方角（無ければ 1本だけ）
+  const [pickedSide, setSide] = useState<string | null | undefined>(undefined);
   if (!open || !topic) return null;
   const item = RECORD_ITEMS[topic];
   const recs = records.items[topic] ?? {};
   const done = item.subs.filter((s) => recs[s.id]?.done).length;
+  const roadSides = topic === "road" && (sides?.length ?? 0) >= 2 ? sides : undefined;
+  const side = pickedSide !== undefined ? pickedSide : firstSide([recs.kind?.note, recs.width?.note], roadSides ?? []);
   // 道路種別と幅員の答えがそろったら次にやることを済みにし、答えを全部消したら MICHILU が付けた済みだけを外す（R4。決まりは tickChange）
   const tick = (sub: string, after: PropertyRecords) => {
     const change = checklist && actions ? tickChange(records, after, topic, sub, checklist, actions) : undefined;
@@ -108,10 +113,11 @@ export function RecordSheet({
     if (r.saved) tick(sub, r.records);
   };
   // 答えの札を押した（数字を書いて「記録」を押した）：答えをメモに入れて確認済みにする。方法・出典は黙って決めない（R5）
-  const answer = (sub: string, action: string, f: ResultField, value: string, side: string | null) =>
+  const answer = (sub: string, action: string, f: ResultField, value: string, side?: string | null) =>
     write(sub, answerPatch(recs[sub], f, value, { action, visits, where: actions?.find((a) => a.id === action)?.where, city: road?.city, side }));
   const close = () => {
     setTicked(null);
+    setSide(undefined);
     onClose();
   };
   const remove = (sub: string) => {
@@ -170,7 +176,16 @@ export function RecordSheet({
               <div className="expand" data-open={isOpen ? "1" : "0"} aria-hidden={!isOpen}>
                 <div>
                   <div className="pb-3 pl-[48px] pr-1">
-                    <Answers sub={s.id} topic={topic} note={r?.note} hints={hints} sides={topic === "road" && (s.id === "kind" || s.id === "width") && (sides?.length ?? 0) >= 2 ? sides : undefined} onAnswer={answer} />
+                    <Answers
+                      sub={s.id}
+                      topic={topic}
+                      note={r?.note}
+                      hints={hints}
+                      sides={roadSides}
+                      side={topic === "road" && (s.id === "kind" || s.id === "width") ? side : undefined}
+                      onSide={setSide}
+                      onAnswer={answer}
+                    />
                     <div className="flex flex-wrap gap-1.5">
                       {METHODS.map((m) => {
                         const sel = r?.method === m;
@@ -266,32 +281,78 @@ function RoadMapLink({ link, road, pid }: { link: ResolvedLink; road: RoadRecord
 /**
  * 開いた確認事項の、確かめた答えの札（R4）。次にやることの「確かめた結果」の欄と同じ札（lib/app/todo.ts の RESULT_FIELDS）と、
  * データで読んだ値（「データ 42条2項」）。押すと記録して確認済みにする（もう一度押すと、その答えを消す）。幅員・接道の長さは数字を書いて「記録」。
- * 答えは窓口・図で確かめた言葉を写すためのもの（MICHILU の判定ではない）
+ * 答えは窓口・図で確かめた言葉を写すためのもの（MICHILU の判定ではない）。
+ * 道路種別・幅員（side が undefined でない）は、道路が 2 本以上なら方角ごとに書ける（R6。「北側 42条2項／東側 42条1項1号」。どれが前面道路かは
+ * 判断しない）。方角ごとの答えと 1本だけの答えは混ぜない：もう一方の書き方の答えがあれば、それを見せておき、書く前に消してよいかを聞く
+ * （前は 1本だけの答えのあとに方角の答えを書くと「42条2項／北側 42条1項1号」と混ざり、「1本だけ」で札を押すと方角ごとの答えが黙って消えていた）
  */
-function Answers({ sub, topic, note, hints, sides, onAnswer }: { sub: string; topic: RecordTopic; note?: string; hints?: Record<string, string>; sides?: string[]; onAnswer: (sub: string, action: string, f: ResultField, value: string, side: string | null) => void }) {
-  // 道路が 2 本以上のとき、どの道路の答えか（R6。「北側 42条2項／東側 42条1項1号」と書く。どれが前面道路かは判断しない）
-  const [side, setSide] = useState<string | null>(null);
+function Answers({
+  sub,
+  topic,
+  note,
+  hints,
+  sides,
+  side,
+  onSide,
+  onAnswer,
+}: {
+  sub: string;
+  topic: RecordTopic;
+  note?: string;
+  hints?: Record<string, string>;
+  /** 道路が 2 本以上のときの方角（「北側」など） */
+  sides?: string[];
+  /** 選んでいる方角（null は 1本だけ）。道路種別・幅員の欄だけ（ほかは undefined） */
+  side?: string | null;
+  onSide: (side: string | null) => void;
+  onAnswer: (sub: string, action: string, f: ResultField, value: string, side?: string | null) => void;
+}) {
+  // 消える答えがあるときに、書く前に聞いている答え
+  const [ask, setAsk] = useState<{ action: string; f: ResultField; value: string; drop: string[] } | null>(null);
   const fields = fieldsOf(topic, sub);
   if (!fields.length) return null;
+  const sided = side !== undefined;
+  // いまの方角で書くと消える、もう一方の書き方の答え（見せておく）
+  const other = sided ? sideConflict(note, side) : [];
+  const write = (action: string, f: ResultField, value: string) => {
+    const drop = sided && value.trim() ? sideConflict(note, side) : [];
+    if (drop.length) setAsk({ action, f, value, drop });
+    else {
+      setAsk(null);
+      onAnswer(sub, action, f, value, side);
+    }
+  };
   return (
     <div className="mb-2.5">
-      {sides && (
+      {sided && sides && (
         <div className="mb-2">
           <p className="text-[12px] font-semibold text-[#41506a]">どの道路か</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {[null, ...sides].map((x) => (
-              <Answer key={x ?? "one"} on={side === x} onClick={() => setSide(x)}>
+              <Answer
+                key={x ?? "one"}
+                on={side === x}
+                onClick={() => {
+                  setAsk(null);
+                  onSide(x);
+                }}
+              >
                 {x ?? "1本だけ"}
               </Answer>
             ))}
           </div>
         </div>
       )}
+      {other.length > 0 && (
+        <p className="mb-1.5 text-[11.5px] leading-[1.55] text-muted">
+          {side ? "1本だけの答え" : "方角ごとの答え"}：{other.join("／")}
+        </p>
+      )}
       <p className="text-[12px] font-semibold text-[#41506a]">確かめた答え（押すと記録して確認済みに）</p>
       {fields.map(({ action, field: f }) => {
-        const cur = sides ? sideValue(note, side) : fieldValue(note, f);
+        const cur = sided ? sideValue(note, side) : fieldValue(note, f);
         const hint = hints?.[`${f.topic}.${f.sub}`];
-        const put = (v: string) => onAnswer(sub, action, f, cur === v ? "" : v, sides ? side : null);
+        const put = (v: string) => write(action, f, cur === v ? "" : v);
         return (
           <div key={action} className="mt-1.5">
             {fields.length > 1 && <p className="mb-1 text-[11.5px] text-muted">{f.label}</p>}
@@ -310,10 +371,33 @@ function Answers({ sub, topic, note, hints, sides, onAnswer }: { sub: string; to
                 ))}
               </div>
             )}
-            {f.unit && <UnitAnswer key={`${side}|${cur}`} field={f} value={cur} onSave={(v) => onAnswer(sub, action, f, v, sides ? side : null)} />}
+            {f.unit && <UnitAnswer key={`${side}|${cur}`} field={f} value={cur} onSave={(v) => write(action, f, v)} />}
           </div>
         );
       })}
+      {ask && (
+        <div className="mt-2 rounded-xl bg-[#fff1d6] px-3 py-2 text-[12px] leading-[1.6] text-[#8a4f3a]">
+          <p>
+            {side
+              ? `1本だけの答え（${ask.drop.join("／")}）を消して、${side}の答え「${withUnit(ask.f, ask.value)}」にしますか？`
+              : `方角ごとの答え（${ask.drop.join("／")}）を消して、1本だけの答え「${withUnit(ask.f, ask.value)}」にしますか？`}
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <Answer
+              on={false}
+              onClick={() => {
+                onAnswer(sub, ask.action, ask.f, ask.value, side);
+                setAsk(null);
+              }}
+            >
+              消して書く
+            </Answer>
+            <Answer on={false} onClick={() => setAsk(null)}>
+              やめる
+            </Answer>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -108,4 +108,15 @@ describe("あなたの確認の要約（調査の状況の行・確認の記録�
     const r: PropertyRecords = { ...records, items: { road: { kind: { done: true, note, at } } } };
     expect(recordSummary(r, "road")!.text).toBe(`道路種別 ${note.slice(0, 24)}…`);
   });
+
+  it("方角ごとの答えは道路ごとに切り、2本目・3本目の道路を隠さない。1 行の短い形は 1 本目と「ほか N 本」（R6）", () => {
+    const kind = "北側 42条1項5号（位置指定）／東側 42条2項／南西側 42条1項1号";
+    const r: PropertyRecords = { ...records, items: { road: { kind: { done: true, note: kind, at }, width: { done: true, note: "北側 4m／東側 3.6m", at } } } };
+    const s = recordSummary(r, "road")!;
+    // 前は全体を 24 字で切り「北側 42条1項5号（位置指定）／東側 42条…」となって 3 本目が出なかった
+    expect(s.text).toBe(`道路種別 ${kind}、幅員 北側 4m／東側 3.6m`);
+    expect(s.short).toBe("道路種別 北側 42条1項5号（位置指定） ほか2本、幅員 北側 4m ほか1本");
+    // 方角の無い答えは前と同じ
+    expect(recordSummary(records, "road")!.short).toBe("道路種別 42条2項、幅員 3.6m");
+  });
 });
