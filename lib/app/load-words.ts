@@ -5,7 +5,8 @@
 //   効かないことを頼まない
 // - 3 つの状態の字は混ぜない：「該当なし」（読んで、何も無い）・「国のデータなし」（データが無い所。確かめる先を言う）・「読み込めず」（読めなかった）
 import { LOGIN_WALL } from "../diag";
-import type { NetError } from "../net";
+import { netErrorOf, type NetError } from "../net";
+import { GeocoderUnavailable, ReverseGeocoderUnavailable } from "../roadmap/geocode";
 import { isSlow } from "./load-state";
 
 /** 読み込み中（行の一言） */
@@ -51,6 +52,21 @@ export function failCause(e?: NetError): string | undefined {
 export function failText(what: string, e?: NetError): string {
   const cause = failCause(e);
   return `${what}を読み込めませんでした。${cause ? `${cause}。` : ""}`;
+}
+
+/**
+ * 住所・地番・地図で選んだ地点を調べられなかったときの一言（app/page.tsx。PC・スマホで同じ）。byAddress：住所・地番で調べた
+ * （地図で選べば調べられることがあるので勧める。地図で選んだ地点のときは勧めない）。offline：端末がオフライン。
+ * 国土地理院が失敗を返した・応答しないときは、利用者の通信のせいにしない（前は応答が無いと「通信できませんでした。接続を確かめて」と
+ * 言っていた。国土地理院の住所検索は、障害・混雑で応答しないことがある）。オフラインのときだけ、つながってからと言う
+ */
+export function searchFailText(e: unknown, byAddress: boolean, offline: boolean): string {
+  if (e instanceof ReverseGeocoderUnavailable) return "市区町村の判定（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。";
+  if (e instanceof GeocoderUnavailable) return "住所検索（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。地図で場所を選んで調べることはできます。";
+  const ne = netErrorOf(e);
+  if (ne?.kind === "offline" || offline) return "オフラインです。つながってから、もう一度調べてください。";
+  const what = ne ? (ne.kind === "noanswer" ? `${ne.source}から応答がありません` : (failCause(ne) ?? "調べられませんでした")) : "調べられませんでした";
+  return `${what}。少し時間をおいてもう一度調べてください。${byAddress ? "地図で場所を選んで調べることもできます。" : ""}`;
 }
 
 /** 1 行の欄（PC の概要の行など）の言い方：「読み込めず：〈わけ〉」（わけが言えなければ「読み込めませんでした」） */

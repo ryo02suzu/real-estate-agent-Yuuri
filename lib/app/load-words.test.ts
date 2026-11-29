@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NetError, SOURCE } from "../net";
 import { LOADING, SLOW } from "./load-state";
-import { failCause, failText, OFFLINE_WAIT, unreadLines, waitText } from "./load-words";
+import { GeocoderUnavailable, ReverseGeocoderUnavailable } from "../roadmap/geocode";
+import { failCause, failText, OFFLINE_WAIT, searchFailText, unreadLines, waitText } from "./load-words";
 
 describe("読み込み中の言い方（lib/app/load-words.ts）", () => {
   it("機械が読んでいる間は「読み込み中…」。8 秒たっても届かなければ「（通信が遅いようです）」を添える", () => {
@@ -15,6 +16,26 @@ describe("読み込み中の言い方（lib/app/load-words.ts）", () => {
   it("オフラインで待っている間は、そう言う（つながると自動で読み直す）", () => {
     expect(waitText(LOADING, true)).toBe(OFFLINE_WAIT);
     expect(waitText(SLOW, true)).toBe("オフラインです。つながると自動で読み直します");
+  });
+});
+
+describe("調べられなかったときの一言（住所検索・地図で選んだ地点。M3）", () => {
+  it("国土地理院から応答が無いときは、端末がつながっていれば利用者の接続のせいにしない（決めた言い方「国土地理院から応答がありません」）", () => {
+    const t = searchFailText(new NetError("noanswer", SOURCE.gsi), true, false);
+    expect(t).toBe("国土地理院から応答がありません。少し時間をおいてもう一度調べてください。地図で場所を選んで調べることもできます。");
+    expect(t).not.toMatch(/接続を確かめ|通信できません|電波/);
+    // 地図で選んだ地点のときは、地図を勧めない
+    expect(searchFailText(new NetError("noanswer", SOURCE.gsi), false, false)).toBe("国土地理院から応答がありません。少し時間をおいてもう一度調べてください。");
+  });
+  it("端末がオフラインのときだけ、つながってからと言う", () => {
+    expect(searchFailText(new NetError("offline", SOURCE.gsi), true, false)).toBe("オフラインです。つながってから、もう一度調べてください。");
+    expect(searchFailText(new NetError("noanswer", SOURCE.gsi), true, true)).toBe("オフラインです。つながってから、もう一度調べてください。");
+  });
+  it("国土地理院が失敗を返したとき・ほかの失敗", () => {
+    expect(searchFailText(new GeocoderUnavailable("x"), true, false)).toContain("住所検索（国土地理院）が今つながりにくくなっています");
+    expect(searchFailText(new ReverseGeocoderUnavailable("x"), false, false)).toContain("市区町村の判定（国土地理院）が今つながりにくくなっています");
+    expect(searchFailText(new NetError("server", SOURCE.store, 503), true, false)).toBe("MICHILU のデータ置き場のサーバーが混んでいます（503）。少し時間をおいてもう一度調べてください。地図で場所を選んで調べることもできます。");
+    expect(searchFailText(new TypeError("x"), true, false)).toBe("調べられませんでした。少し時間をおいてもう一度調べてください。地図で場所を選んで調べることもできます。");
   });
 });
 
