@@ -23,6 +23,7 @@ import { DocView, LetterView, PrintLetter, TextLetter } from "./doc-view";
 import { FaxCover, SendPanel, TemplateChips } from "./inquiry-send";
 import { TemplatesSheet } from "./template-editor";
 import { RetryAllButton, useReloadNeeded } from "../retry-button";
+import { itemList } from "@/lib/app/load-words";
 
 const NAVY = "#133664";
 const PRIMARY = "flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-light to-brand py-2.5 text-[14px] font-bold text-white shadow-soft dense:py-2";
@@ -274,7 +275,7 @@ export function UnreadNotes({ pending, failed, doing, ready }: { pending: readon
     <ul className="mt-2 space-y-1 text-[12px] leading-[1.5]">
       {pending.length > 0 ? (
         <li className="rounded-xl bg-[#fff4e5] px-3 py-2 text-[#7a5a2a]">
-          読み込み中：{pending.join("・")}。終わってから{doing}すると全部入ります（いま{doing}すると、その欄は「読み込み中だった項目」に入ります）。
+          読み込み中：{itemList(pending)}。終わってから{doing}すると全部入ります（いま{doing}すると、その欄は「読み込み中だった項目」に入ります）。
         </li>
       ) : ready && !failed.length ? (
         // 「そろっています」は、読めなかったデータも無いときだけ（前は読めなかったデータの真上にも出ていた）
@@ -282,7 +283,7 @@ export function UnreadNotes({ pending, failed, doing, ready }: { pending: readon
       ) : null}
       {failed.length > 0 && (
         <li className="rounded-xl bg-[#f6e4dc] px-3 py-2 text-[#8a4f3a]">
-          読めなかったデータ：{failed.join("・")}
+          読めなかったデータ：{itemList(failed)}
           {reload ? `。${reload}。` : "（読み直すと入ることがあります）。"}
           <RetryAllButton count={failed.length} className="ml-1 align-middle" />
         </li>

@@ -81,6 +81,13 @@ export function rowFailText(e?: NetError): string {
  */
 export const LAW_PARTS = { morido: "盛土規制法の区域", hourei: "砂防指定地・急傾斜地などの区域", tochi: "自然公園・農業振興地域・森林" } as const;
 
+/**
+ * 読み込み中・読めなかった項目を並べる字（画面・コピー・印刷・書類で同じ）。項目の名前に「・」が入る（「都市計画・法令」
+ * 「砂防指定地・急傾斜地などの区域」）ので、項目の間は「、」にする（前は「都市計画・法令・地価」が 3 件に見え、横の
+ * 「読めなかった 2 件を読み直す」と数が合わなかった）
+ */
+export const itemList = (items: readonly string[]): string => items.join("、");
+
 /** 読めなかったデータの一覧の名前（画面・コピー・印刷・書類で同じ） */
 export const UNREAD_LABEL = "読めなかったデータ";
 /** 読み込み中だった項目の一覧の名前（コピー・印刷・書類を作ったときに、まだ読み込み中だったもの） */
@@ -98,7 +105,7 @@ export const PENDING_DOC_NOTE = "読み込みが終わってから、作り直�
  */
 export function unreadLines(t: { pending: readonly string[]; failed: readonly string[] }): string[] {
   return [
-    ...(t.pending.length ? [`${PENDING_LABEL}：${t.pending.join("・")}（${PENDING_DOC_NOTE}）`] : []),
-    ...(t.failed.length ? [`${UNREAD_LABEL}：${t.failed.join("・")}（${UNREAD_DOC_NOTE}）`] : []),
+    ...(t.pending.length ? [`${PENDING_LABEL}：${itemList(t.pending)}（${PENDING_DOC_NOTE}）`] : []),
+    ...(t.failed.length ? [`${UNREAD_LABEL}：${itemList(t.failed)}（${UNREAD_DOC_NOTE}）`] : []),
   ];
 }

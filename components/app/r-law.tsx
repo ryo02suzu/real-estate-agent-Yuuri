@@ -19,7 +19,7 @@ import { pendingText } from "./r-ui";
 import { siteProblemText } from "@/lib/diag";
 import { ReloadPageButton, RetryButton, useSiteProblem } from "../retry-button";
 import { useOffline } from "../use-offline";
-import { WAIT } from "@/lib/app/load-words";
+import { itemList, WAIT } from "@/lib/app/load-words";
 import type { TabProps } from "./types";
 
 export function LawTab({ result, data, open }: TabProps) {
@@ -130,7 +130,7 @@ export function LawTab({ result, data, open }: TabProps) {
         <div className="flex items-center justify-end gap-[8px] px-[4px]">
           {zoning.status === "ok" && (
             <span className="min-w-0 flex-1 truncate" style={{ fontSize: 12, color: G.faint }}>
-              {zoning.failed?.length ? `${zoning.failed.join("・")}を読み込めず` : problem ? siteProblemText(problem).split("。")[0] : "データの時点を読み込めず"}
+              {zoning.failed?.length ? `${itemList(zoning.failed)}を読み込めず` : problem ? siteProblemText(problem).split("。")[0] : "データの時点を読み込めず"}
             </span>
           )}
           {problem && zoning.status === "ok" && !zoning.failed?.length ? <ReloadPageButton tone="glass" /> : <RetryButton source="zoning" what="都市計画" tone="glass" />}

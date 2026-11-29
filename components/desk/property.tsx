@@ -46,7 +46,7 @@ import { RetryAllButton, useReloadNeeded } from "../retry-button";
 import { DiagLink } from "../diag-sheet";
 import { Wait } from "../wait";
 import { useOffline } from "../use-offline";
-import { OFFLINE_WAIT } from "@/lib/app/load-words";
+import { itemList, OFFLINE_WAIT } from "@/lib/app/load-words";
 import { displayAddress } from "../app/r-ui";
 import { topicStatuses } from "../app/status";
 import type { FrontRoad, HazardPick } from "../app/types";
@@ -502,7 +502,7 @@ export function DeskProperty(props: Props) {
                 {doneN} / {data.triage.actions.length}
               </b>
               {/* 読み込み中の項目（オフラインで待っている間は、地図の上の帯と同じ一言。つながると続きを読む） */}
-              {data.triage.pending.length > 0 && <span className="hint ml-2">{offline ? OFFLINE_WAIT : `読み込み中：${data.triage.pending.slice(0, 2).join("・")}`}</span>}
+              {data.triage.pending.length > 0 && <span className="hint ml-2">{offline ? OFFLINE_WAIT : `読み込み中：${itemList(data.triage.pending.slice(0, 2))}`}</span>}
             </span>
             <span className="chips">
               <span className={`chip ${warns ? "warn" : unread ? "" : "ok"}`}>要注意 {!warns && unread ? "—" : warns}</span>
@@ -581,7 +581,7 @@ export function DeskProperty(props: Props) {
           <div className="flex items-center gap-2 border-b border-[var(--line)] px-[18px] py-[7px] text-[12px] text-[var(--muted)]">
             {/* 新しい版が出た・ログインが切れたと分かったら、そう言う（ボタンは「ページを読み込み直す」になる） */}
             <span className="min-w-0 flex-1">
-              読めなかった：{data.triage.failed.join("・")}
+              読めなかった：{itemList(data.triage.failed)}
               {reloadNeeded && `。${reloadNeeded}`}
             </span>
             {/* どこで止まったかを見る（components/diag-sheet.tsx） */}

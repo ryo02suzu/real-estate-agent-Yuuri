@@ -12,6 +12,7 @@ import type { RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
 import { copyText, Overlay } from "./ui";
 import { RetryAllButton, useReloadNeeded } from "../retry-button";
+import { itemList } from "@/lib/app/load-words";
 
 export function TriageOverlay({ result, triage, checklist, title, onClose, onRecord }: { result: Ok; triage: Triage; checklist: { done: Set<string>; toggle: (id: string) => void }; title: string; onClose: () => void; onRecord: (t: RecordTopic) => void }) {
   const warns = triage.issues.filter((i) => i.level === "warn");
@@ -43,12 +44,12 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
       {triage.pending.length > 0 && (
         <p className="desk-note mt-2 flex items-center gap-2">
           <span className="desk-loading" aria-hidden />
-          {triage.pending.join("・")}を読み込んでいます…
+          {itemList(triage.pending)}を読み込んでいます…
         </p>
       )}
       {triage.failed.length > 0 && (
         <p className="placenote warn mt-2">
-          読めなかったデータ：{triage.failed.join("・")}
+          読めなかったデータ：{itemList(triage.failed)}
           {reload && `。${reload.split("。")[0]}`}
           <RetryAllButton count={triage.failed.length} tone="desk" className="ml-1.5" />
         </p>

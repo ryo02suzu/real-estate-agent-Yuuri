@@ -79,6 +79,7 @@ import { docText } from "@/lib/app/doc";
 import { inquiryDeptOf, inquiryInputOf } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { useAutoRetry } from "@/lib/app/reload";
+import { itemList } from "@/lib/app/load-words";
 import { RetryAllButton } from "../retry-button";
 import { DiagSheet, useDiagOpen } from "../diag-sheet";
 import { checkBuild, notePart } from "@/lib/diag";
@@ -1717,7 +1718,7 @@ function PropertyView({
               : { text: pl.neighbors.length ? `物件の筆＋隣地 ${pl.neighbors.length}筆` : "物件の筆", tone: pl.reference ? "warn" : "ok" },
       guide: { text: "詳細図と広域図を A4 に", tone: "ok" },
       memo: pending.length
-        ? { text: `${pending.slice(0, 2).join("・")}を読み込み中`, tone: "busy" }
+        ? { text: `${itemList(pending.slice(0, 2))}を読み込み中`, tone: "busy" }
         : failed.length
           ? { text: `読めないデータ ${failed.length}つ`, tone: "warn" }
           : { text: recordsDone ? `データそろった・記録${recordsDone}件` : "データがそろいました", tone: "ok" },
@@ -1740,15 +1741,16 @@ function PropertyView({
   // 書類・出力のページに出す、この物件の調査の状態（lib/app/doc-status.ts）。数と文字だけを見て入れ直す
   const actionsLeft = data.triage.actions.filter((a) => !checklist.done.has(a.id)).length;
   const actionsTotal = data.triage.actions.length;
-  const pendingKey = data.triage.pending.join("・");
-  const failedKey = data.triage.failed.join("・");
+  // 名前の並びの鍵（名前に「・」が入るので、名前に無い改行でつなぐ。前は「・」で分け直して「都市計画・法令」が 2 つになっていた）
+  const pendingKey = data.triage.pending.join("\n");
+  const failedKey = data.triage.failed.join("\n");
   const recordsDone = recordsDoneCount(records);
   useEffect(() => {
     publishDocStatus({
       key: myKey,
       headline: data.triage.headline,
-      pending: pendingKey ? pendingKey.split("・") : [],
-      failed: failedKey ? failedKey.split("・") : [],
+      pending: pendingKey ? pendingKey.split("\n") : [],
+      failed: failedKey ? failedKey.split("\n") : [],
       actionsLeft,
       actionsTotal,
       records: recordsDone,

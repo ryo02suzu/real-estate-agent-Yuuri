@@ -27,7 +27,7 @@ import { Fact } from "./fact";
 import { Notes } from "./notes";
 import { FailNote, ReloadPageButton, RetryButton, useSiteProblem } from "./retry-button";
 import { Wait } from "./wait";
-import { failText, LAW_PARTS, rowFailText } from "@/lib/app/load-words";
+import { failText, itemList, LAW_PARTS, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
 import { useReadKey, useReadState } from "@/lib/app/reload";
@@ -355,7 +355,7 @@ function OtherPart({ state: { morido, hourei, tochi, iseki, failed }, city }: { 
           <div className={ROW}>
             <dt className={LABEL}>読み込めず</dt>
             <dd className="min-w-0 flex-1">
-              <span className={`block ${VALUE} text-ink`}>{failed.join("・")}</span>
+              <span className={`block ${VALUE} text-ink`}>{itemList(failed)}</span>
               <span className={SUB}>
                 国のデータを読み込めませんでした（区域に入っていないという意味ではありません）。区域を指定した都道府県・市の資料で確かめてください。
                 <RetryButton source="zoning" what="区域のデータ" className="ml-1 align-middle" />

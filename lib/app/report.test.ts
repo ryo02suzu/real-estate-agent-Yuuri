@@ -179,7 +179,7 @@ describe("結果の文面（要点・詳しく）", () => {
     const t: Triage = { ...triage, pending: ["地価", "最寄り駅"], failed: ["学区"] };
     const lines = docText(buildReport(result, { ...input, triage: t }, { detail: "short", date: new Date(2026, 10, 29) })).split("\n");
     const i = lines.findIndex((l) => l.startsWith("■ 要点"));
-    expect(lines[i + 1]).toContain("読み込み中だった項目：地価・最寄り駅（読み込みが終わってから、作り直してください）");
+    expect(lines[i + 1]).toContain("読み込み中だった項目：地価、最寄り駅（読み込みが終わってから、作り直してください）");
     expect(lines[i + 2]).toContain("読めなかったデータ：学区（読み直してから、作り直してください）");
     // そろっているときは何も足さない
     expect(docText(buildReport(result, input, { detail: "short", date: new Date(2026, 10, 29) }))).not.toMatch(/読み込み中だった項目|読めなかったデータ/);

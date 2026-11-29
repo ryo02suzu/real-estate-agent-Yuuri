@@ -27,6 +27,7 @@ import { TemplatesSheet } from "../app/template-editor";
 import type { Ok, PropertyData } from "../app/use-property";
 import { BodyPortal, copyText, Overlay, type Toast } from "./ui";
 import { RetryAllButton, useReloadNeeded } from "../retry-button";
+import { itemList } from "@/lib/app/load-words";
 
 /**
  * 作る前の知らせ（PC。スマホの調査メモの印刷と同じ）：読み込み中の項目と、読めなかったデータ（その場で読み直せる）。
@@ -40,12 +41,12 @@ export function UnreadCheck({ triage, doing }: { triage: { pending: readonly str
     <div className="mb-2">
       {triage.pending.length > 0 && (
         <p className="desk-small mt-0">
-          <b>読み込み中：{triage.pending.join("・")}</b>。終わってから{doing}すると全部入ります（いま{doing}すると、その欄は「読み込み中だった項目」に入ります）。
+          <b>読み込み中：{itemList(triage.pending)}</b>。終わってから{doing}すると全部入ります（いま{doing}すると、その欄は「読み込み中だった項目」に入ります）。
         </p>
       )}
       {triage.failed.length > 0 && (
         <p className="desk-small">
-          <b>読めなかったデータ：{triage.failed.join("・")}</b>
+          <b>読めなかったデータ：{itemList(triage.failed)}</b>
           {reload ? `。${reload}。` : "（読み直すと入ることがあります）。"}
           <RetryAllButton count={triage.failed.length} tone="desk" className="ml-1.5" />
         </p>
@@ -210,11 +211,11 @@ export function DocsOverlay({ kind, setKind, result, data, records, checklist, t
                 <p>道路種別・都市計画・法令・ハザード・地番・建物・地価・駅・学区・周辺の施設と、要注意点と次にやること、あなたの確認の記録を A4（2枚）にまとめます。2枚目は窓口で書き込む回答欄です。</p>
                 {/* 「そろっています」は、読み込み中も読めなかったデータも無いときだけ（前は読めなかったデータの真上にも出ていた） */}
                 {data.triage.pending.length > 0 ? (
-                  <p className="placenote">読み込み中：{data.triage.pending.join("・")}。終わってから印刷すると全部入ります。</p>
+                  <p className="placenote">読み込み中：{itemList(data.triage.pending)}。終わってから印刷すると全部入ります。</p>
                 ) : (
                   !data.triage.failed.length && <p className="placenote">データはそろっています。</p>
                 )}
-                {data.triage.failed.length > 0 && <p className="placenote warn">読めなかったデータ：{data.triage.failed.join("・")}</p>}
+                {data.triage.failed.length > 0 && <p className="placenote warn">読めなかったデータ：{itemList(data.triage.failed)}</p>}
                 <p className="hint">画面（地図・3D・カルテ）は印刷しません。印刷の画面で「PDF に保存」を選ぶと PDF になります。</p>
               </div>
             )}

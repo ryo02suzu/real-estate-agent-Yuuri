@@ -28,7 +28,7 @@ import { metersText } from "./shared";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
 import { useOffline } from "../use-offline";
-import { WAIT } from "@/lib/app/load-words";
+import { itemList, WAIT } from "@/lib/app/load-words";
 import { statusSummary } from "./status";
 import type { TabProps } from "./types";
 
@@ -260,7 +260,7 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
             )}
           </span>
           <span className="mt-[2px] block truncate leading-[1.35]" style={{ fontSize: 12, color: G.sub }}>
-            {loading ? `${triage.pending.join("・")}を読み込んでいます` : titles || "データで見つかった注意はありません"}
+            {loading ? `${itemList(triage.pending)}を読み込んでいます` : titles || "データで見つかった注意はありません"}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-[2px] font-semibold" style={{ fontSize: 12, color: warns.length ? G.warn : "rgba(255,255,255,0.8)" }}>

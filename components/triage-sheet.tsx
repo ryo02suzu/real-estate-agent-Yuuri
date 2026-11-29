@@ -14,6 +14,7 @@ import { CopyIcon, ExternalIcon } from "./icons";
 import { Sheet } from "./sheet";
 import { useCopy } from "./use-copy";
 import { RetryAllButton, useReloadNeeded } from "./retry-button";
+import { itemList } from "@/lib/app/load-words";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -57,10 +58,10 @@ export function TriageBody({ result, triage }: { result: Ok; triage: Triage }) {
           問題になりそうな所
           <span className="text-[11px] font-normal text-muted">{triage.headline}</span>
         </h3>
-        {triage.pending.length > 0 && <p className="mt-1 text-[11px] text-muted">{triage.pending.join("・")}を読み込んでいます…</p>}
+        {triage.pending.length > 0 && <p className="mt-1 text-[11px] text-muted">{itemList(triage.pending)}を読み込んでいます…</p>}
         {triage.failed.length > 0 && (
           <p className="mt-1 text-[11px] text-[#8a4f3a]">
-            読めなかったデータ：{triage.failed.join("・")}
+            読めなかったデータ：{itemList(triage.failed)}
             {reload && `。${reload.split("。")[0]}`}
             <RetryAllButton count={triage.failed.length} className="ml-1 align-middle" />
           </p>

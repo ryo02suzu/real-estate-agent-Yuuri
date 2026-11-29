@@ -2,7 +2,7 @@
 // を決める。自動で取得した情報（データの読み込みの状態）と、あなたの確認の記録（lib/records.ts）は別で、記録があればそちらが勝つ
 // （全部の確認事項が済むまで「確認済み」にはならない）。次にやることの案内は、確認の手順と公式資料への入口だけ（判定はしない）
 import { hazardTotal } from "@/lib/app/hazard-level";
-import { FAILED_CHIP, failText, WAIT_CHIP, waitText } from "@/lib/app/load-words";
+import { FAILED_CHIP, failText, itemList, WAIT_CHIP, waitText } from "@/lib/app/load-words";
 import { failedHazardNames } from "@/lib/roadmap/hazard";
 import { RECORD_ITEMS, topicProgress, type PropertyRecords, type RecordTopic } from "@/lib/records";
 import { chibanLabel, isLotChiban } from "@/lib/roadmap/parcel";
@@ -100,7 +100,7 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     if (zoning.status === "loading") push("law", { status: "loading", chip: WAIT_CHIP, value: waitText(zoning, offline, "区域のデータを読み込んでいます…"), hint });
     else if (zoning.status === "error") push("law", { status: "failed", chip: FAILED_CHIP, value: failText("区域のデータ", zoning.error), hint: "読み直すか、担当課で確認", retry: ["zoning"] });
     else if (zoning.status === "ok" && zoning.failed?.length)
-      push("law", { status: "failed", chip: "一部読めず", value: `${zoning.failed.join("・")}のデータを読み込めませんでした${issues.length ? `。要注意 ${warn}・要確認 ${issues.length - warn}` : ""}`, hint: "読み直すか、担当課で確認", retry: ["zoning"] });
+      push("law", { status: "failed", chip: "一部読めず", value: `${itemList(zoning.failed)}のデータを読み込めませんでした${issues.length ? `。要注意 ${warn}・要確認 ${issues.length - warn}` : ""}`, hint: "読み直すか、担当課で確認", retry: ["zoning"] });
     else push("law", { status: "auto", chip: "取得済み", value: issues.length ? `要注意 ${warn}・要確認 ${issues.length - warn}：${issues.slice(0, 2).map((i) => i.title).join("・")}` : "データで見つかった注意はありません", hint });
   }
   // ハザード

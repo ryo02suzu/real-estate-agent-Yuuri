@@ -3,6 +3,7 @@
 // （components/app/docs.tsx）が読む。物件の画面はほかのページを見ている間も残っているので、ページを切り替えても状態は残る。
 // 端末の外には出さない（メモリの中だけ）
 import { useSyncExternalStore } from "react";
+import { itemList } from "./load-words";
 
 export type DocStatus = {
   /** 物件の鍵（lib/favorites.ts の favoriteKey） */
@@ -44,7 +45,7 @@ export function useDocStatus(key: string | undefined): DocStatus | undefined {
 }
 
 /** 名前は2つまで並べ、残りは数で（幅の狭い画面で1行に収まるように） */
-const few = (names: string[]) => (names.length > 2 ? `${names.slice(0, 2).join("・")} ほか${names.length - 2}` : names.join("・"));
+const few = (names: string[]) => (names.length > 2 ? `${itemList(names.slice(0, 2))} ほか${names.length - 2}` : itemList(names));
 
 /** カードの物件の名前の下の1行：「やること あと8件・確認の記録 3件・読み込み中（地価）」 */
 export function docStatusLine(s: DocStatus): string {
