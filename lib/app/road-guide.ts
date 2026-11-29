@@ -2,6 +2,7 @@
 // 市のページ（入口）を開く地図は、開いたあとにどこを押すかが分からないと使えないので、ボタンのすぐ下とくわしい話のシートに出す
 import { linkTexts } from "../roadmap/link-texts";
 import type { ResolvedLink } from "../roadmap/municipalities";
+import type { SheetHit } from "../roadmap/sheets";
 
 /** 入口しか開けない地図で、開き方の文が無いとき：スマホの結果の上にある「住所をコピー」を使う */
 export const PHONE_COPY_HINT = "上の「住所をコピー」を押して、地図の住所検索に貼り付けてください。";
@@ -45,4 +46,15 @@ export function roadSheetTexts(links: ResolvedLink[], name: string): { heading: 
       ? "地図に色の無い道は載っていません。前面道路と幅員は、地図と現地で確かめ、最終確認は窓口で行ってください。"
       : "前面道路の種別と幅員は、現地と窓口で確かめてください。",
   };
+}
+
+/**
+ * ZIP にまとめて配られている図（青森県の道路種別図）の、図面番号と手順（R15）。スマホで ZIP（約16〜70MB）を落とさずに、PC やメモへ
+ * 渡すためのコピー用。住所・地点は入れない（図面番号と県のページだけ）
+ */
+export function zipCopyText(pref: string, sheet: SheetHit): string {
+  const office = sheet.howto?.match(/「([^」]+管内分)」/)?.[1];
+  const file = sheet.howto?.match(/「(印刷用_[^」]+)」/)?.[1];
+  const head = `${pref}の道路種別図：図面 ${sheet.label}${sheet.neighbor ? `（隣の ${sheet.neighbor.label} も）` : ""}。`;
+  return office && file ? `${head}県のページ（${sheet.url}）の「${office}」の ZIP の中の「${file}」` : `${head}${sheet.url}${sheet.howto ? ` ${sheet.howto}` : ""}`;
 }

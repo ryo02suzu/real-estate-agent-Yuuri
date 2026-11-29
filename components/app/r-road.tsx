@@ -6,7 +6,7 @@
 // どれも地図のデータの参考で、建築基準法の道路か・接道の条件を満たすかは判断しない（市の図と窓口で確かめる）
 import { deptLabel } from "@/lib/roadmap/dept";
 import { Check, Copy, ListChecks, Pencil, Phone, Route } from "lucide-react";
-import { roadGuide } from "@/lib/app/road-guide";
+import { roadGuide, zipCopyText } from "@/lib/app/road-guide";
 import { noteMapOpen } from "@/lib/app/map-visit";
 import { recordSummary } from "@/lib/app/confirmed";
 import { topicProgress } from "@/lib/records";
@@ -63,6 +63,9 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
   const copyName = copyHasLot(result) ? "住所と地番" : "住所";
   const phraseCopy = useCopy();
   const addrCopy = useCopy();
+  // ZIP の図（青森県）：図面番号と手順をコピーして、PC やメモに渡せるように（住所は入れない。R15）
+  const zipText = mapLink?.sheet?.zip ? zipCopyText(m.pref, mapLink.sheet) : undefined;
+  const zipCopy = useCopy();
   const contact = result.contact;
   const phones = contact?.phone ? parsePhones(contact.phone) : [];
   const dept = contact ? deptLabel(m.name, contact.dept) : "";
@@ -208,6 +211,8 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
                 物件の図面は {mapLink.sheet.label}
               </b>
               （図の{mapLink.sheet.where}あたり{mapLink.sheet.neighbor ? `。境に近いので隣の ${mapLink.sheet.neighbor.label} も` : ""}）。{mapLink.sheet.howto}
+              {/* ZIP は大きい（県のページの ZIP は約16〜70MB。大きさは上の手順の中）。ブラウザからは ZIP の中の 1 枚だけを読めない（県のサーバーが許していない） */}
+              大きなファイルなので、モバイル回線では時間と通信量がかかります（Wi-Fi や PC でも開けます）。
             </p>
           )}
           {/* 開いたあとの道順（市のページのどこを押すか・同意は自分で、など）。3行まで出し、押すと全部の地図の分が読める */}
@@ -227,8 +232,13 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
           )}
           {/* 地図のサイトで打つ字のコピーと、隣の図（物件が図の境に近いとき。PC の地図ボタンの下と同じ。前はスマホでは出ていなかった。R7）。
               ZIP の図（青森県）は上の図面番号の案内で隣の図を言っている */}
-          {(phrase || entryOnly || (mapLink.sheet?.neighbor && !mapLink.sheet.zip)) && (
+          {(phrase || entryOnly || zipText || (mapLink.sheet?.neighbor && !mapLink.sheet.zip)) && (
             <div className="no-scrollbar -mx-[14px] -mt-[2px] flex gap-[6px] overflow-x-auto px-[14px]">
+              {zipText && (
+                <GPill onClick={() => zipCopy.copy(zipText)} icon={zipCopy.done ? <Check size={13} strokeWidth={2.4} absoluteStrokeWidth /> : <Copy size={13} strokeWidth={1.9} absoluteStrokeWidth />}>
+                  {zipCopy.done ? "図面番号と手順をコピーしました" : "図面番号と手順をコピー"}
+                </GPill>
+              )}
               {phrase && (
                 <GPill onClick={() => phraseCopy.copy(phrase)} icon={phraseCopy.done ? <Check size={13} strokeWidth={2.4} absoluteStrokeWidth /> : <Copy size={13} strokeWidth={1.9} absoluteStrokeWidth />}>
                   {phraseCopy.done ? `「${phrase}」をコピーしました` : `「${phrase}」をコピー`}

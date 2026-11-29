@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { linkTexts } from "../roadmap/link-texts";
 import { buildLinks, findMunicipality } from "../roadmap/municipalities";
-import { PHONE_COPY_HINT, roadGuide, roadSheetTexts } from "./road-guide";
+import { PHONE_COPY_HINT, roadGuide, roadSheetTexts, zipCopyText } from "./road-guide";
 
 // スマホの「道路」タブには、地図の開き方（市のページのどこを押すか）が出ていなかった（PC だけ）。
 // 入口のページを開く市では、開いたあとの道順が分からないと地図にたどり着けない
@@ -48,6 +48,13 @@ describe("スマホの「道路」タブの、地図の開き方（lib/app/road-
     const gosho = links("02205", 40.808334, 140.445602);
     expect(gosho[0].sheet?.zip).toBe(true);
     expect(roadGuide(gosho).every((x) => !x.neighbor)).toBe(true);
+  });
+
+  it("青森県の ZIP の図：図面番号と手順をコピーする字（隣の図も。住所は入れない。R15）", () => {
+    const sheet = links("02205", 40.808334, 140.445602)[0].sheet!;
+    const t = zipCopyText("青森県", sheet);
+    expect(t).toBe("青森県の道路種別図：図面 10HD01（隣の 10GD91 も）。県のページ（https://www.pref.aomori.lg.jp/soshiki/kendo/kenju/kijyunho.html#建築基準法上の道路種別について）の「西北県土整備事務所管内分」の ZIP の中の「印刷用_10HD01.pdf」");
+    expect(t).not.toMatch(/五所川原|布屋町|40\.8|140\.4/);
   });
 
   it("近畿で登録した市（調査中・非公開・区域外を除く）は、道路種別の地図に開き方がある", () => {
