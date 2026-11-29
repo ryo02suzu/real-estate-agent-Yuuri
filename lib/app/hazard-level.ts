@@ -2,7 +2,7 @@
 // カードの印（区域外・区域の中の区分「0.5〜3m」・近くの区域までの距離「約9m先」）と一言にする。まとめは、区域にかかる種類・近くに
 // 区域がある種類・読めなかった種類・データの無い種類を MICHILU がまとめた事実で、安全かどうかの評価ではない（「低い」「高い」の
 // ような言い方をしない。色と針は区分の深さの目安。根拠の画面で読んだ値をすべて出す）
-import { HAZARDS, hitChipTexts, nearChipTexts, nearZones, type HazardClass, type HazardKind, type HazardReport, type KindReport, type LayerHit } from "../roadmap/hazard";
+import { HAZARDS, hazardNames, hitChipTexts, nearZones, type HazardClass, type HazardKind, type HazardReport, type KindReport, type LayerHit } from "../roadmap/hazard";
 import { FAILED_CHIP, failCause, WAIT_CHIP } from "./load-words";
 
 /** 印の種類。tone は色（区域外=緑、浅い区分・近くに区域=淡い黄、0.5m以上・警戒区域=黄、3m以上・特別警戒区域=赤、データなし・読み込み中=灰、地図で確認=青） */
@@ -111,14 +111,28 @@ export type HazardTotal = {
   tone: Tone;
   /** メーターの針（0=左端、1=右端。区分の深さの目安）。読み込めない種類があってまとめを出せないときは無し（針を出さない） */
   needle: number | undefined;
-  /** 1行の事実（PC のハザードの見出し・比較の表）：「洪水0.5〜3m・高潮0.3m未満」「洪水の区域が約9m先」「区域外・内水はデータなし」 */
+  /**
+   * 1行の事実（PC のハザードの節の見出し・比較の表）：「洪水0.5〜3m・高潮0.3m未満」「洪水3〜5m（土砂災害は読み込めず）」
+   * 「洪水0.5〜3m ほか・内水はデータなし」「洪水 約9m先・内水はデータなし」「区域外・内水はデータなし」
+   */
   headline: string;
-  /** 一言（区域にかかる種類・近くの区域・データの無い種類・読めなかった種類と、確かめる先） */
+  /** 一言（区域にかかる種類・読めなかった種類・データの無い種類・近くの区域と、確かめる先） */
   comment: string;
+  /** 一言から最後の確かめる先の文を除いたもの（スマホのまとめの行。すぐ下に市区町村のハザードマップの案内がある） */
+  brief: string;
 };
 
 /** 先頭の n 個を「・」でつなぎ、残りがあれば「 ほか」 */
 const firstOf = (list: string[], n: number) => `${list.slice(0, n).join("・")}${list.length > n ? " ほか" : ""}`;
+
+/**
+ * 見出し（1行）に添える、分からない種類（「・内水はデータなし」「（土砂災害は読み込めず）」。2 種類以上読めなければ「（3種は読み込めず）」）。
+ * 区域の中・近くの種類があるときも、読めなかった種類とデータの無い種類を見出しから落とさない（前は「洪水3〜5m」だけで、
+ * 読めなかった土砂災害も、内水のデータが無いことも、PC の見出しと比較の表に出なかった）
+ */
+function unknownTail(none: string[], failed: string[]): string {
+  return `${none.length ? `・${none.join("・")}はデータなし` : ""}${failed.length ? `（${failed.length === 1 ? failed[0] : `${failed.length}種`}は読み込めず）` : ""}`;
+}
 
 /** 一言の中の区域の呼び方（「洪水の想定区域（0.5〜3m）」「土砂災害の特別警戒区域」「家屋倒壊等氾濫想定区域」） */
 function zoneName(kind: HazardKind, cls: HazardClass, withClass: boolean): string {
@@ -131,7 +145,9 @@ function zoneName(kind: HazardKind, cls: HazardClass, withClass: boolean): strin
  * 国のデータのまとめ（MICHILU の目安）。地点が区域の中の種類があれば「区域内」、無くて近くに区域があれば「区域の近く」、
  * どちらも無ければ「区域外」（内水の国のデータが無ければ「区域外（一部データなし）」）。読み込めなかった種類があって、
  * ほかの種類が区域にかからず近くにも無ければ「出せず」（「区域外」と言わない）。色と針は、区域にかかる種類のうちいちばん深い・
- * 強い区分（家屋倒壊等氾濫想定区域は赤）
+ * 強い区分（家屋倒壊等氾濫想定区域は赤）。
+ * 一言は、区域の事実・読めなかった種類・データの無い種類・ほかの種類の近くの区域・確かめる先の順（分からない種類を先に言う。前は
+ * 近くの区域と確かめる先のあとで、スマホの 2 行で切れて「…内水は国のデータがあ…」と逆に読めた）
  */
 export function hazardTotal(report: HazardReport): HazardTotal | null {
   const cards = hazardCards(report);
@@ -150,37 +166,49 @@ export function hazardTotal(report: HazardReport): HazardTotal | null {
   // データの無い種類（内水）は「区域外」と言わない。読み込めなかった種類は「データが無い」とも言わない
   const none = cards.filter((c) => c.state === "none").map((c) => c.title);
   const noneNote = none.length ? `${none.join("・")}は国のデータがありません。` : "";
-  const ask = "市区町村のハザードマップで確かめてください。";
+  // 区域の中・近くの種類があるときは、読めなかった種類を区域の事実のすぐあとに短く言い、確かめる先は最後の一文にまとめる
+  const failedFact = failed.length ? `${failed.join("・")}は国のデータを読み込めませんでした。` : "";
+  const ask = failed.length ? "読み直すか、市区町村のハザードマップで確かめてください。" : "市区町村のハザードマップで確かめてください。";
+  const say = (facts: string) => ({ comment: `${facts}${ask}`, brief: facts });
+  const tail = unknownTail(none, failed);
 
-  // 近くに区域がある種類（その種類では地点は区域の外）：「洪水の想定区域が約9m先」
-  const near = nearZones(report).map((z) => `${zoneName(z.kind, z.cls, false)}が${meters(z.distance)}先`);
+  // 近くに区域がある種類（その種類では地点は区域の外。近い順）：「洪水の想定区域が約9m先」。見出しでは短く「洪水 約9m先」
+  // （「洪水の区域が約9m先・内水はデータなし」は 1024px の見出しの幅に入らない）
+  const zones = nearZones(report);
+  const near = zones.map((z) => `${zoneName(z.kind, z.cls, false)}が${meters(z.distance)}先`);
+  const nearShort = zones.map((z) => `${hazardNames([z.kind])[0]} ${meters(z.distance)}先`);
 
   // 地点が区域の中の種類がある（家屋倒壊等氾濫想定区域も）。ほかの種類の近くの区域も書き添える
   const inside = (["flood", "kaoku", "takashio", "tsunami", "naisui", "dosha"] as HazardKind[]).flatMap((k) => {
     const at = classAt(report, k);
     return at ? [zoneName(k, at, true)] : [];
   });
-  if (inside.length)
+  if (inside.length) {
+    // 見出しは、分からない種類を添えるときは区域の中の印を 1 つと「ほか」にして、1 行に入れる
+    const hits = hitChipTexts(report);
     return {
       level: "区域内",
       tone: worst,
       needle,
-      headline: firstOf(hitChipTexts(report), 2),
-      comment: `国のデータでは、${inside.join("・")}の中です。${near.length ? `${near.join("、")}にあります。` : ""}${noneNote}${ask}${failedNote}`,
+      headline: `${tail && hits.length > 1 ? `${hits[0]} ほか` : firstOf(hits, 2)}${tail}`,
+      ...say(`国のデータでは、${inside.join("・")}の中です。${failedFact}${noneNote}${near.length ? `${near.join("、")}にあります。` : ""}`),
     };
+  }
 
   // 地点は区域の外で、近くに区域がある
-  if (near.length) return { level: "区域の近く", tone: "caution", needle: 0.42, headline: firstOf(nearChipTexts(report), 1), comment: `${near.join("、")}にあります（地点は区域の外）。${noneNote}${ask}${failedNote}` };
+  if (near.length) return { level: "区域の近く", tone: "caution", needle: 0.42, headline: `${firstOf(nearShort, 1)}${tail}`, ...say(`${near.join("、")}にあります（地点は区域の外）。${failedFact}${noneNote}`) };
 
   // 「確認」は人がすることなので、まとめを出せないときは「出せず」（読めなかった種類と確かめる先は comment に）
-  if (failed.length) return { level: "出せず", tone: "none", needle: undefined, headline: `出せず（${failed.join("・")}は読み込めず）`, comment: failedNote };
+  if (failed.length) return { level: "出せず", tone: "none", needle: undefined, headline: `出せず（${failed.join("・")}は読み込めず）`, comment: failedNote, brief: failedNote };
 
   const out = cards.filter((c) => c.state === "out").map((c) => c.title);
+  const outFact = `国のデータでは、${out.join("・")}の想定区域の外です。`;
   return {
     level: none.length ? "区域外（一部データなし）" : "区域外",
     tone: "out",
     needle,
     headline: none.length ? `区域外・${none.join("・")}はデータなし` : "区域外",
-    comment: `国のデータでは、${out.join("・")}の想定区域の外です。${none.length ? `${none.join("・")}は国のデータが無いため、市区町村のハザードマップで確認してください。` : ""}`,
+    comment: `${outFact}${none.length ? `${none.join("・")}は国のデータが無いため、市区町村のハザードマップで確認してください。` : ""}`,
+    brief: `${outFact}${noneNote}`,
   };
 }

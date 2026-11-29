@@ -179,7 +179,9 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
           onClick={() => open("evac")}
           minH={52}
         />
-        {/* 国のデータのまとめ（区域の中か・近いか。安全かどうかの評価ではない）。一言は 1 行で切らず、2 行まで出す */}
+        {/* 国のデータのまとめ（区域の中か・近いか。安全かどうかの評価ではない）。一言は切らずに全部出す（前は 2 行で切れ、あとに
+            書いた内水のデータなし・読めなかった種類が隠れて「…内水は国のデータがあ…」と逆に読めた）。最後の確かめる先の一文は
+            除く（すぐ下に市区町村のハザードマップの案内がある） */}
         <button onClick={() => open("hazard")} className="flex w-full items-center gap-[10px] border-t border-white/10 px-[12px] text-left active:bg-white/5" style={{ minHeight: 58 }}>
           <Gauge style={{ width: 54, height: 32, flexShrink: 0 }} needle={total?.needle} dark />
           <span className="min-w-0 flex-1 py-[9px]">
@@ -189,8 +191,8 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
             <b className="mt-[5px] block truncate font-bold leading-none" style={{ fontSize: 17, color: total ? LEVEL_COLOR[total.tone] : G.faint }}>
               {total ? total.level : hazard.status === "error" ? "読み込めず" : WAIT_CHIP}
             </b>
-            <span className="mt-[5px] line-clamp-2 leading-[1.4]" style={{ fontSize: 12, color: G.sub }}>
-              {total ? total.comment : hazard.status === "error" ? "国のハザードマップを読み込めませんでした" : <Wait state={hazard} text="国のデータを読み込んでいます…" />}
+            <span className="mt-[5px] block leading-[1.4]" style={{ fontSize: 12, color: G.sub }}>
+              {total ? total.brief : hazard.status === "error" ? "国のハザードマップを読み込めませんでした" : <Wait state={hazard} text="国のデータを読み込んでいます…" />}
             </span>
           </span>
           <span className="flex shrink-0 items-center font-semibold leading-none" style={{ fontSize: 12.5, color: "rgba(255,255,255,0.8)" }}>
