@@ -5,7 +5,6 @@
 // どれもブラウザから国・自治体・OpenStreetMap のデータを直接読み、物件の住所を自前のサーバーに送らない
 import { useEffect, useMemo, useState } from "react";
 import type { LookupResult } from "@/lib/roadmap";
-import { withRetry } from "@/lib/retry";
 import { dealCity, dealsInTown, DEALS_DATA, loadDeals, type DealRecord } from "@/lib/roadmap/deals";
 import { browserJsonFetcher, evacSitesNear, type EvacSite } from "@/lib/roadmap/evac";
 import { facilitiesNear, withNationalHospitals } from "@/lib/roadmap/facilities";
@@ -55,14 +54,14 @@ export function useAround(lat: number, lng: number): AroundState {
   useEffect(() => {
     if (!POI_DATA.url) return;
     let alive = true;
-    withRetry(async () => {
+    (async () => {
       // 病院は国のデータ（OpenStreetMap には近くの病院が無いことがある）
       const [pois, facilities] = await Promise.all([nearbyPois(lat, lng, pmtilesPoiSource), facilitiesNear(lat, lng)]);
       const all = withNationalHospitals(pois, facilities);
       const nearest = await nearestOf(lat, lng, all, [...POI_ORDER, ...POI_EXTRA]);
       const dining = HAS_DINING_DATA ? all.filter((p) => p.kind === 13 && p.straight <= DINING_RADIUS).length : undefined;
       return { status: "ok", nearest, dining, all } as const;
-    })
+    })()
       .then((value) => alive && setState({ key, value }))
       .catch(() => alive && setState({ key, value: { status: "error" } }));
     return () => {
@@ -84,7 +83,7 @@ export function useEvacuation(lat: number, lng: number): EvacState {
   const [state, setState] = useState<{ key: string; value: EvacState }>();
   useEffect(() => {
     let alive = true;
-    withRetry(() => evacSitesNear(lat, lng, browserJsonFetcher))
+    evacSitesNear(lat, lng, browserJsonFetcher)
       .then(async (sites) => {
         if (!alive) return;
         setState({ key, value: { status: "ok", sites } });
@@ -131,7 +130,7 @@ export function useDeals(result: Ok): DealsState {
   useEffect(() => {
     if (!code) return;
     let alive = true;
-    withRetry(() => loadDeals(code))
+    loadDeals(code)
       .then((file) => {
         if (!alive) return;
         if (!file) return setState({ key, value: { status: "none" } });

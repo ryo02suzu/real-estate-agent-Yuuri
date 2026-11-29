@@ -13,6 +13,7 @@ import { boundsOf, labelPoint, nearOrigin, ringArea, shapeOf, tileRect, type Sce
 import { dayPart, overrideTime, solar } from "@/lib/app/sun";
 import { buildTown, decodeTownTile, depthFloor, directionOf, frontRoads, localOf, metersPerPixel, nearestOnLine, rankText, townSeams, townTiles, townTileUrl, type Origin, type RawTown, type TownModel, type XZ } from "@/lib/app/town-model";
 import { webglAvailable } from "@/lib/map-style";
+import { netRead, SOURCE } from "@/lib/net";
 import { HAZARDS, hazardTileUrl } from "@/lib/roadmap/hazard";
 import { isLotChiban, PARCEL_ZOOM, registryChiban, type Neighbor, type Parcel } from "@/lib/roadmap/parcel";
 import { pmtilesParcelSource } from "@/lib/roadmap/parcel-tiles";
@@ -65,8 +66,8 @@ function townBuffer(x: number, y: number): Promise<ArrayBuffer | null> {
   const key = `${x}/${y}`;
   let p = townCache.get(key);
   if (!p) {
-    p = fetch(townTileUrl(x, y))
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
+    // 無いタイル（404）は null。読み込みの失敗は読み直してから（lib/net.ts）、覚えずに null
+    p = netRead(townTileUrl(x, y), { source: SOURCE.gsi, accept: [404] }, (r) => r.arrayBuffer())
       .catch(() => {
         // 通信できなかったタイルは覚えない（戻れば読み直す）
         townCache.delete(key);

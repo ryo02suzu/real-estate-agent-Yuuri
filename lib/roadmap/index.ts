@@ -103,14 +103,19 @@ export async function lookup(
     parcels = pmtilesParcelSource,
     exact = false,
     loadIndex = loadParcelIndex,
+    signal,
   }: {
     parcels?: ParcelSource;
     /** 書き間違いを直さず、入れたとおりに探す */
     exact?: boolean;
     /** 地番の索引の読み方（試験で差し替える） */
     loadIndex?: (code: string) => Promise<ParcelIndex | null>;
+    /** 止める合図（新しい検索に置き換わったら、住所検索・逆ジオコーダの読み込みを止め、先へ進まない） */
+    signal?: AbortSignal;
   } = {},
 ): Promise<LookupResult> {
+  // 住所検索（止める合図つき）
+  const search = (q: string) => geocodeCandidates(q, { signal });
   // 貼り付けた住所の郵便番号・「日本、」・「住所：」などを外す（付いたままだと国土地理院が何も返さない）
   address = pastedAddress(address);
   // 「本通14北5-35」（丁目を書かない、通りの北・南に分かれた丁目）を「本通14丁目北5-35」に（南北の取り違えを防ぐ）
@@ -124,18 +129,20 @@ export async function lookup(
   const chiban = splitChiban(address);
   // 「地番」の語は外して調べる（国土地理院が番地まで持っていれば、その位置から筆を探せる）
   const query = chiban?.explicit ? `${chiban.body}${chiban.chiban}` : address;
-  let candidates = await geocodeCandidates(query);
+  let candidates = await search(query);
   // 小字のあとに大字の区分の字を書いた地番（「八街市八街字北中道ほ224番12」）は、国土地理院の区分の町（「八街ほ」）の形で探し直す
   // （区分の兄弟の町「八街い」に当てない）
-  const subArea = await subAreaRequery(query, candidates);
+  const subArea = await subAreaRequery(query, candidates, search);
+  signal?.throwIfAborted();
   if (subArea) candidates = subArea;
   // 書き間違い（市の抜け・町名の誤字・旧字・区の違い・合併前の市の名前）で町・市の中心や別の場所に当たったら、正式な名前で探し直す
-  const fixed = exact ? null : await correctAddress(query, candidates);
+  const fixed = exact ? null : await correctAddress(query, candidates, search);
+  signal?.throwIfAborted();
   if (fixed && "choices" in fixed) return { status: "choose", candidates: fixed.choices.slice(0, 15), ...(fixed.omitted ? { omitted: true as const } : { near: true as const }) };
   if (fixed) candidates = fixed.candidates;
   if (candidates.length === 0) {
     // 住所検索がどの住所にも0件を返しているとき（障害など）は「見つからない」ではない
-    if (!(await geocoderAlive())) throw new GeocoderUnavailable("住所検索が応答していません");
+    if (!(await geocoderAlive({ signal }))) throw new GeocoderUnavailable("住所検索が応答していません");
     return { status: "not_found" };
   }
   if (!fixed && needsChoice(address, candidates)) return { status: "choose", candidates: candidates.slice(0, 15) };
@@ -145,16 +152,16 @@ export async function lookup(
   if (placeNotFound(query, geo.matchedAddress)) return { status: "not_found" };
   // 見つかった番地が入れた番地と食い違う（国土地理院が小字の漢数字を番地と読んだ）ときは、同じ町で番地の合う所を探し直す。
   // 無ければ番地は当てず、町の代表点にする（別の番地を「その住所」として出さない）
-  if (!numbersAgree(address, geo.matchedAddress)) geo = await rematchNumbers(address, chiban, geo, candidates);
+  if (!numbersAgree(address, geo.matchedAddress)) geo = await rematchNumbers(address, chiban, geo, candidates, search);
   // 入力の番号の区分（「10字」「第16地割」）を飛ばして番地だけで当てたときも、別の区分の番地のおそれがあるので、町の代表点にする
   // （番号の区分ごとに地番が振り直される町では、区分の違う同じ番地は別の土地）
-  if (subAreaDropped(address, geo.matchedAddress) && matchedNumbers(geo.matchedAddress).length) geo = await townPoint(geo);
+  if (subAreaDropped(address, geo.matchedAddress) && matchedNumbers(geo.matchedAddress).length) geo = await townPoint(geo, search);
   // 「地番」と明示したのに住居表示の街区（「217番」）に当たったら、地番と取り違えないよう町の代表点から探す
-  if (chiban?.explicit && isJukyo(geo.matchedAddress)) geo = (await geocodeCandidates(chiban.body))[0] ?? geo;
+  if (chiban?.explicit && isJukyo(geo.matchedAddress)) geo = (await search(chiban.body))[0] ?? geo;
   // 京都市の同じ区の同じ名前の町（中京区の「下丸屋町」は2つ）：国土地理院はどちらも1つの点に当てるので、その点が通り名から決めた町から
   // 離れていれば（250m より遠い）、その町の位置から探す
   if (kyoto && sameNameMatched(geo.matchedAddress, kyoto.base) && distKm(geo, kyoto) > 0.25) geo = { ...geo, lat: kyoto.lat, lng: kyoto.lng };
-  const rev = await reverseOrAddress(geo.lat, geo.lng, geo.matchedAddress);
+  const rev = await reverseOrAddress(geo.lat, geo.lng, geo.matchedAddress, signal);
   const municipality = rev && findMunicipality(rev.muniCd);
   if (!rev || !municipality) {
     return { status: "unsupported", lat: geo.lat, lng: geo.lng, muniCd: rev?.muniCd ?? "", matchedAddress: geo.matchedAddress };
@@ -237,7 +244,8 @@ export async function lookup(
       let away: ReturnType<typeof awayFrom> = null;
       if (r.status === "found") {
         const { lat, lng } = r.parcel.point;
-        const prev = (await reverseGeocode(lat, lng).catch(() => null)) ?? rev;
+        const prev = (await reverseGeocode(lat, lng, { signal }).catch(() => null)) ?? rev;
+        signal?.throwIfAborted();
         away = awayFrom(r.parcel.point, geo, town, prev.town);
         const m = findMunicipality(prev.muniCd) ?? municipality;
         // 入力の町名で筆が見つかったら、「町名を直した」とは言わない（町名は合っていた）
@@ -272,10 +280,12 @@ export async function lookup(
           similar: r.status === "not_found" ? r.similar : [],
           ...(r.status === "not_found" && r.elsewhere?.length ? { elsewhere: elsewhereOf(r.elsewhere, geo.matchedAddress, lot, chome != null) } : {}),
         };
-    } catch {
+    } catch (e) {
+      if (signal?.aborted) throw e;
       if (chiban.explicit || approximate) parcelMiss = { chiban: lot, reason: "error", similar: [] };
     }
   }
+  signal?.throwIfAborted();
   return {
     status: "ok",
     lat: geo.lat,
@@ -336,10 +346,12 @@ export function muniFromAddress(address: string): ReverseResult | null {
  * 地点の市区町村と町名（国土地理院の逆ジオコーダ）。逆ジオコーダが応答しない（障害・混雑・時間切れ）ときは、住所検索で見つかった住所の
  * 市区町村と町名にする（住所検索がその市区町村の中で見つけた地点なので、同じ市区町村。逆ジオコーダが止まっても調べられるように）
  */
-async function reverseOrAddress(lat: number, lng: number, matchedAddress: string): Promise<ReverseResult | null> {
+async function reverseOrAddress(lat: number, lng: number, matchedAddress: string, signal?: AbortSignal): Promise<ReverseResult | null> {
   try {
-    return await reverseGeocode(lat, lng);
+    return await reverseGeocode(lat, lng, { signal });
   } catch (e) {
+    // 新しい検索に置き換わったときは続けない
+    if (signal?.aborted) throw e;
     const r = muniFromAddress(matchedAddress);
     if (r) return r;
     throw e;
@@ -382,7 +394,13 @@ export function elsewhereOf(labels: string[], matchedAddress: string, lot: strin
  * (1) ほかの候補に、同じ町で番地の合うものがあれば使う。(2) 地番の書き方の入力なら、小字を外して「町＋地番」で聞き直す
  * （「松戸字三丁目1791番1」→「松戸1791番1」）。(3) どちらも無ければ、その町の代表点（番地は当てない。町までの一致になる）
  */
-async function rematchNumbers(input: string, chiban: ReturnType<typeof splitChiban>, geo: GeocodeResult, candidates: GeocodeResult[]): Promise<GeocodeResult> {
+async function rematchNumbers(
+  input: string,
+  chiban: ReturnType<typeof splitChiban>,
+  geo: GeocodeResult,
+  candidates: GeocodeResult[],
+  search: (q: string) => Promise<GeocodeResult[]> = geocodeCandidates,
+): Promise<GeocodeResult> {
   const town = withoutNumbers(geo.matchedAddress);
   const fits = (c: GeocodeResult) => withoutNumbers(c.matchedAddress) === town && matchedNumbers(c.matchedAddress).length > 0 && numbersAgree(input, c.matchedAddress);
   const other = candidates.find(fits);
@@ -390,16 +408,16 @@ async function rematchNumbers(input: string, chiban: ReturnType<typeof splitChib
   // 番号の区分（「10字」「第16地割」）を書いた入力は、区分を外して聞き直すと別の区分の番地に当たるので聞き直さない
   if (chiban && !subAreaDropped(input, town)) {
     const [parent, branch] = splitLotHead(normalizeChiban(chiban.chiban))[1].split("-");
-    const again = (await geocodeCandidates(`${town}${parent}番${branch ?? ""}`)).find(fits);
+    const again = (await search(`${town}${parent}番${branch ?? ""}`)).find(fits);
     if (again) return again;
   }
-  return townPoint(geo);
+  return townPoint(geo, search);
 }
 
 /** 見つかった住所の町（番地を外したもの）の代表点。国土地理院が町だけで探して見つからなければ、地点はそのままで住所だけ町まで */
-async function townPoint(geo: GeocodeResult): Promise<GeocodeResult> {
+async function townPoint(geo: GeocodeResult, search: (q: string) => Promise<GeocodeResult[]> = geocodeCandidates): Promise<GeocodeResult> {
   const town = withoutNumbers(geo.matchedAddress);
-  const rep = (await geocodeCandidates(town)).find((c) => c.matchedAddress === town);
+  const rep = (await search(town)).find((c) => c.matchedAddress === town);
   return rep ?? { ...geo, matchedAddress: town };
 }
 
@@ -434,9 +452,14 @@ export function muniName(muniCd: string): string | undefined {
  * 地図で選んだ地点（緯度経度）の道路図と問い合わせ先。住所の代わりに、逆ジオコーダの市区町村と町名を使う。
  * 番地は分からないので、表示する住所は「埼玉県熊谷市宮町二丁目」まで
  */
-export async function lookupPoint(lat: number, lng: number, { parcels = pmtilesParcelSource }: { parcels?: ParcelSource } = {}): Promise<LookupResult> {
+export async function lookupPoint(
+  lat: number,
+  lng: number,
+  { parcels = pmtilesParcelSource, signal }: { parcels?: ParcelSource; /** 止める合図（新しい検索に置き換わったとき） */ signal?: AbortSignal } = {},
+): Promise<LookupResult> {
   // その地点の筆（地番）も一緒に調べる。読めなくても場所の結果は出す
-  const [rev, parcel] = await Promise.all([reverseGeocode(lat, lng), parcelAt(lat, lng, parcels).catch(() => null)]);
+  const [rev, parcel] = await Promise.all([reverseGeocode(lat, lng, { signal }), parcelAt(lat, lng, parcels).catch(() => null)]);
+  signal?.throwIfAborted();
   const municipality = rev && findMunicipality(rev.muniCd);
   const place = rev ? `${muniName(rev.muniCd) ?? ""}${rev.town}` : "";
   if (!rev || !municipality) return { status: "unsupported", lat, lng, muniCd: rev?.muniCd ?? "", matchedAddress: place || "地図で選んだ地点" };

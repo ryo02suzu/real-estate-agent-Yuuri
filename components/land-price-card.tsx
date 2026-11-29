@@ -4,7 +4,6 @@
 // 押すと所在・地積・前面道路・最寄り駅・用途地域・価格の推移を開く。地点は国土数値情報（lib/roadmap/land-price.ts）。
 // 路線価（相続税・固定資産税）は、全国地価マップを物件の場所で開くリンクを添える（lib/roadmap/rosenka.ts）
 import { useEffect, useState } from "react";
-import { withRetry } from "@/lib/retry";
 import {
   asOfText,
   changeText,
@@ -41,7 +40,7 @@ export function useLandPrices(lat: number, lng: number, count = 5): LandPriceSta
   const [state, setState] = useState<{ key: string; value: LandPriceState }>();
   useEffect(() => {
     let alive = true;
-    withRetry(() => nearestLandPrices(lat, lng, pmtilesLandPriceSource, { count, maxM: 4000 }))
+    nearestLandPrices(lat, lng, pmtilesLandPriceSource, { count, maxM: 4000 })
       .then((hits) => alive && setState({ key, value: { status: "ok", hits, rosenka: rosenkaLinks(lat, lng) } }))
       .catch(() => alive && setState({ key, value: { status: "error" } }));
     return () => {

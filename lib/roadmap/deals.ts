@@ -1,6 +1,7 @@
 // 実際の取引事例（国土交通省「不動産情報ライブラリ」の取引価格・成約価格）。scripts/deals/build.py が API で市区町村ごとの JSON を作り、
 // R2 に置く（.github/workflows/deals.yml。API キーは GitHub の Secrets）。アプリは物件の市区町村のファイルだけを読み、
 // 同じ町の事例を出す。事例には番地が無く、町（地区）までの場所なので、物件との距離は分からない
+import { netJson, SOURCE as FROM } from "../net";
 import SOURCE from "./data/deals-source.json";
 
 /** 市区町村コードを5桁に（API は茨城県・栃木県の「08201」「09201」を、先頭の0の無い「8201」「9201」で返す） */
@@ -177,8 +178,6 @@ export function totalText(yen: number): string {
 /** ブラウザで市区町村のファイルを読む（無ければ null） */
 export async function loadDeals(code: string, base = DEALS_DATA.url): Promise<DealFile | null> {
   if (!base) return null;
-  const res = await fetch(`${base.replace(/\/$/, "")}/${dealFile(code)}.json`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as DealFile;
+  // 市区町村のファイルは大きいことがあるので、応答の無い時間を長めに待つ（lib/net.ts）。無い（404）ときは null
+  return netJson<DealFile>(`${base.replace(/\/$/, "")}/${dealFile(code)}.json`, { source: FROM.store, accept: [404], timeoutMs: 45_000 });
 }

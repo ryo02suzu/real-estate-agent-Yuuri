@@ -3,6 +3,7 @@
 // 見ている範囲の道路の形も読み、MICHILU の地図に種別の色で描く（readRoadShapes）。
 // 読むのは地図に載っている道路だけ。どれが前面道路か、幅員・接道の判断はしない（最終確認は窓口）
 import type { Feature, FeatureCollection, MultiLineString, MultiPolygon } from "geojson";
+import { netFetch, SOURCE } from "../net";
 import type { LngLat } from "./parcel";
 
 /**
@@ -42,6 +43,9 @@ export const ROAD_RADIUS_M = 50;
 type Legend = Map<string, { label: string; color?: string }>;
 type Fetch = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
+/** 市の地図（ArcGIS）を読む（lib/net.ts。応答の無い時間で打ち切り、一時的な失敗は読み直す） */
+const cityFetch: Fetch = (url) => netFetch(url, { source: SOURCE.city });
+
 const legends = new Map<string, Promise<Legend & { simpleColor?: string }>>();
 
 /** レイヤの凡例（コード → 種別名・色）。一度読んだら覚えておく */
@@ -70,7 +74,7 @@ function legendOf(url: string, fetchFn: Fetch): Promise<Legend & { simpleColor?:
 const rgb = (c?: number[]) => (c && c.length >= 3 ? `#${c.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("")}` : undefined);
 
 /** 地点のまわりの道路。近い順、同じ種別・同じ方角は1つにまとめる（最大 limit 件） */
-export async function readRoads(read: RoadRead, lat: number, lng: number, { fetchFn = fetch as Fetch, limit = 5 } = {}): Promise<NearbyRoad[]> {
+export async function readRoads(read: RoadRead, lat: number, lng: number, { fetchFn = cityFetch, limit = 5 } = {}): Promise<NearbyRoad[]> {
   const p: LngLat = [lng, lat];
   const found: NearbyRoad[] = [];
   await Promise.all(
@@ -137,7 +141,7 @@ export type RoadShapes = FeatureCollection<MultiLineString | MultiPolygon, RoadS
  * 範囲（[西, 南, 東, 北]）の中の道路を読み、地図に描ける形（GeoJSON）にする。線は線のまま、道路の区域の面は面のまま。
  * 種別・色の決め方は readRoads と同じ（レイヤの label・color か、凡例のコード）
  */
-export async function readRoadShapes(read: RoadRead, bbox: [number, number, number, number], { fetchFn = fetch as Fetch } = {}): Promise<RoadShapes> {
+export async function readRoadShapes(read: RoadRead, bbox: [number, number, number, number], { fetchFn = cityFetch } = {}): Promise<RoadShapes> {
   const features: Feature<MultiLineString | MultiPolygon, RoadShapeProps>[] = [];
   let truncated = false;
   await Promise.all(

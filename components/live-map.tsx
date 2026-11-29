@@ -51,6 +51,7 @@ import { hasKozu } from "@/lib/roadmap/kozu-data";
 import { hasSanko } from "@/lib/roadmap/sanko-data";
 import { pmtilesBuildingSource } from "@/lib/roadmap/building-tiles";
 import { pmtilesProtocol } from "@/lib/roadmap/pmtiles-archive";
+import { netFetch, SOURCE } from "@/lib/net";
 import { HAZARD_KINDS, HAZARD_LAYERS, hazardAt, hazardPointLabel, HAZARDS, type HazardKind } from "@/lib/roadmap/hazard";
 import { browserTileFetcher } from "@/lib/roadmap/hazard-tiles";
 import { LAND_USAGE_COLORS, landPriceSummary, usageFromCode } from "@/lib/roadmap/land-price";
@@ -899,7 +900,7 @@ export default function LiveMap({
       const c = (ctrl = new AbortController());
       roadsLoading.current = true;
       setNote("roads", "loading");
-      readRoadShapes(roads.read, area, { fetchFn: (u) => fetch(u, { signal: c.signal }) })
+      readRoadShapes(roads.read, area, { fetchFn: (u) => netFetch(u, { source: SOURCE.city, signal: c.signal }) })
         .then((fc) => {
           if (c.signal.aborted) return;
           // 読み切れなかったときは範囲を覚えない（拡大・移動したら読み直す）

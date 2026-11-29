@@ -5,7 +5,6 @@
 // 確かめる旨を添える。スマホの一覧は、どこまで測ったか（「出入口まで」「ホームまで」）も書く（PC の見た目は変えない）。
 // スマホのシートは、周辺施設（components/poi-card.tsx）があればタブで並べる
 import { useEffect, useState } from "react";
-import { withRetry } from "@/lib/retry";
 import { lineLabel, nearestStations, STATION_CREDIT, TO_LABEL, type StationWalk } from "@/lib/roadmap/walk";
 import { Fact } from "./fact";
 import { ChevronRightIcon, TrainIcon } from "./icons";
@@ -22,7 +21,7 @@ export function useStations(lat: number, lng: number): StationState {
   const [state, setState] = useState<{ key: string; value: StationState }>();
   useEffect(() => {
     let alive = true;
-    withRetry(() => nearestStations(lat, lng))
+    nearestStations(lat, lng)
       .then((stations) => alive && setState({ key, value: { status: "ok", stations } }))
       .catch(() => alive && setState({ key, value: { status: "error" } }));
     return () => {

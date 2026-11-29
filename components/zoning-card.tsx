@@ -7,7 +7,6 @@
 // 水道・下水道・都市ガスの照会先（utilities.ts）も添える。
 // スマホのシートは「都市計画」「その他の法令」「上下水道・ガス」のタブに分け（それぞれ1画面に収める）、PC のカードは続けて出す
 import { useEffect, useState } from "react";
-import { withRetry } from "@/lib/retry";
 import type { Municipality } from "@/lib/roadmap";
 import { HOUREI_SHORT, houreiAt, houreiCautionAll, houreiChips, houreiGroups, houreiNotesLine, PREF_NAMES, type Hourei } from "@/lib/roadmap/hourei";
 import { pmtilesHoureiSource } from "@/lib/roadmap/hourei-tiles";
@@ -59,12 +58,12 @@ export function useZoning(lat: number, lng: number, municipality: Municipality):
   useEffect(() => {
     let alive = true;
     Promise.all([
-      withRetry(() => zoningAt(lat, lng, pmtilesZoningSource)),
+      zoningAt(lat, lng, pmtilesZoningSource),
       import("@/lib/roadmap/data/zoning-status.json"),
       // 盛土規制法・砂防指定地などの区域は読めなくても都市計画は出す（読めなかったことは覚えて、画面に出す）
-      withRetry(() => moridoAt(lat, lng, codes.split(",")[0], pmtilesMoridoSource)).catch(() => FAILED),
-      withRetry(() => houreiAt(lat, lng, codes.split(",")[0], pmtilesHoureiSource)).catch(() => FAILED),
-      withRetry(() => { const src = tochiSourceFor(codes.split(",")[0]); return src ? tochiAt(lat, lng, codes.split(",")[0], src) : Promise.resolve(null); }).catch(() => FAILED),
+      moridoAt(lat, lng, codes.split(",")[0], pmtilesMoridoSource).catch(() => FAILED),
+      houreiAt(lat, lng, codes.split(",")[0], pmtilesHoureiSource).catch(() => FAILED),
+      (async () => { const src = tochiSourceFor(codes.split(",")[0]); return src ? tochiAt(lat, lng, codes.split(",")[0], src) : null; })().catch(() => FAILED),
     ])
       .then(([zoning, mod, moridoR, houreiR, tochiR]) => {
         if (!alive) return;

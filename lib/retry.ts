@@ -1,4 +1,5 @@
-// 通信の一時的な失敗（502 など）で「読み込めませんでした」にならないよう、少し待ってもう一度だけ試す
+// 通信でない処理を、少し待ってもう一度だけ試す。データの読み込み（通信）の読み直しは lib/net.ts がする（ここで重ねて読み直すと、
+// 失敗を出すまでが倍に延びる）
 export async function withRetry<T>(fn: () => Promise<T>, { retries = 1, delayMs = 1200 } = {}): Promise<T> {
   try {
     return await fn();

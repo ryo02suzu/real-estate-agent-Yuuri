@@ -8,7 +8,6 @@
 import { Check } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { lotOkIn, lotOkKey, lotOkSnapshot, subscribeLotOk } from "@/lib/app/lot-ok";
-import { withRetry } from "@/lib/retry";
 import type { LookupResult } from "@/lib/roadmap";
 import type { ChibanzuLink, ChibanzuOpens } from "@/lib/roadmap/chibanzu";
 import { KOZU_DATA } from "@/lib/roadmap/kozu-data";
@@ -56,13 +55,13 @@ export function useParcelInfo(result: Ok): ParcelInfo {
   useEffect(() => {
     if (townCenter) return;
     let alive = true;
-    withRetry(async () => {
+    (async () => {
       const p = parcel ?? (await parcelAt(lat, lng, pmtilesParcelSource));
       if (!p) return { status: "none" } as const;
       const kind: ParcelKind = picked ? "picked" : parcel ? "chiban" : "address";
       const neighbors = await adjacentParcels(p, pmtilesParcelSource);
       return { status: "ok", parcel: p, kind, neighbors, codes } as const;
-    })
+    })()
       .catch(() => ({ status: "error" }) as const)
       .then((value) => alive && setState({ key, value }));
     return () => {

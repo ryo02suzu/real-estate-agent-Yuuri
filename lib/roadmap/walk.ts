@@ -6,6 +6,7 @@
 // 広告に書くときは実際の道路距離で確かめる旨を添える。自前のサーバーは通さない（ブラウザから直接読む）
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
+import { NetError, netJson, netRead, SOURCE as FROM } from "../net";
 import SOURCE from "./data/station-source.json";
 import type { LngLat } from "./parcel";
 
@@ -328,12 +329,12 @@ export function walkDistances(lines: LngLat[][], from: LngLat, targets: { id: nu
 
 let stationsPromise: Promise<Station[]> | undefined;
 function loadStations(): Promise<Station[]> {
-  stationsPromise ??= fetch(STATION_DATA.url)
-    .then((r) => {
-      if (!r.ok) throw new Error(`stations ${r.status}`);
-      return r.json() as Promise<{ stations: Station[] }>;
+  // 駅のファイルは大きい（約 2MB）ので、応答の無い時間を長めに待つ（遅い回線でも、届き続けている間は待つ。lib/net.ts）
+  stationsPromise ??= netJson<{ stations: Station[] }>(STATION_DATA.url, { source: FROM.store, timeoutMs: 45_000 })
+    .then((d) => {
+      if (!Array.isArray(d?.stations)) throw new NetError("unreadable", FROM.store);
+      return d.stations;
     })
-    .then((d) => d.stations)
     .catch((e) => {
       stationsPromise = undefined;
       throw e;
@@ -347,9 +348,9 @@ function roadTile(x: number, y: number): Promise<LngLat[][]> {
   const key = `${x}/${y}`;
   let p = tileCache.get(key);
   if (!p) {
-    p = fetch(ROAD_TILE(x, y))
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`road tile ${r.status}`))))
+    p = netRead(ROAD_TILE(x, y), { source: FROM.gsi }, (r) => r.arrayBuffer())
       .then((buf) => {
+        if (!buf) return [];
         const layer = new VectorTile(new PbfReader(new Uint8Array(buf))).layers["RdCL"];
         const out: LngLat[][] = [];
         if (!layer) return out;

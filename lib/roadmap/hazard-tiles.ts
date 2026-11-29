@@ -1,5 +1,6 @@
 // ブラウザで PNG のタイル（重ねるハザードマップ・標高）を読み、画素（RGBA）にする。どちらのサイトも CORS で読める。
 // 同じタイルを何度も読まないよう、読んだタイルを少しだけ覚えておく（読み込みの失敗は覚えない）
+import { NetError, netRead, SOURCE } from "../net";
 import type { TileFetcher, TileImage } from "./hazard";
 
 const MAX_TILES = 96;
@@ -36,11 +37,15 @@ async function decode(blob: Blob): Promise<{ image: CanvasImageSource; width: nu
 }
 
 async function load(url: string): Promise<TileImage | null> {
-  const res = await fetch(url);
-  // タイルの無い所（区域の無い所・データの無い所）は 404
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { image, width, height, done } = await decode(await res.blob());
+  // 重ねるハザードマップのタイルは国土交通省のハザードマップポータル、標高タイルは国土地理院（失敗の言い方に使う）
+  const source = url.includes("disaportaldata") ? SOURCE.hazard : SOURCE.gsi;
+  // タイルの無い所（区域の無い所・データの無い所）は 404。読み込みの失敗（応答なし・混雑など）は読み直してから失敗にする（lib/net.ts）
+  const blob = await netRead(url, { source, accept: [404] }, (res) => res.blob());
+  if (!blob) return null;
+  const { image, width, height, done } = await decode(blob).catch(() => {
+    // 画像として読めない（ログイン画面の HTML など）
+    throw new NetError("unreadable", source);
+  });
   try {
     const ctx = context(width, height);
     ctx.drawImage(image, 0, 0);

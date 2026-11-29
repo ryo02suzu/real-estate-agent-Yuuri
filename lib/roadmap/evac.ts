@@ -1,6 +1,7 @@
 // 物件の近くの指定緊急避難場所。市町村が災害の種類ごとに指定した場所を、国土地理院が集めた「指定緊急避難場所データ」
 // （地理院タイルの GeoJSON。z10 だけ）から読み、近い順に出す。避難所（避難生活の場所）ではなく、命を守るために逃げる場所。
 // 指定は見直されるので、画面では市町村の防災のページで確かめるよう添える。自前のサーバーは通さない（ブラウザから直接読む）
+import { netJson, SOURCE } from "../net";
 import type { LngLat } from "./parcel";
 
 /** タイルのズーム（地理院タイルの指定緊急避難場所は z10 だけ。1枚が約40km四方） */
@@ -72,9 +73,4 @@ export async function evacSitesNear(lat: number, lng: number, fetchJson: JsonFet
 }
 
 /** ブラウザで読む（無いタイルは null） */
-export const browserJsonFetcher: JsonFetcher = async (url) => {
-  const res = await fetch(url);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-};
+export const browserJsonFetcher: JsonFetcher = (url) => netJson(url, { source: SOURCE.gsi, accept: [404] });

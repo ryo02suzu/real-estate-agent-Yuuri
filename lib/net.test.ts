@@ -1,0 +1,248 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NetError, netErrorOf, netFetch, netJson, SOURCE } from "./net";
+
+const URL_ = "https://example.test/data.json";
+const res = (status: number, body = "", headers: Record<string, string> = {}) => new Response(NULL.has(status) ? null : body, { status, headers });
+const NULL = new Set([204]);
+const enc = (s: string) => new TextEncoder().encode(s);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  // 読み直しの待ちのばらつきを 1 倍にする（0.6 秒・1.8 秒・5 秒ちょうど）
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** 失敗の中身（種類・提供元・状態）。止める合図などの失敗はそのまま */
+const caught = (p: Promise<unknown>) => p.then(() => "resolved", (e: unknown) => (e instanceof NetError ? { kind: e.kind, source: e.source, status: e.status } : e));
+
+describe("一時的な失敗は少し待って読み直す（約 0.6 秒・1.8 秒・5 秒）", () => {
+  it("503 が 2 回続いても、3 回目で読めれば読めたことにする", async () => {
+    const f = vi.fn().mockResolvedValueOnce(res(503)).mockResolvedValueOnce(res(503)).mockResolvedValueOnce(res(200, '{"a":1}'));
+    vi.stubGlobal("fetch", f);
+    const p = netJson(URL_, { source: SOURCE.store });
+    await vi.advanceTimersByTimeAsync(599);
+    expect(f).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(f).toHaveBeenCalledTimes(3);
+    await expect(p).resolves.toEqual({ a: 1 });
+  });
+
+  it("読み直しても読めなければ、4 回目のあと「サーバーの失敗」（状態つき）。待ちは合わせて約 7.4 秒", async () => {
+    const f = vi.fn(async () => res(503));
+    vi.stubGlobal("fetch", f);
+    const p = caught(netFetch(URL_, { source: SOURCE.store }));
+    await vi.advanceTimersByTimeAsync(600 + 1800 + 5000);
+    expect(f).toHaveBeenCalledTimes(4);
+    expect(await p).toEqual({ kind: "server", source: "MICHILU のデータ置き場", status: 503 });
+  });
+
+  it("408・425・429・5xx と、つながらない（TypeError）は読み直す", async () => {
+    for (const first of [() => res(408), () => res(425), () => res(429), () => res(500), () => Promise.reject(new TypeError("Failed to fetch"))]) {
+      const f = vi.fn().mockImplementationOnce(first).mockResolvedValueOnce(res(200, "[]"));
+      vi.stubGlobal("fetch", f);
+      const p = netJson(URL_, { source: SOURCE.gsi });
+      await vi.advanceTimersByTimeAsync(600);
+      await expect(p).resolves.toEqual([]);
+      expect(f).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("Retry-After に従う（10 秒まで）", async () => {
+    const f = vi.fn().mockResolvedValueOnce(res(429, "", { "Retry-After": "2" })).mockResolvedValueOnce(res(503, "", { "Retry-After": "60" })).mockResolvedValueOnce(res(200));
+    vi.stubGlobal("fetch", f);
+    const p = netFetch(URL_, { source: SOURCE.store });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(f).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(f).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await p).status).toBe(200);
+  });
+});
+
+describe("読み直さない失敗（何度読んでも同じ）", () => {
+  it("401・403 は「ログインが切れている・断られた」、404・410 は「置き場所に無い」、400 は「サーバーの失敗」。1 回だけ読む", async () => {
+    for (const [status, kind] of [
+      [401, "blocked"],
+      [403, "blocked"],
+      [404, "gone"],
+      [410, "gone"],
+      [400, "server"],
+    ] as const) {
+      const f = vi.fn(async () => res(status));
+      vi.stubGlobal("fetch", f);
+      expect(await caught(netFetch(URL_, { source: SOURCE.store }))).toEqual({ kind, source: "MICHILU のデータ置き場", status });
+      expect(f).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("accept の状態（404 を「この場所には無い」と読む所）は失敗にせず、netJson は null", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => res(404)));
+    await expect(netJson(URL_, { source: SOURCE.hazard, accept: [404] })).resolves.toBeNull();
+    expect((await netFetch(URL_, { source: SOURCE.hazard, accept: [404] })).status).toBe(404);
+  });
+
+  it("JSON でない（ログイン画面の HTML など）は「データの形が読めない」", async () => {
+    const f = vi.fn(async () => res(200, "<html>login</html>"));
+    vi.stubGlobal("fetch", f);
+    expect(await caught(netJson(URL_, { source: SOURCE.store }))).toEqual({ kind: "unreadable", source: "MICHILU のデータ置き場", status: undefined });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("同じサイトの読み込みは転送を追わず、転送されたら「ログインが切れている」（保護されたプレビュー）", async () => {
+    vi.stubGlobal("location", { href: "https://michilu.test/", origin: "https://michilu.test" });
+    const f = vi.fn(async () => ({ type: "opaqueredirect", ok: false, status: 0 }) as unknown as Response);
+    vi.stubGlobal("fetch", f);
+    expect(await caught(netJson("/data/stations-2025.json", { source: SOURCE.store }))).toEqual({ kind: "blocked", source: "MICHILU のデータ置き場", status: 0 });
+    expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].redirect).toBe("manual");
+    f.mockResolvedValueOnce(res(200, "{}"));
+    await netJson("https://other.test/x.json", { source: SOURCE.gsi });
+    expect((f.mock.calls[1] as unknown as [string, RequestInit])[1].redirect).toBeUndefined();
+  });
+});
+
+describe("応答の無い時間で打ち切る（全体の時間の上限ではない）", () => {
+  it("応答が 15 秒来なければ「応答なし」で読み直し、それでも来なければ失敗", async () => {
+    const f = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", f);
+    const p = caught(netFetch(URL_, { source: SOURCE.gsi, retries: 1 }));
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(f).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(f).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await p).toEqual({ kind: "noanswer", source: "国土地理院", status: undefined });
+    // 打ち切った読み込みは止める
+    expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].signal!.aborted).toBe(true);
+  });
+
+  it("遅くても届き続けていれば待つ（10 秒ごとに少しずつ、合わせて 50 秒）", async () => {
+    let n = 0;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(c) {
+        await new Promise((r) => setTimeout(r, 10_000));
+        if (++n < 5) c.enqueue(enc(n === 1 ? "[1" : ",1"));
+        else {
+          c.enqueue(enc("]"));
+          c.close();
+        }
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 200 })));
+    const p = netJson(URL_, { source: SOURCE.store });
+    await vi.advanceTimersByTimeAsync(50_000);
+    await expect(p).resolves.toEqual([1, 1, 1, 1]);
+  });
+
+  it("本文の途中で止まったら「応答なし」で、本文から読み直す", async () => {
+    const stalled = new Response(new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(enc('{"a":')), pull: () => new Promise(() => {}) }), { status: 200 });
+    const f = vi.fn().mockResolvedValueOnce(stalled).mockResolvedValueOnce(res(200, '{"a":2}'));
+    vi.stubGlobal("fetch", f);
+    const p = netJson(URL_, { source: SOURCE.store, timeoutMs: 45_000 });
+    await vi.advanceTimersByTimeAsync(44_999);
+    expect(f).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1 + 600);
+    await expect(p).resolves.toEqual({ a: 2 });
+  });
+});
+
+describe("オフラインのとき", () => {
+  const offline = () => {
+    const nav = { onLine: false };
+    vi.stubGlobal("navigator", nav);
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    return {
+      online: () => {
+        nav.onLine = true;
+        win.dispatchEvent(new Event("online"));
+      },
+    };
+  };
+
+  it("つながるまで待ち、読み直しの回数を使わない（つながったら読む）", async () => {
+    const net = offline();
+    const f = vi.fn().mockResolvedValueOnce(res(503)).mockResolvedValueOnce(res(503)).mockResolvedValueOnce(res(503)).mockResolvedValueOnce(res(200, "[]"));
+    vi.stubGlobal("fetch", f);
+    const p = netJson(URL_, { source: SOURCE.store });
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(f).not.toHaveBeenCalled();
+    net.online();
+    await vi.advanceTimersByTimeAsync(600 + 1800 + 5000);
+    await expect(p).resolves.toEqual([]);
+    expect(f).toHaveBeenCalledTimes(4);
+  });
+
+  it("読んでいる途中で切れたら、回数を使わずにつながるのを待つ", async () => {
+    const nav = { onLine: true };
+    vi.stubGlobal("navigator", nav);
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    const f = vi.fn(async () => {
+      if (f.mock.calls.length <= 5) {
+        nav.onLine = false;
+        throw new TypeError("Failed to fetch");
+      }
+      return res(200, "[]");
+    });
+    vi.stubGlobal("fetch", f);
+    const p = netJson(URL_, { source: SOURCE.store, retries: 0 });
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      nav.onLine = true;
+      win.dispatchEvent(new Event("online"));
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(p).resolves.toEqual([]);
+  });
+
+  it("offline: fail（人が待っている住所検索）は、すぐ「オフライン」の失敗", async () => {
+    offline();
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    expect(await caught(netJson(URL_, { source: SOURCE.gsi, offline: "fail" }))).toEqual({ kind: "offline", source: "国土地理院", status: undefined });
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("止める合図（新しい検索に置き換わったとき）", () => {
+  it("待っている間に止めたら、もう読まない", async () => {
+    const f = vi.fn(async () => res(503));
+    vi.stubGlobal("fetch", f);
+    const ac = new AbortController();
+    const p = caught(netFetch(URL_, { source: SOURCE.gsi, signal: ac.signal }));
+    await vi.advanceTimersByTimeAsync(100);
+    ac.abort();
+    const e = await p;
+    expect((e as Error).name).toBe("AbortError");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("応答を待っている間に止めたら、すぐ止まる（通信も止める）", async () => {
+    const f = vi.fn((_u: string, init?: RequestInit) => new Promise<Response>((_r, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason))));
+    vi.stubGlobal("fetch", f);
+    const ac = new AbortController();
+    const p = caught(netFetch(URL_, { source: SOURCE.gsi, signal: ac.signal }));
+    await vi.advanceTimersByTimeAsync(100);
+    ac.abort();
+    expect(((await p) as Error).name).toBe("AbortError");
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("netErrorOf：NetError なら種類と提供元、ほかは undefined", () => {
+  expect(netErrorOf(new NetError("server", SOURCE.hazard, 503))).toMatchObject({ kind: "server", source: "国土交通省（ハザードマップ）", status: 503 });
+  expect(netErrorOf(new Error("x"))).toBeUndefined();
+  // 失敗の文には URL（住所・座標が入る）を入れない
+  expect(new NetError("gone", SOURCE.store, 404).message).toBe("MICHILU のデータ置き場：gone（404）");
+});

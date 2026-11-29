@@ -1,0 +1,301 @@
+// データの読み込み（ブラウザから公的な API・データの置き場を読む）は、すべてここを通す。
+// - 応答が無いまま待ち続けない：応答（ヘッダー・本文の続き）が timeoutMs 来なければ打ち切る。全体の時間の上限ではないので、
+//   遅くても届き続けている間は待つ（400kbps の回線でも全部読める）
+// - 一時的な失敗（通信の失敗・応答なし・408・425・429・5xx）は、少し待って読み直す（約 0.6 秒・1.8 秒・5 秒。ばらつきを付ける。
+//   Retry-After は 10 秒まで従う）。401・403・404 などは読み直さない（何度読んでも同じ）
+// - オフラインの間は読み直しの回数を使わず、つながるまで待つ（offline: "fail" ならすぐ失敗にする。住所検索のように人が待っている所）
+// - 失敗は、種類（kind）と提供元（source）の付いた NetError にする。画面の言い方を種類で分けられるように
+//   （docs/features.md の 200。言い方は words-res の決まり）。失敗に残すのは提供元の名前と HTTP の状態だけで、
+//   URL（住所・座標・タイルの番号が入る）は残さない
+// - 同じサイトの読み込みは転送（リダイレクト）を追わない。保護されたプレビューのログイン画面への転送を「ログインが切れている」と分けるため
+// 通信でない処理の読み直しは lib/retry.ts
+
+/**
+ * 失敗の種類。offline：オフライン、noanswer：応答なし（時間切れ・つながらない）、server：サーバーの失敗（status に HTTP の状態）、
+ * blocked：ログインが切れている・断られた（401・403・ログイン画面への転送）、gone：置き場所に無い（404・410）、unreadable：データの形が読めない
+ */
+export type NetErrorKind = "offline" | "noanswer" | "server" | "blocked" | "gone" | "unreadable";
+
+/** 提供元の呼び方（利用者の言葉で。画面の「〈提供元〉から応答がありません」に入る） */
+export const SOURCE = {
+  gsi: "国土地理院",
+  hazard: "国土交通省（ハザードマップ）",
+  /** R2 とサイトの /data のファイル */
+  store: "MICHILU のデータ置き場",
+  city: "市のデータ",
+} as const;
+
+export class NetError extends Error {
+  readonly kind: NetErrorKind;
+  /** 提供元（SOURCE の呼び方） */
+  readonly source: string;
+  /** HTTP の状態（server・blocked・gone のとき。転送は 0） */
+  readonly status?: number;
+  constructor(kind: NetErrorKind, source: string, status?: number) {
+    super(`${source}：${kind}${status !== undefined ? `（${status}）` : ""}`);
+    this.name = "NetError";
+    this.kind = kind;
+    this.source = source;
+    if (status !== undefined) this.status = status;
+  }
+}
+
+/** 失敗が NetError なら、その種類と提供元（フックが画面の言い方を決めるのに使う）。ほかの失敗は undefined */
+export const netErrorOf = (e: unknown): NetError | undefined => (e instanceof NetError ? e : undefined);
+
+export type NetOptions = {
+  /** 提供元（SOURCE の呼び方） */
+  source: string;
+  /** 応答が無いまま待つ時間（ミリ秒）。ヘッダー・本文の続きが届くたびに数え直す。既定 15 秒 */
+  timeoutMs?: number;
+  /** 失敗したときに読み直す回数（既定 3。最初の 1 回とは別に数える） */
+  retries?: number;
+  /** 止める合図（検索が新しい検索に置き換わったときなど） */
+  signal?: AbortSignal;
+  /** 失敗にしない HTTP の状態（404 を「この場所には無い」として読む所）。netRead・netJson は、この状態のとき null を返す */
+  accept?: number[];
+  /** オフラインのとき：wait は、つながるまで待つ（既定）。fail は、すぐ offline の失敗にする */
+  offline?: "wait" | "fail";
+  /** fetch に渡す設定（headers・cache・credentials など。signal は上の signal を使う） */
+  init?: RequestInit;
+};
+
+/** 読み直すまでの待ち（ミリ秒。0.5〜1.5 倍のばらつきを掛ける） */
+const WAITS = [600, 1800, 5000];
+/** Retry-After に従う上限 */
+const MAX_RETRY_AFTER = 10_000;
+/** 本文を持てない HTTP の状態 */
+const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+
+const retryable = (status: number) => status === 408 || status === 425 || status === 429 || status >= 500;
+
+/** オフライン（端末がつながっていないと分かっている）か */
+export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+/** つながるまで待つ（止める合図が来たら、その理由で失敗） */
+function waitOnline(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (!isOffline() || typeof window === "undefined") return resolve();
+    const done = () => {
+      window.removeEventListener("online", on);
+      signal?.removeEventListener("abort", stop);
+    };
+    const on = () => {
+      done();
+      resolve();
+    };
+    const stop = () => {
+      done();
+      reject(signal!.reason);
+    };
+    window.addEventListener("online", on);
+    signal?.addEventListener("abort", stop, { once: true });
+  });
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    const stop = () => {
+      clearTimeout(t);
+      reject(signal!.reason);
+    };
+    signal?.addEventListener("abort", stop, { once: true });
+  });
+}
+
+/** 同じサイトの URL か（ブラウザの外では違うとする） */
+function sameOrigin(url: string): boolean {
+  if (typeof location === "undefined") return false;
+  try {
+    return new URL(url, location.href).origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/** HTTP の状態（試験の作り物の応答には status が無いことがある） */
+const statusOf = (res: Response) => (typeof res.status === "number" ? res.status : res.ok ? 200 : 0);
+
+function statusError(status: number, source: string): NetError {
+  if (status === 401 || status === 403) return new NetError("blocked", source, status);
+  if (status === 404 || status === 410) return new NetError("gone", source, status);
+  return new NetError("server", source, status);
+}
+
+/** Retry-After（秒か日時）→ 待つミリ秒 */
+function retryAfter(res: Response): number | undefined {
+  const v = res.headers?.get?.("Retry-After");
+  if (!v) return undefined;
+  const s = Number(v);
+  if (Number.isFinite(s)) return Math.max(0, s * 1000);
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? undefined : Math.max(0, t - Date.now());
+}
+
+/** 読まない本文を捨てる（つないだままにしない） */
+const drop = (res: Response) => void res.body?.cancel?.().catch(() => {});
+
+/** 本文を読んでいる途中の失敗（Chromium は本文の失敗をただの TypeError に変えるので、ここに覚えておく） */
+const bodyErrors = new WeakMap<Response, () => NetError | undefined>();
+
+/** 1 回読む。応答が timeoutMs 来なければ打ち切る（本文は、続きを待っている間だけ数える） */
+async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Response> {
+  const { signal, source } = o;
+  const ac = new AbortController();
+  const onAbort = () => ac.abort(signal!.reason);
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const release = () => signal?.removeEventListener("abort", onAbort);
+  /** p を待つ。応答が timeoutMs 来ない・止める合図が来たら、待つのをやめて通信も止める（通信が止まるのを待たない） */
+  const wait = <T>(p: Promise<T>) =>
+    new Promise<T>((resolve, reject) => {
+      if (signal?.aborted) return reject(signal.reason);
+      const done = () => {
+        clearTimeout(t);
+        signal?.removeEventListener("abort", stopped);
+      };
+      const stopped = () => {
+        done();
+        reject(signal!.reason);
+      };
+      const t = setTimeout(() => {
+        done();
+        ac.abort();
+        reject(new NetError("noanswer", source));
+      }, timeoutMs);
+      signal?.addEventListener("abort", stopped, { once: true });
+      p.then(
+        (v) => {
+          done();
+          resolve(v);
+        },
+        (e) => {
+          done();
+          reject(e);
+        },
+      );
+    });
+  let res: Response;
+  try {
+    res = await wait(fetch(url, { ...(sameOrigin(url) ? { redirect: "manual" as const } : {}), ...o.init, signal: ac.signal }));
+  } catch (e) {
+    release();
+    if (signal?.aborted) throw signal.reason ?? e;
+    if (e instanceof NetError) throw e;
+    throw new NetError(isOffline() ? "offline" : "noanswer", source);
+  }
+  // 同じサイトの転送は、保護されたプレビューのログイン画面への転送（ページを読み込み直すとログインできる）
+  if (res.type === "opaqueredirect") {
+    release();
+    throw new NetError("blocked", source, 0);
+  }
+  const body = res.body;
+  if (!body || typeof body.getReader !== "function" || NULL_BODY.has(statusOf(res))) {
+    release();
+    return res;
+  }
+  const reader = body.getReader();
+  let failed: NetError | undefined;
+  const watched = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      try {
+        const r = await wait(reader.read());
+        if (r.done) {
+          release();
+          ctrl.close();
+        } else ctrl.enqueue(r.value);
+      } catch (e) {
+        release();
+        void reader.cancel().catch(() => {});
+        if (signal?.aborted) return ctrl.error(signal.reason ?? e);
+        failed = e instanceof NetError ? e : new NetError(isOffline() ? "offline" : "noanswer", source);
+        ctrl.error(failed);
+      }
+    },
+    cancel(reason) {
+      release();
+      return reader.cancel(reason);
+    },
+  });
+  const out = new Response(watched, { status: res.status, statusText: res.statusText, headers: res.headers });
+  bodyErrors.set(out, () => failed);
+  return out;
+}
+
+async function request<T>(url: string, o: NetOptions, read?: (res: Response) => Promise<T>): Promise<T | Response | null> {
+  const { source, timeoutMs = 15_000, retries = 3, signal, accept = [], offline = "wait" } = o;
+  let tries = 0;
+  for (;;) {
+    signal?.throwIfAborted();
+    if (isOffline()) {
+      if (offline === "fail") throw new NetError("offline", source);
+      await waitOnline(signal);
+    }
+    let err: NetError;
+    let wait: number | undefined;
+    try {
+      const res = await once(url, o, timeoutMs);
+      const status = statusOf(res);
+      if (res.ok || accept.includes(status)) {
+        if (!read) return res;
+        if (!res.ok) {
+          drop(res);
+          return null;
+        }
+        try {
+          return await read(res);
+        } catch (e) {
+          // 本文の途中で切れた・止まった（読み直す）。ほかの失敗（形が違うなど）はそのまま
+          throw bodyErrors.get(res)?.() ?? e;
+        }
+      }
+      drop(res);
+      err = statusError(status, source);
+      if (!retryable(status)) throw err;
+      wait = retryAfter(res);
+    } catch (e) {
+      if (signal?.aborted) throw signal.reason ?? e;
+      if (!(e instanceof NetError)) throw e;
+      // つながらなくなった：読み直しの回数を使わずに、つながるのを待つ
+      if (e.kind === "offline" || (e.kind === "noanswer" && isOffline())) {
+        if (offline === "fail") throw new NetError("offline", source);
+        continue;
+      }
+      if (!(e.kind === "noanswer" || (e.kind === "server" && e.status !== undefined && retryable(e.status)))) throw e;
+      err = e;
+    }
+    if (tries >= retries) throw err;
+    const base = WAITS[Math.min(tries, WAITS.length - 1)] * (0.5 + Math.random());
+    tries++;
+    await sleep(Math.min(wait ?? base, MAX_RETRY_AFTER), signal);
+  }
+}
+
+/** 読んだ応答（ok か accept の状態）。本文の途中の失敗は読み直さないので、本文まで読み直したいときは netRead を使う */
+export function netFetch(url: string, o: NetOptions): Promise<Response> {
+  return request(url, o) as Promise<Response>;
+}
+
+/**
+ * 読んで read で中身にする（本文の途中で切れた・止まったときも読み直す）。accept の状態（404 など）のときは null。
+ * read の中の失敗（形が違うなど）は、そのまま投げる（読み直さない）
+ */
+export function netRead<T>(url: string, o: NetOptions, read: (res: Response) => Promise<T>): Promise<T | null> {
+  return request(url, o, read) as Promise<T | null>;
+}
+
+/** JSON を読む。accept の状態（404 など）のときは null。JSON でなければ unreadable の失敗 */
+export function netJson<T = unknown>(url: string, o: NetOptions): Promise<T | null> {
+  return netRead(url, o, async (res) => {
+    try {
+      return (await res.json()) as T;
+    } catch (e) {
+      // JSON でない（ログイン画面の HTML など）。本文の途中で切れたときは、netRead が読み直す
+      if (e instanceof SyntaxError) throw new NetError("unreadable", o.source);
+      throw e;
+    }
+  });
+}

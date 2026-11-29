@@ -4,7 +4,6 @@
 // （道路をたどった徒歩の目安。たどれなければ直線）。
 // 令和5年度のデータで、学区は見直されることがあり、学校選択制の市区町村もあるので、指定校は教育委員会で確かめるよう添える
 import { useEffect, useState } from "react";
-import { withRetry } from "@/lib/retry";
 import { schoolGapShort, schoolGapText, schoolLabel, schoolNotes, schoolsAt, schoolWayText, withSchoolWalks, type SchoolGapItem, type SchoolHit, type Schools } from "@/lib/roadmap/school";
 import { ROAD_CREDIT } from "@/lib/roadmap/walk";
 import { SCHOOL_DATA, schoolSearchUrl } from "@/lib/roadmap/school-data";
@@ -23,7 +22,7 @@ export function useSchools(lat: number, lng: number): SchoolState {
   const [state, setState] = useState<{ key: string; value: SchoolState }>();
   useEffect(() => {
     let alive = true;
-    withRetry(() => schoolsAt(lat, lng, pmtilesSchoolSource))
+    schoolsAt(lat, lng, pmtilesSchoolSource)
       .then((s) => {
         if (!alive) return;
         if (!s || !(s.elementary || s.junior)) return setState({ key, value: { status: "none" } });

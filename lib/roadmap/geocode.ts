@@ -1,5 +1,6 @@
 // 国土地理院の無料API（APIキー不要・保存制限なし）で住所→座標→市区町村コードを引く。
 // 住所をサーバーに送らないよう、ブラウザから直接呼ぶ想定。
+import { netJson, SOURCE } from "../net";
 import { KYOTO_SAME_NAME } from "./data/kyoto-same-name";
 import { PREF_NAME_RE } from "./regions";
 import { kanjiToInt, normalizeChiban, splitChiban, splitLotHead } from "./parcel";
@@ -18,8 +19,8 @@ export type GeocodeResult = {
 export class GeocoderUnavailable extends Error {}
 
 /** 住所検索が動いているか（必ず見つかる「東京都千代田区」で確かめる） */
-export async function geocoderAlive(): Promise<boolean> {
-  return (await geocodeCandidates("東京都千代田区")).length > 0;
+export async function geocoderAlive({ signal }: { signal?: AbortSignal } = {}): Promise<boolean> {
+  return (await geocodeCandidates("東京都千代田区", { signal })).length > 0;
 }
 
 export async function geocode(address: string): Promise<GeocodeResult | null> {
@@ -28,13 +29,16 @@ export async function geocode(address: string): Promise<GeocodeResult | null> {
 
 const PREF = /^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)/;
 
+/**
+ * 住所検索・逆ジオコーダの読み方（lib/net.ts）。人が待っているので、オフラインならすぐ失敗にし、応答が 10 秒無ければ 1 回だけ読み直す。
+ * signal：新しい検索に置き換わったら止める
+ */
+const GEO = (signal?: AbortSignal) => ({ source: SOURCE.gsi, timeoutMs: 10_000, retries: 1, offline: "fail" as const, signal });
+
 /** 候補をすべて返す（同じ住所は1つにまとめ、対応エリア（関東・中部）を先に並べる） */
-export async function geocodeCandidates(address: string): Promise<GeocodeResult[]> {
+export async function geocodeCandidates(address: string, { signal }: { signal?: AbortSignal } = {}): Promise<GeocodeResult[]> {
   const url = `https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(address)}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`住所検索に失敗しました (${res.status})`);
-  const items: Array<{ geometry: { coordinates: [number, number] }; properties: { title: string } }> =
-    await res.json();
+  const items = (await netJson<Array<{ geometry: { coordinates: [number, number] }; properties: { title: string } }>>(url, GEO(signal))) ?? [];
   const seen = new Set<string>();
   const list = items
     .map((it) => ({ lat: it.geometry.coordinates[1], lng: it.geometry.coordinates[0], matchedAddress: it.properties.title }))
@@ -383,12 +387,10 @@ export type ReverseResult = {
   town: string;
 };
 
-export async function reverseGeocode(lat: number, lng: number): Promise<ReverseResult | null> {
+export async function reverseGeocode(lat: number, lng: number, { signal }: { signal?: AbortSignal } = {}): Promise<ReverseResult | null> {
   const url = `https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lng}`;
-  // 応答しないとき（障害・混雑。2026-11-16 は数十分のあいだ 502〜504 と時間切れ）に待ち続けないよう、10秒で打ち切る
-  const res = await fetch(url, typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? { signal: AbortSignal.timeout(10_000) } : undefined);
-  if (!res.ok) throw new Error(`市区町村の判定に失敗しました (${res.status})`);
-  const body: { results?: { muniCd: string; lv01Nm: string } } = await res.json();
-  if (!body.results) return null;
+  // 応答しないとき（障害・混雑。2026-11-16 は数十分のあいだ 502〜504 と時間切れ）に待ち続けないよう、応答が 10 秒無ければ打ち切る
+  const body = await netJson<{ results?: { muniCd: string; lv01Nm: string } }>(url, GEO(signal));
+  if (!body?.results) return null;
   return { muniCd: body.results.muniCd, town: body.results.lv01Nm };
 }

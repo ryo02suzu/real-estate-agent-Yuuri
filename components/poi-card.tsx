@@ -3,7 +3,6 @@
 // 周辺施設（販売図面の「生活環境」）と徒歩の目安（lib/roadmap/poi.ts）。スーパー・コンビニ・病院などの種類ごとに、いちばん近い施設と
 // 徒歩の分数（道路距離 80m を1分）・道路距離。施設の位置までの目安で、OpenStreetMap に無い施設もあるので、広告には実際の道のりで確かめる旨を添える
 import { useEffect, useState } from "react";
-import { withRetry } from "@/lib/retry";
 import { facilitiesNear, withNationalHospitals } from "@/lib/roadmap/facilities";
 import { nearbyPois, nearestOf, POI_CREDIT, POI_DATA, POI_NOTE, POI_ORDER, POI_SOURCES, poiWalkText, type PoiWalk } from "@/lib/roadmap/poi";
 import { pmtilesPoiSource } from "@/lib/roadmap/poi-tiles";
@@ -22,11 +21,11 @@ export function usePois(lat: number, lng: number): PoiState {
   useEffect(() => {
     if (!POI_DATA.url) return;
     let alive = true;
-    withRetry(async () => {
+    (async () => {
       // 病院は国のデータ（OpenStreetMap には近くの病院が無いことがある）
       const [pois, facilities] = await Promise.all([nearbyPois(lat, lng, pmtilesPoiSource), facilitiesNear(lat, lng)]);
       return nearestOf(lat, lng, withNationalHospitals(pois, facilities), POI_ORDER);
-    })
+    })()
       .then((pois) => alive && setState({ key, value: { status: "ok", pois } }))
       .catch(() => alive && setState({ key, value: { status: "error" } }));
     return () => {

@@ -4,7 +4,6 @@
 // 建物ごとの代表点と範囲のタイル（lib/roadmap/building.ts）から、物件の筆の中にある建物・地点を範囲に含む建物を選ぶ。
 // 形は持たないので「推定」とし、登記・建築確認の内容とは異なることがある旨を添える
 import { useEffect, useState } from "react";
-import { withRetry } from "@/lib/retry";
 import type { LookupResult } from "@/lib/roadmap";
 import { buildingAt, buildingRows, buildingSummary, type BuildingHit, type BuildingResult } from "@/lib/roadmap/building";
 import { BUILDING_DATA, buildingsCover } from "@/lib/roadmap/building-data";
@@ -30,7 +29,7 @@ export function useBuilding(result: Ok, parcels: ParcelInfo): BuildingState {
     if (!covered || !ready) return;
     let alive = true;
     const polygons = parcel?.pieces.flatMap((p) => p.polygons);
-    withRetry(() => buildingAt(result.lat, result.lng, pmtilesBuildingSource, polygons))
+    buildingAt(result.lat, result.lng, pmtilesBuildingSource, polygons)
       .then((r) => alive && setState({ key, value: r ? { status: "ok", result: r, onParcel: !!polygons } : { status: "none" } }))
       .catch(() => alive && setState({ key, value: { status: "error" } }));
     return () => {

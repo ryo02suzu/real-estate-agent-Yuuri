@@ -47,17 +47,6 @@ export type HazardState =
       ground: GroundMap[];
     };
 
-const failed = (r: HazardReport) => HAZARD_KINDS.filter((k) => r[k]?.status === "error");
-
-/** 読めなかった種類だけ、少し待ってもう一度読む（洪水を読み直すときは、洪水の区域で読む種類も） */
-async function readHazard(lat: number, lng: number): Promise<HazardReport> {
-  const report = await hazardAt(lat, lng, browserTileFetcher);
-  const again = failed(report);
-  if (!again.length) return report;
-  await new Promise((r) => setTimeout(r, 1200));
-  const kinds = again.includes("flood") ? [...new Set<HazardKind>([...again, "kaoku", "keizoku"])] : again;
-  return { ...report, ...(await hazardAt(lat, lng, browserTileFetcher, kinds)) };
-}
 
 /** 地点の災害リスクと地面の高さ、市区町村のハザードマップのページを読む */
 export function useHazard(lat: number, lng: number, municipality: Municipality): HazardState {
@@ -68,7 +57,8 @@ export function useHazard(lat: number, lng: number, municipality: Municipality):
     let alive = true;
     const list = codes.split(",");
     Promise.all([
-      readHazard(lat, lng),
+      // タイルごとの読み直しは lib/net.ts がする（応答なし・混雑のとき、少し待って読み直す）
+      hazardAt(lat, lng, browserTileFetcher),
       elevationAt(lat, lng, browserTileFetcher).catch(() => null),
       import("@/lib/roadmap/data/hazard-maps.json").then((m) => m.default as HazardMapIndex).catch(() => undefined),
     ])

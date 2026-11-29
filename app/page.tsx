@@ -46,6 +46,8 @@ export default function Home() {
   useEffect(() => {
     shownRef.current = shown;
   }, [shown]);
+  // いま調べている検索（新しい検索を始めたら、前の検索の読み込みを止め、前の結果・失敗で画面を書き換えない）
+  const runRef = useRef<{ id: number; abort?: AbortController }>({ id: 0 });
 
   /**
    * 住所（q）か、地図で選んだ地点（ll）で調べて結果を出す。literal は、書き間違いを直さずに入れたとおりに探す
@@ -56,6 +58,13 @@ export default function Home() {
    * （履歴・お気に入り・URL から開いた地点、覚えた場所を取り消したあと。地図で選んだのではないので、いまの住所の場所として覚えない）
    */
   const run = useCallback(async (target: { q: string; literal?: AddressFix; place?: SeedPlace } | { ll: [number, number]; fix?: boolean; plain?: boolean }, push: boolean) => {
+    const id = ++runRef.current.id;
+    runRef.current.abort?.abort();
+    const ac = new AbortController();
+    runRef.current.abort = ac;
+    const { signal } = ac;
+    /** 新しい検索に置き換わった */
+    const stale = () => id !== runRef.current.id;
     setLoading(true);
     setError(null);
     try {
@@ -64,14 +73,20 @@ export default function Home() {
       const cur = shownRef.current;
       // 前に地図で選んだ場所を覚えている住所・地番なら、その場所で調べる（住所検索はしない）
       let saved = "q" in target && !literal ? recallOrSeed(target.q, target.place) : undefined;
-      let looked = saved ? await lookupPoint(saved.lat, saved.lng) : "q" in target ? await lookup(target.q, { exact: !!literal }) : await lookupPoint(...target.ll);
+      let looked = saved
+        ? await lookupPoint(saved.lat, saved.lng, { signal })
+        : "q" in target
+          ? await lookup(target.q, { exact: !!literal, signal })
+          : await lookupPoint(target.ll[0], target.ll[1], { signal });
+      if (stale()) return;
       // 覚えた場所が物件の画面にならない地点（海の上など、市区町村が分からない）だったら、忘れて住所・地番で探す
       // （その画面には「住所で探し直す」を出せないので、履歴を全部消すまで、この住所・地番が調べられなくなっていた）
       if ("q" in target && saved && looked.status !== "ok") {
         forgetPlace(saved.q);
         saved = undefined;
-        looked = await lookup(target.q, { exact: false });
+        looked = await lookup(target.q, { exact: false, signal });
       }
+      if (stale()) return;
       // 地図で選んだ地点：いま出している住所・地番の場所の直しか（直しなら、その住所・地番 q と、物件の住所として残す住所）
       const base = "ll" in target && !target.plain && cur ? fixBaseOf(cur.query, cur.result, cur.fix) : undefined;
       // 直しとするのは、物件の画面になる地点だけ（未対応の地点を、この住所・地番の場所として覚えない）
@@ -129,13 +144,15 @@ export default function Home() {
       else if (!literal && url !== here) window.history.replaceState(window.history.state, "", url);
       window.scrollTo(0, 0);
     } catch (e) {
+      // 新しい検索に置き換わった検索の失敗（止めた）は出さない
+      if (stale()) return;
       setError(
         e instanceof GeocoderUnavailable
           ? "住所検索（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。地図で場所を選んで調べることはできます。"
           : "通信に失敗しました。電波の良い場所でもう一度お試しください。",
       );
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, []);
 

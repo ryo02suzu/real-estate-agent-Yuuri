@@ -6,6 +6,7 @@ import { VectorTile, type VectorTileFeature } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import type { Source } from "pmtiles";
 import { openArchive } from "./pmtiles-archive";
+import { netJson, SOURCE as FROM } from "../net";
 import SOURCE from "./data/reinfolib-source.json";
 
 export type NationalKey = "liq" | "zousei" | "rireki" | "ridership" | "appraisal" | "pop" | "fac";
@@ -38,12 +39,7 @@ export function nationalUrl(k: NationalKey, path: string): string | undefined {
 export type JsonLoader = (url: string) => Promise<unknown>;
 
 /** ブラウザで JSON を読む（R2 は gzip で置いてあり、ブラウザが戻す） */
-export const browserJson: JsonLoader = async (url) => {
-  const res = await fetch(url);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-};
+export const browserJson: JsonLoader = (url) => netJson(url, { source: FROM.store, accept: [404] });
 
 /** 同じファイルを何度も読まない（失敗したものは覚えない） */
 export function cachedJson(load: JsonLoader = browserJson, max = 40): JsonLoader {

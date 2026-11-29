@@ -14,7 +14,6 @@ import { loadRidership, ridershipOf, type Ridership } from "@/lib/roadmap/riders
 import { rirekiAt, type RirekiRecord } from "@/lib/roadmap/rireki";
 import type { StationWalk } from "@/lib/roadmap/walk";
 import { zouseiAt, type Zousei } from "@/lib/roadmap/zousei";
-import { withRetry } from "@/lib/retry";
 import { LOADING, NONE } from "@/lib/app/load-state";
 
 /** 読み込みの状態。none はデータがまだ無い（取り込み前） */
@@ -27,7 +26,7 @@ function useLoaded<T>(data: NationalKey | NationalKey[], key: string | null, run
   useEffect(() => {
     if (!ready || key === null) return;
     let alive = true;
-    withRetry(run)
+    run()
       .then((value) => alive && setState({ key, value: { status: "ok", value } }))
       .catch(() => alive && setState({ key, value: { status: "error" } }));
     return () => {
