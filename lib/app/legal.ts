@@ -4,7 +4,7 @@
 import { houreiGroups, type Hourei } from "../roadmap/hourei";
 import { moridoRule, type Morido } from "../roadmap/morido";
 import type { Tochi } from "../roadmap/tochi";
-import { PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { noneLabel, PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 
 export type ZoneGroup = "low" | "midHigh" | "res" | "nearCom" | "com" | "semiInd" | "ind" | "indOnly" | "none";
 
@@ -139,8 +139,14 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
     base.push({ icon: "fire", title: "防火地域での建築制限", body: "階数3以上か延べ面積100㎡超は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。", warn: true });
   else if (z.bouka === "準防火地域")
     base.push({ icon: "fire", title: "準防火地域での建築制限", body: "地上4階以上か延べ1,500㎡超は耐火建築物等、地上3階か延べ500㎡超は準耐火建築物等にする必要があります（建築基準法61条）。" });
-  // 指定が無いときの題は「指定あり」と読まれないように、確かめることを題にする
-  else if (z.tokei || z.jyuntoshi) base.push({ icon: "fire", title: "法22条区域かの確認", body: "防火地域・準防火地域の指定はありません（都市計画のデータ）。屋根の不燃化などが要る法22条区域かは市で確認してください。" });
+  // 指定が無いときの題は「指定あり」と読まれないように、確かめることを題にする。防火・準防火のデータが国のデータに無い市区町村
+  // （横浜市など。lib/roadmap/zoning.ts の noneLabel）では「指定はありません」と言わない（すぐ上の防火地域の札・PC の行の「データなし」と同じ）
+  else if (z.tokei || z.jyuntoshi)
+    base.push(
+      noneLabel(st, "bouka") === "データなし"
+        ? { icon: "fire", title: "防火地域・準防火地域の確認", body: `防火地域・準防火地域は${st ? "国のデータにありません" : "データがありません"}。指定と、屋根の不燃化などが要る法22条区域かは市で確認してください。` }
+        : { icon: "fire", title: "法22条区域かの確認", body: "防火地域・準防火地域の指定はありません（都市計画のデータ）。屋根の不燃化などが要る法22条区域かは市で確認してください。" },
+    );
 
   // 容積率の前面道路の幅による上限（建築基準法52条2項。e-Gov で確認）：前面道路（2 つ以上あれば幅の最大のもの）の幅が 12m 未満なら、
   // 幅（m）× 係数との小さい方。係数は 1号（低層住居専用・田園住居）0.4、2号（中高層住居専用・住居・準住居）0.4（特定行政庁が指定した

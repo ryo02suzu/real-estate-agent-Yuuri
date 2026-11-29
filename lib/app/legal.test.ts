@@ -72,12 +72,24 @@ describe("法令・規制の一般的なルールの目安", () => {
         youtoNear: [{ name: "第一種住居地域", code: 5, distance: 8, bcr: 60, far: 200 }],
         others: [{ layer: "chikukei", label: "地区計画", name: "〇〇地区" }],
       }),
+      st: { city: "テスト市", asOf: null, layers: { tokei: 1, youto: 1, bouka: 1 } },
       buildingYear: 1978,
     });
     expect(notes.slice(0, 5).map((n) => n.title)).toEqual(["市街化調整区域", "都市計画道路が近い", "用途地域の境目", "地区計画の区域", "建物の建築年"]);
     // 52条2項1号（低層住居専用・田園住居）は 0.4 で、特定行政庁の指定の決まりは無い
     expect(notes.find((n) => n.title === "容積率の上限")!.body).toContain("前面道路の幅が12m未満なら、原則は幅（m）×0.4との小さい方が上限です（建築基準法52条2項）。");
     expect(notes.find((n) => n.title === "法22条区域かの確認")!.body).toContain("指定はありません");
+  });
+
+  it("防火・準防火のデータが国のデータに無い市区町村（横浜市など）では「指定はありません」と言わず、指定と法22条区域を市で確かめると書く", () => {
+    const fire = (st?: ZoningStatus) => buildingNotes({ zoning: zoning({ youto: [{ name: "商業地域", code: 9, bcr: 80, far: 400 }] }), st }).find((n) => n.icon === "fire")!;
+    const none = fire({ city: "横浜市", asOf: null, layers: { tokei: 1, youto: 1, bouka: 0 } });
+    expect(none).toEqual({ icon: "fire", title: "防火地域・準防火地域の確認", body: "防火地域・準防火地域は国のデータにありません。指定と、屋根の不燃化などが要る法22条区域かは市で確認してください。" });
+    // データの有無の一覧を読めなかったときは、国のデータに無いとは言わない
+    expect(fire(undefined).body).toBe("防火地域・準防火地域はデータがありません。指定と、屋根の不燃化などが要る法22条区域かは市で確認してください。");
+    expect(`${none.body}${fire(undefined).body}`).not.toContain("指定はありません");
+    // データがあって指定が無いときは今までどおり
+    expect(fire({ city: "テスト市", asOf: null, layers: { tokei: 1, youto: 1, bouka: 1 } }).title).toBe("法22条区域かの確認");
   });
 
   it("容積率の前面道路の係数は、用途地域のまとまりごとに建築基準法52条2項の号のとおり（2026-11-29。D18）", () => {
