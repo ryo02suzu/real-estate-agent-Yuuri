@@ -128,4 +128,16 @@ describe("法令・規制の一般的なルールの目安", () => {
     expect(body).toContain("準都市計画区域");
     expect(body).not.toMatch(/原則かか/);
   });
+
+  it("都市計画区域・準都市計画区域の外では、斜線制限・日影規制を書かず、条例（68条の9）と確かめる先を書く（檜原村のような所。見直しの 6）", () => {
+    const empty = zoning({ tokei: false });
+    for (const notes of [buildingNotes({ zoning: empty, outside: true }), buildingNotes({ zoning: empty, st: { city: "○○市", asOf: "2025-03-31", layers: { tokei: 1 } } })]) {
+      const h = notes.find((n) => n.title === "高さの制限")!;
+      expect(h.body).toBe("都市計画区域・準都市計画区域の外です。建物の高さなどの制限を条例で決めている所もあります（建築基準法68条の9）。この土地の扱いは市町村の建築の窓口で確認してください。");
+      expect(notes.map((n) => n.body).join("")).not.toMatch(/斜線|日影/);
+    }
+    // 区域の中（準都市計画区域も）と、区域の外と言えないとき（データが無い）は今までどおり
+    expect(buildingNotes({ zoning: zoning({ tokei: false, jyuntoshi: true }), outside: true }).find((n) => n.title === "高さの制限")!.body).toMatch(/^斜線制限：/);
+    expect(buildingNotes({ zoning: empty }).find((n) => n.title === "高さの制限")!.body).toMatch(/^斜線制限：/);
+  });
 });

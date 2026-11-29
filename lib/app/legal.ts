@@ -100,7 +100,8 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
   if (z.senbiki === "市街化調整区域")
     warn.push({ icon: "warn", title: "市街化調整区域", body: "市街化を抑える区域です。原則として、開発や建築に都道府県・市の許可が必要です（都市計画法）。", warn: true });
   // 建築基準法の第3章（接道義務＝43条・用途地域の制限など）は都市計画区域・準都市計画区域の中だけにかかる（41条の2）が、区域の外でも、知事が指定した区域では条例で接道などを決められる（68条の9。e-Gov で確認）
-  if (!z.tokei && !z.jyuntoshi && y === undefined && (outside || st?.layers.tokei === 1))
+  const outsideArea = !z.tokei && !z.jyuntoshi && y === undefined && (outside || st?.layers.tokei === 1);
+  if (outsideArea)
     warn.push({ icon: "plan", title: "都市計画区域の外", body: "都市計画区域・準都市計画区域の外では、接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので（建築基準法68条の9）、この土地の扱いは市町村の建築の窓口で確認してください。" });
   // 計画線（都市計画施設の区域）の中に建てるには許可が要り（都市計画法53条1項）、許可される建物の決まりは 54条（e-Gov で確認）。
   // 中心線から 6m 以内は、データの位置では計画線の中の可能性がある（lib/roadmap/zoning.ts の planRoadInside）
@@ -152,10 +153,16 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
     base.push({ icon: "volume", title: "建ぺい率の緩和", body: `指定建ぺい率は${y.bcr}%。${fire ? `${fire}。` : ""}角地は特定行政庁の指定で10%加わることがあります（建築基準法53条）。` });
   }
 
-  // 高さ（斜線・日影・高度地区）
-  const slope = slopeRule(g, z.koudoti);
-  const shade = shadeRule(g);
-  base.push({ icon: "sun", title: "高さの制限", body: `斜線制限：${slope.value}（${slope.sub}）。日影規制：${shade.value}（${shade.sub}）。` });
+  // 高さ（斜線・日影・高度地区）。斜線制限（56条）・日影規制（56条の2）は建築基準法の第3章なので、都市計画区域・準都市計画区域の
+  // 中だけにかかる（41条の2）。区域の外では書かず、高さなどを条例で決められること（68条の9）と確かめる先を書く（e-Gov で確認。
+  // 前は檜原村のような区域の外でも、斜線制限・日影規制がかかるように書いていた）
+  if (outsideArea)
+    base.push({ icon: "sun", title: "高さの制限", body: "都市計画区域・準都市計画区域の外です。建物の高さなどの制限を条例で決めている所もあります（建築基準法68条の9）。この土地の扱いは市町村の建築の窓口で確認してください。" });
+  else {
+    const slope = slopeRule(g, z.koudoti);
+    const shade = shadeRule(g);
+    base.push({ icon: "sun", title: "高さの制限", body: `斜線制限：${slope.value}（${slope.sub}）。日影規制：${shade.value}（${shade.sub}）。` });
+  }
   if (z.koudoti) base.push({ icon: "sun", title: "高度地区", body: "高度地区の指定があります。建物の高さの上限や北側の斜線が加わります（種類は市の都市計画図で確認）。" });
 
   if (buildingYear !== undefined && buildingYear <= 1981)
