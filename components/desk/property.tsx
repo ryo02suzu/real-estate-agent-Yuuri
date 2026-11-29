@@ -44,6 +44,7 @@ import { useAutoRetry } from "@/lib/app/reload";
 import { RetryAllButton } from "../retry-button";
 import { Wait } from "../wait";
 import { useOffline } from "../use-offline";
+import { OFFLINE_WAIT } from "@/lib/app/load-words";
 import { displayAddress } from "../app/r-ui";
 import { topicStatuses } from "../app/status";
 import type { FrontRoad, HazardPick } from "../app/types";
@@ -493,7 +494,8 @@ export function DeskProperty(props: Props) {
               <b className="num">
                 {doneN} / {data.triage.actions.length}
               </b>
-              {data.triage.pending.length > 0 && <span className="hint ml-2">読み込み中：{data.triage.pending.slice(0, 2).join("・")}</span>}
+              {/* 読み込み中の項目（オフラインで待っている間は、地図の上の帯と同じ一言。つながると続きを読む） */}
+              {data.triage.pending.length > 0 && <span className="hint ml-2">{offline ? OFFLINE_WAIT : `読み込み中：${data.triage.pending.slice(0, 2).join("・")}`}</span>}
             </span>
             <span className="chips">
               <span className={`chip ${warns ? "warn" : unread ? "" : "ok"}`}>要注意 {!warns && unread ? "—" : warns}</span>
