@@ -1,7 +1,8 @@
 // 地価公示・地価調査のタイル（PMTiles）の読み込み。物件のまわりのタイル（z13）だけを HTTP の範囲指定で読む
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { PMTiles, type Source } from "pmtiles";
+import type { Source } from "pmtiles";
+import { openArchive } from "./pmtiles-archive";
 import { LAND_PRICE_ZOOM, usageFromCode, type LandPricePoint, type LandPriceSource, type StationNear } from "./land-price";
 import { LAND_PRICE_DATA, landPriceUrl } from "./land-price-data";
 import type { LngLat } from "./parcel";
@@ -79,7 +80,8 @@ function decode(data: ArrayBuffer, x: number, y: number): LandPricePoint[] {
 
 /** PMTiles（URL かファイルの読み方）から地点のタイルを読む。読んだタイルは覚えておく */
 export function landPriceTileSource(src: string | Source): LandPriceSource {
-  const archive = new PMTiles(src);
+  // 失敗したら読み直せるよう、pmtiles-archive を通して開く（RES-02）
+  const archive = openArchive(src);
   const cache = new Map<string, Promise<LandPricePoint[] | null>>();
   return {
     tile(x, y) {

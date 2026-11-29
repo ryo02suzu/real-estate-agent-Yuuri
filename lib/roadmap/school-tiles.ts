@@ -1,7 +1,8 @@
 // 学校区のタイル（PMTiles）の読み込み。物件の地点のタイル（z14）だけを HTTP の範囲指定で読む
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { PMTiles, type Source } from "pmtiles";
+import type { Source } from "pmtiles";
+import { openArchive } from "./pmtiles-archive";
 import type { LngLat, Polygon } from "./parcel";
 import { SCHOOL_ZOOM, type SchoolArea, type SchoolSource } from "./school";
 import { SCHOOL_DATA, schoolUrl } from "./school-data";
@@ -35,7 +36,8 @@ function decode(data: ArrayBuffer, x: number, y: number): SchoolArea[] {
 
 /** PMTiles（URL かファイルの読み方）から学校区のタイルを読む。読んだタイルは覚えておく */
 export function schoolTileSource(src: string | Source): SchoolSource {
-  const archive = new PMTiles(src);
+  // 失敗したら読み直せるよう、pmtiles-archive を通して開く（RES-02）
+  const archive = openArchive(src);
   const cache = new Map<string, Promise<SchoolArea[] | null>>();
   return {
     tile(x, y) {

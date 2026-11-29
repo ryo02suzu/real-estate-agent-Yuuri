@@ -13,7 +13,6 @@ import { airLayerOn, type AirIntro } from "@/lib/app/desk-air";
 import { addDeskAir, type DeskAir } from "@/lib/app/desk-air-layer";
 import { addDeskCinema, flyToProperty, headToward, setDeskTod } from "@/lib/app/desk-cinema";
 import { waitViewOf } from "./app/flight-wait";
-import { Protocol } from "pmtiles";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -51,6 +50,7 @@ import { LOADING } from "@/lib/app/load-state";
 import { hasKozu } from "@/lib/roadmap/kozu-data";
 import { hasSanko } from "@/lib/roadmap/sanko-data";
 import { pmtilesBuildingSource } from "@/lib/roadmap/building-tiles";
+import { pmtilesProtocol } from "@/lib/roadmap/pmtiles-archive";
 import { HAZARD_KINDS, HAZARD_LAYERS, hazardAt, hazardPointLabel, HAZARDS, type HazardKind } from "@/lib/roadmap/hazard";
 import { browserTileFetcher } from "@/lib/roadmap/hazard-tiles";
 import { LAND_USAGE_COLORS, landPriceSummary, usageFromCode } from "@/lib/roadmap/land-price";
@@ -64,8 +64,9 @@ import { MapLegend, type LegendItem } from "./map-legend";
 
 // 描画のワーカーは public/maplibre/<版>/ に置いてある（scripts/copy-maplibre-worker.mjs）
 setWorkerUrl(`/maplibre/${getVersion()}/maplibre-gl-worker.mjs`);
-// 筆・都市計画のタイル（PMTiles）を pmtiles:// で読めるようにする
-addProtocol("pmtiles", new Protocol().tile);
+// 筆・都市計画のタイル（PMTiles）を pmtiles:// で読めるようにする。pmtiles の Protocol は 1 回失敗したファイルを
+// ページを開き直すまで読めなくするので、失敗したら読み直せる入れ物（lib/roadmap/pmtiles-archive.ts）で読む
+addProtocol("pmtiles", pmtilesProtocol);
 
 const LOCALE = {
   "AttributionControl.ToggleAttribution": "出典",

@@ -1,7 +1,8 @@
 // 自然公園地域・農業地域のタイル（PMTiles）の読み込み。物件の地点のタイル（z14）だけを HTTP の範囲指定で読む
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { PMTiles, type Source } from "pmtiles";
+import type { Source } from "pmtiles";
+import { openArchive } from "./pmtiles-archive";
 import type { Polygon } from "./parcel";
 import { TOCHI_DATA, TOCHI_KINDS, TOCHI_ZOOM, tochiUrlFor, type TochiArea, type TochiSource } from "./tochi";
 
@@ -22,7 +23,8 @@ function decode(data: ArrayBuffer, x: number, y: number): TochiArea[] {
 
 /** PMTiles（URL かファイルの読み方）から区域のタイルを読む。読んだタイルは覚えておく */
 export function tochiTileSource(src: string | Source): TochiSource {
-  const archive = new PMTiles(src);
+  // 失敗したら読み直せるよう、pmtiles-archive を通して開く（RES-02）
+  const archive = openArchive(src);
   const cache = new Map<string, Promise<TochiArea[] | null>>();
   return {
     tile(x, y) {

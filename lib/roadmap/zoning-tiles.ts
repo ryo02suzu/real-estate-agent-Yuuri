@@ -1,7 +1,8 @@
 // 都市計画のタイル（PMTiles）の読み込み。地番の筆と同じく、ブラウザから HTTP の範囲指定で地点のタイルだけを読む
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { PMTiles, type Source } from "pmtiles";
+import type { Source } from "pmtiles";
+import { openArchive } from "./pmtiles-archive";
 import type { LngLat, Polygon } from "./parcel";
 import { ZONING_ZOOM, type ZoningFeature, type ZoningLayer, type ZoningSource } from "./zoning";
 import { zoningUrl } from "./zoning-data";
@@ -44,7 +45,8 @@ function decode(data: ArrayBuffer, x: number, y: number): ZoningFeature[] {
 
 /** PMTiles（URL かファイルの読み方）から地点のタイルを読む。読んだタイルは覚えておく */
 export function zoningTileSource(src: string | Source): ZoningSource {
-  const archive = new PMTiles(src);
+  // 失敗したら読み直せるよう、pmtiles-archive を通して開く（RES-02）
+  const archive = openArchive(src);
   const cache = new Map<string, Promise<ZoningFeature[] | null>>();
   return {
     tile(x, y) {

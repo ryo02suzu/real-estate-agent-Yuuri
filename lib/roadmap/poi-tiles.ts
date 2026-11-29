@@ -1,7 +1,8 @@
 // 周辺施設のタイル（PMTiles）の読み込み。物件のまわりのタイル（z14）だけを HTTP の範囲指定で読む
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { PMTiles, type Source } from "pmtiles";
+import type { Source } from "pmtiles";
+import { openArchive } from "./pmtiles-archive";
 import type { LngLat } from "./parcel";
 import { POI_DATA, POI_KINDS, POI_ZOOM, type Poi, type PoiSource } from "./poi";
 
@@ -23,7 +24,8 @@ export function decodePoiTile(data: ArrayBuffer | Uint8Array, x: number, y: numb
 
 /** PMTiles（URL かファイルの読み方）から施設のタイルを読む。読んだタイルは覚えておく */
 export function poiTileSource(src: string | Source): PoiSource {
-  const archive = new PMTiles(src);
+  // 失敗したら読み直せるよう、pmtiles-archive を通して開く（RES-02）
+  const archive = openArchive(src);
   const cache = new Map<string, Promise<Poi[] | null>>();
   return {
     tile(x, y) {

@@ -4,7 +4,8 @@
 // 参考図は公共座標の筆の所を除いてあるが、同じ筆が両方にあれば法務省の地図データを使う。参考図のある市町村では推定の筆を使わない
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { PMTiles, type Source } from "pmtiles";
+import type { Source } from "pmtiles";
+import { openArchive, type Archive } from "./pmtiles-archive";
 import { KOZU_DATA, hasKozu, kozuUrl } from "./kozu-data";
 import { kuikiParts, PARCEL_ZOOM, type ParcelFeature, type ParcelSource, type Polygon } from "./parcel";
 import { PARCEL_DATA } from "./parcel-data";
@@ -39,14 +40,15 @@ function decode(data: ArrayBuffer, x: number, y: number, layerName: string, kind
 
 /** PMTiles（URL かファイルの読み方）から筆のタイルを読む。読んだタイルは覚えておく（同じ町で地番を選び直したときに読み直さない） */
 export function parcelTileSource(src: () => string | Source, layer: string, kind: Kind = "public"): ParcelSource {
-  let archive: PMTiles | undefined;
+  let archive: Archive | undefined;
   const cache = new Map<string, Promise<ParcelFeature[] | null>>();
   return {
     tile(x, y) {
       const key = `${x}/${y}`;
       let p = cache.get(key);
       if (!p) {
-        archive ??= new PMTiles(src());
+        // 失敗したら読み直せるよう、pmtiles-archive を通して開く（RES-02）
+        archive ??= openArchive(src());
         p = archive.getZxy(PARCEL_ZOOM, x, y).then((res) => (res ? decode(res.data, x, y, layer, kind) : null));
         // 失敗したタイルは覚えない（通信が戻れば読み直す）
         p.catch(() => cache.delete(key));

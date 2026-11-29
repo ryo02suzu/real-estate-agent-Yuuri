@@ -1,7 +1,8 @@
 // 建物（PLATEAU）のタイル（PMTiles）の読み込み。地番の筆と同じく、ブラウザから HTTP の範囲指定で地点のタイルだけを読む
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { PMTiles, type Source } from "pmtiles";
+import type { Source } from "pmtiles";
+import { openArchive } from "./pmtiles-archive";
 import { BUILDING_ZOOM, type Building, type BuildingSource } from "./building";
 import { BUILDING_DATA, buildingUrl } from "./building-data";
 import type { LngLat } from "./parcel";
@@ -43,7 +44,8 @@ function decode(data: ArrayBuffer, x: number, y: number): Building[] {
 
 /** PMTiles（URL かファイルの読み方）から建物のタイルを読む。読んだタイルは覚えておく */
 export function buildingTileSource(src: string | Source): BuildingSource {
-  const archive = new PMTiles(src);
+  // 失敗したら読み直せるよう、pmtiles-archive を通して開く（RES-02）
+  const archive = openArchive(src);
   const cache = new Map<string, Promise<Building[] | null>>();
   return {
     tile(x, y) {
