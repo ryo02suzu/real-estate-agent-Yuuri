@@ -77,8 +77,9 @@ export default function Home() {
     const stale = () => id !== runRef.current.id;
     // 調べている途中に画面が描けなくなっても、「ページを読み込み直す」でこの住所・地点から調べ直せるように（メモリの中だけ）
     setPendingSearch("q" in target ? { q: target.q } : { ll: target.ll });
-    // 検索欄の字（結果が出たとき、この字のままなら整えた字・見つかった住所にする。打ち直していれば、そのまま残す）
-    const typed = "q" in target ? target.q : inputRef.current;
+    // 調べ始めたときの検索欄の字（結果が出たとき、この字のままなら整えた字・見つかった住所にする。調べている間に打ち直していれば、
+    // そのまま残す）。「入れたとおりに探す」「住所で探し直す」など、検索欄を通らない検索でも、打ち直していなければ今までどおり書き換える
+    const typed = inputRef.current;
     setSearching("q" in target ? target.q : null);
     setLoading(true);
     setError(null);
