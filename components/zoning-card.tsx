@@ -84,7 +84,7 @@ export function useZoning(lat: number, lng: number, municipality: Municipality):
       // 都市計画全体が「読み込めませんでした」になっていた）。読めなければ少し待って読み直す
       prev && !prev.stUnread
         ? KEEP
-        : importRetry(() => import("@/lib/roadmap/data/zoning-status.json"))
+        : importRetry(() => import("@/lib/roadmap/data/zoning-status.json"), 3, "都市計画（データの時点）")
             .then((m) => m.default as Record<string, ZoningStatus>)
             .catch(() => FAILED),
       // 盛土規制法・砂防指定地などの区域は読めなくても都市計画は出す（読めなかったことは覚えて、画面に出す）

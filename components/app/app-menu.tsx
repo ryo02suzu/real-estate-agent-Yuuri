@@ -18,7 +18,7 @@
 // 調べ始めるものは、メニューを閉じてから動く（現在地は、位置が取れるまでメニューの上で待つ）。
 // 寸法は幅393ptの値で、画面の幅に合わせて拡大・縮小する（components/app/zoom.ts）。PC はこの画面を使わない（PC の設定・使い方は
 // components/desk/overlays.tsx）。CSS は app/globals.css の .menu-*
-import { ArrowRight, Bell, Building2, Check, ChevronRight, CircleHelp, Database, Download, FilePenLine, FileText, LoaderCircle, LocateFixed, Map as MapIcon, MapPin, Monitor, Search, ShieldCheck, Smartphone, Sparkles, Star, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRight, Bell, Building2, Check, ChevronRight, CircleHelp, Database, Download, FilePenLine, FileText, LoaderCircle, LocateFixed, Map as MapIcon, MapPin, Monitor, Search, ShieldCheck, Smartphone, Sparkles, Star, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { stamp } from "@/lib/app/history-view";
 import { backupNote, recordedCount, resumeTarget, senderNote, templateNote } from "@/lib/app/menu";
@@ -39,6 +39,7 @@ import { PageTitle, useCountUp } from "./page-head";
 import { TABS, tabOf } from "./result-head";
 import { reducedMotion } from "./tokens";
 import { composing } from "@/lib/app/ime";
+import { openDiag } from "../diag-sheet";
 
 /** メニューのページ（下のメニューのページと、その他） */
 export type MenuPage = "history" | "favorites" | "docs" | "account";
@@ -658,6 +659,8 @@ function MenuBody({
           <MotionRow on={motion} onChange={onMotion} />
           <Row Icon={Smartphone} title="ホーム画面に追加" sub={standalone ? "追加したアプリで開いています" : "ブラウザの枠なしで、アプリのように使う"} right={standalone ? <span className="shrink-0" style={{ fontSize: 12, color: SUBTLE }}>追加済み</span> : undefined} onClick={onInstall} />
           <PcRow />
+          {/* 読み込めなかったときに、どこで止まったかを見る（メニューの上に重ねて開く。components/diag-sheet.tsx） */}
+          <Row Icon={Activity} title="通信の診断" sub="読み込めなかったときに、どこで止まったかを見る" onClick={openDiag} />
           <Row Icon={UserRound} title="アカウント・その他" sub="ログイン・会社での共有（準備中）" onClick={() => onPage("account")} />
         </Board>
       </section>

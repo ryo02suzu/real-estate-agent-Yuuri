@@ -35,7 +35,8 @@ import { DeskProperty, itemOf, type Layers3D, type PropOverlay } from "./desk/pr
 import type { MapLayer, SectionKey } from "./desk/sections";
 import { modelCredit, type Engine, type StageControls } from "./desk/stage-3d";
 import { DeskOpening } from "./desk/opening";
-import { ToastView, useToast } from "./desk/ui";
+import { BodyPortal, ToastView, useToast } from "./desk/ui";
+import { DiagSheet } from "./diag-sheet";
 import { OFFLINE_NOTE, useOffline } from "./use-offline";
 import { composing } from "@/lib/app/ime";
 
@@ -652,6 +653,10 @@ export function DesktopShell({
         )}
       </div>
       <ToastView toast={toast} onHide={hideToast} />
+      {/* 通信の診断（設定と、カルテの「読めなかった：…」の行から開く。components/diag-sheet.tsx） */}
+      <BodyPortal>
+        <DiagSheet />
+      </BodyPortal>
       {opening && <DeskOpening onLeave={(how) => setIntro(how === "end" ? "reveal" : "none")} onDone={() => setOpening(false)} />}
     </div>
   );

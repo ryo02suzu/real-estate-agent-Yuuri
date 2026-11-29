@@ -42,6 +42,7 @@ import { RecordSheet } from "../app/record-sheet";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
 import { RetryAllButton } from "../retry-button";
+import { DiagLink } from "../diag-sheet";
 import { Wait } from "../wait";
 import { useOffline } from "../use-offline";
 import { OFFLINE_WAIT } from "@/lib/app/load-words";
@@ -574,6 +575,8 @@ export function DeskProperty(props: Props) {
         {data.triage.failed.length > 0 && (
           <div className="flex items-center gap-2 border-b border-[var(--line)] px-[18px] py-[7px] text-[12px] text-[var(--muted)]">
             <span className="min-w-0 flex-1">読めなかった：{data.triage.failed.join("・")}</span>
+            {/* どこで止まったかを見る（components/diag-sheet.tsx） */}
+            <DiagLink tone="desk" />
             <RetryAllButton count={data.triage.failed.length} tone="desk" />
           </div>
         )}

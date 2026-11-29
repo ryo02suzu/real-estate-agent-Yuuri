@@ -7,6 +7,7 @@ import { Building2, CheckCircle2, ChevronRight, Circle, ExternalLink, LandPlot, 
 import type { ReactNode } from "react";
 import type { RecordTopic } from "@/lib/records";
 import { RetryAllButton } from "../retry-button";
+import { DiagLink } from "../diag-sheet";
 import { G, GHead, GSTATUS, TILE } from "./g-ui";
 import type { TopicStatus } from "./status";
 import { STATUS, type StatusKey } from "./tokens";
@@ -92,7 +93,9 @@ export function ResearchCard({ statuses, summary, onTopic, failed = 0 }: { statu
       <GHead title="調査の状況" note={summary} />
       {/* 読めなかったデータだけを読み直す（「読み込めず」の札の上。lib/app/reload.ts） */}
       {failed > 0 && (
-        <div className="mb-[6px] flex justify-end px-[4px]">
+        <div className="mb-[6px] flex items-center justify-end gap-[12px] px-[4px]">
+          {/* どこで止まったかを見る（components/diag-sheet.tsx） */}
+          <DiagLink tone="glass" />
           <RetryAllButton count={failed} tone="glass" />
         </div>
       )}

@@ -148,7 +148,7 @@ export function useHazard(lat: number, lng: number, municipality: Municipality):
     // 市区町村のハザードマップのページの一覧（大きいので遅れて読む JS の塊）。読めなければ少し待って読み直す。それでも読めなくても
     // 災害リスクは出す（一覧の欄だけ「読み込めませんでした」）
     if (index === null)
-      importRetry(() => import("@/lib/roadmap/data/hazard-maps.json"))
+      importRetry(() => import("@/lib/roadmap/data/hazard-maps.json"), 3, "ハザードマップのページの一覧")
         .then((m) => m.default as HazardMapIndex)
         .catch(() => undefined)
         .then((v) => {

@@ -80,6 +80,7 @@ import { inquiryDeptOf, inquiryInputOf } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { useAutoRetry } from "@/lib/app/reload";
 import { RetryAllButton } from "../retry-button";
+import { DiagSheet, useDiagOpen } from "../diag-sheet";
 import { placeDate, placeOf, plainPoint, unmovedPlace } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { publishDocStatus } from "@/lib/app/doc-status";
@@ -268,6 +269,8 @@ export function MobileApp(props: MobileAppProps) {
   } = props;
   const [page, setPage] = useState<NavKey>("home");
   const [sheet, setSheet] = useState<AppSheet>(null);
+  // 通信の診断のシート（メニューの上に重ねて開く。開いている間、メニューは Esc をシートに任せる）
+  const diagOpen = useDiagOpen();
   const [picker, setPicker] = useState<{
     start?: { lat: number; lng: number };
     /** 現在地から開いたとき（青い点） */
@@ -1202,6 +1205,8 @@ export function MobileApp(props: MobileAppProps) {
           onImported={props.onReloadStores}
         />
         <NewsSheet open={news} onClose={() => setNews(false)} />
+        {/* 通信の診断（≡ のメニューと、調査の状況の「読めなかった N 件を読み直す」の横から開く。components/diag-sheet.tsx） */}
+        <DiagSheet />
         {/* 宇宙の背景は押した瞬間に出す（地球の地図の部品を読んでいる間も） */}
         {flight && (
           <div
@@ -1234,7 +1239,7 @@ export function MobileApp(props: MobileAppProps) {
         <AppMenu
           open={menu}
           onClose={() => setMenu(false)}
-          covered={sheet !== null || news}
+          covered={sheet !== null || news || diagOpen}
           page={showHome ? "home" : page}
           current={page !== "home" ? current : undefined}
           onCurrent={currentFromMenu}

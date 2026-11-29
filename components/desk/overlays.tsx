@@ -14,6 +14,7 @@ import { MUNICIPALITIES, type Municipality } from "@/lib/roadmap";
 import { AREA_LABEL, REGIONS, REGION_ORDER } from "@/lib/roadmap/regions";
 import { CoverageBadge } from "../coverage";
 import { SenderFields } from "../app/sender-editor";
+import { openDiag } from "../diag-sheet";
 import { Overlay } from "./ui";
 
 /** 絞り込みに合う所に印を付けて出す */
@@ -502,6 +503,17 @@ export function SettingsOverlay({
         <div>
           <button type="button" className="btn small" onClick={onClearCompare}>
             比較を全部外す
+          </button>
+        </div>
+      </div>
+      <div className="desk-setrow">
+        <div>
+          <div className="k">通信の診断</div>
+          <div className="d">読み込めなかったときに、どこで止まったかを見ます（住所は出しません。どこにも送りません）</div>
+        </div>
+        <div>
+          <button type="button" className="btn small" onClick={openDiag}>
+            開く
           </button>
         </div>
       </div>

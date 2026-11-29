@@ -13,7 +13,7 @@ type MapProps = LiveMapProps & {
 };
 
 /** 地図の部品を読む（lib/net.ts の importRetry：読めなければ少し待って読み直し、オフラインの間はつながるまで待つ） */
-const loadMap = () => importRetry(() => import("./live-map")).then((m) => m.default as ComponentType<MapProps>);
+const loadMap = () => importRetry(() => import("./live-map"), 3, "地図の部品").then((m) => m.default as ComponentType<MapProps>);
 
 /**
  * 地図の部品を読めなかったとき：静的な地図（あれば）の上に、読めなかったことと「読み直す」。押すと部品を読み直し、読めたら地図を出す

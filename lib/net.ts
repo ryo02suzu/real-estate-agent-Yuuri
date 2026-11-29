@@ -11,7 +11,9 @@
 //   （docs/features.md の 200。言い方は words-res の決まり）。失敗に残すのは提供元の名前と HTTP の状態だけで、
 //   URL（住所・座標・タイルの番号が入る）は残さない
 // - 同じサイトの読み込みは転送（リダイレクト）を追わない。保護されたプレビューのログイン画面への転送を「ログインが切れている」と分けるため
+// - 1 回読むごとに、結果を「通信の診断」（lib/diag.ts。このタブのメモリの中だけ）に残す。残すのはデータの名前と置き場・結果・時間で、URL は残さない
 // 通信でない処理の読み直しは lib/retry.ts
+import { diagRead, notePart } from "./diag";
 
 /**
  * 失敗の種類。offline：オフライン、noanswer：応答なし（時間切れ・つながらない）、server：サーバーの失敗（status に HTTP の状態）、
@@ -245,6 +247,8 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
   let tries = 0;
   // 時間切れのあと読み直す回数（応答しないサーバーを待ち続けない）。返事が 1 つも無いとき、待ちの長い大きいファイルは読み直さない
   const left = { head: timeoutMs >= LONG_WAIT_MS ? 0 : 1, body: 1 };
+  // 通信の診断に残す（データの名前と置き場は、ここで URL から決める。URL は残さない）
+  const track = diagRead(url, source);
   for (;;) {
     signal?.throwIfAborted();
     if (isOffline()) {
@@ -253,27 +257,34 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
     }
     let err: NetError;
     let wait: number | undefined;
+    const diag = track(tries + 1);
     try {
       const res = await once(url, o, timeoutMs);
       const status = statusOf(res);
       if (res.ok || accept.includes(status)) {
-        if (!read) return res;
-        if (!res.ok) {
+        let out: T | Response | null;
+        if (!read) out = res;
+        else if (!res.ok) {
           drop(res);
-          return null;
+          out = null;
+        } else {
+          try {
+            out = await read(res);
+          } catch (e) {
+            // 本文の途中で切れた・止まった（読み直す）。ほかの失敗（形が違うなど）はそのまま
+            throw bodyErrors.get(res)?.() ?? e;
+          }
         }
-        try {
-          return await read(res);
-        } catch (e) {
-          // 本文の途中で切れた・止まった（読み直す）。ほかの失敗（形が違うなど）はそのまま
-          throw bodyErrors.get(res)?.() ?? e;
-        }
+        diag.ok(status, res.ok);
+        return out;
       }
       drop(res);
       err = statusError(status, source);
       if (!retryable(status)) throw err;
       wait = retryAfter(res);
+      diag.fail(err);
     } catch (e) {
+      diag.fail(e, !!signal?.aborted);
       if (signal?.aborted) throw signal.reason ?? e;
       if (!(e instanceof NetError)) throw e;
       // つながらなくなった：読み直しの回数を使わずに、つながるのを待つ
@@ -296,13 +307,15 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
 /**
  * 遅れて読む JS の塊（import()。補助のデータ・画面の部品）を読む。読めなければ、データの読み込みと同じ間（約 0.6 秒・1.8 秒・5 秒）を
  * あけて読み直し、オフラインの間は回数を使わずにつながるまで待つ（Next.js の読み込みは、失敗した塊を覚えないので、読み直せば読める）。
- * それでも読めなければ失敗（呼ぶ側で、その部分だけ「読めなかった」にする）
+ * それでも読めなければ失敗（呼ぶ側で、その部分だけ「読めなかった」にする）。読めなかった回は通信の診断に残す（what は部品の名前）
  */
-export async function importRetry<T>(load: () => Promise<T>, retries = 3): Promise<T> {
+export async function importRetry<T>(load: () => Promise<T>, retries = 3, what = "画面の部品"): Promise<T> {
   for (let tries = 0; ; ) {
+    const t0 = Date.now();
     try {
       return await load();
     } catch (e) {
+      notePart(what, tries + 1, Date.now() - t0);
       if (isOffline()) {
         await waitOnline();
         continue;
