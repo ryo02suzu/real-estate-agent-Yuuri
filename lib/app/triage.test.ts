@@ -309,19 +309,21 @@ describe("要注意点（問題になりそうな所）", () => {
 
 describe("要注意と要確認の分け方（44 の決め。2026-11-29 の見直し）", () => {
   const zoned = (over: Partial<Zoning>) => triageOf(loaded({ zoning: { status: "ok", zoning: { ...zoning, ...over }, st } }));
-  it("都市計画道路：中心線から 6m より先は要確認。整備済みの道路も含むと書き、53条・54条の決まりを書き、「収用」と言わない", () => {
+  it("都市計画道路：データの線は計画線なので「計画線まで約○m」と書いて要確認。整備済みの道路も含むと書き、53条・54条の決まりを書き、「収用」と言わない", () => {
     const i = zoned({ road: 23.6 }).issues.find((x) => x.id === "plan-road")!;
-    expect(i).toMatchObject({ level: "check", title: "都市計画道路が近い" });
-    expect(i.detail).toBe("中心線まで約24m（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。");
+    expect(i).toMatchObject({ level: "check", title: "都市計画道路が近い", confirm: "計画線の位置と事業の予定を都市計画の担当で" });
+    expect(i.detail).toBe("計画線まで約24m（整備済みの道路も含む）。計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。");
     expect(i.detail).not.toContain("収用");
-    expect(zoned({ road: 6.4 }).issues.find((x) => x.id === "plan-road")!.level).toBe("check");
-  });
-  it("都市計画道路：中心線から 6m 以内は、データの位置では計画線の中の可能性があるので要注意（さいたま市浦和区常盤のような所）", () => {
-    const i = zoned({ road: 1.2 }).issues.find((x) => x.id === "plan-road")!;
-    expect(i).toMatchObject({ level: "warn", title: "都市計画道路の計画線の中の可能性", confirm: "計画線の位置と事業の予定を都市計画の担当で" });
-    expect(i.detail).toBe("中心線まで約1m（整備済みの道路も含む）。データの位置では、計画線の中に入っている可能性があります。計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。");
-    expect(zoned({ road: 6 }).issues.find((x) => x.id === "plan-road")!.level).toBe("warn");
-    // 次にやることの都市計画の項目は、どちらでも計画線の位置と事業の予定
+    expect(i.detail).not.toContain("中心線");
+    // 計画線のすぐそば（上尾市役所・静岡市役所・さいたま市浦和区常盤のような、広い道路の端の所）も要注意にしない：地点が計画線の中かは
+    // 1 本の線までの距離では決められない（2026-11-29 の見直し。前は 6m 以内を「計画線の中の可能性」の要注意にしていた）
+    for (const road of [0.4, 1.2, 6, 10.2]) {
+      const near = zoned({ road }).issues.find((x) => x.id === "plan-road")!;
+      expect(near).toMatchObject({ level: "check", title: "都市計画道路が近い" });
+      expect(near.detail).not.toMatch(/中の可能性|中に入って/);
+    }
+    expect(zoned({ road: 1.2 }).issues.find((x) => x.id === "plan-road")!.detail).toMatch(/^計画線まで約1m（/);
+    // 次にやることの都市計画の項目は、計画線の位置と事業の予定
     expect(zoned({ road: 1.2 }).actions.find((a) => a.id === "toshi")!.what).toContain("都市計画道路の計画線の位置と、事業の予定（建築の制限の範囲）");
   });
   it("同じ用途地域で数値だけ違う境目は「建ぺい率・容積率の境目」と、両方の数値を書く（要確認）", () => {

@@ -4,7 +4,7 @@
 import { houreiGroups, type Hourei } from "../roadmap/hourei";
 import { moridoRule, type Morido } from "../roadmap/morido";
 import type { Tochi } from "../roadmap/tochi";
-import { planRoadInside, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { PLAN_ROAD_RULE, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 
 export type ZoneGroup = "low" | "midHigh" | "res" | "nearCom" | "com" | "semiInd" | "ind" | "indOnly" | "none";
 
@@ -88,8 +88,8 @@ const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
 
 /**
  * 建築時の注意点。区域の指定・計画道路などの注意を先に、防火・容積率・高さのルールをあとに並べる。warn（要注意の数に入る）は、
- * 要注意点（lib/app/triage.ts）と同じ分け方：計画線の中の可能性がある都市計画道路（中心線から 6m 以内）と盛土規制法の区域は入れ、
- * それより先の都市計画道路と用途地域の境目（データの位置の誤差の内）は入れない
+ * 要注意点（lib/app/triage.ts）と同じ分け方：盛土規制法の区域は入れ、都市計画道路（計画線の中かはデータで決められない）と
+ * 用途地域の境目（データの位置の誤差の内）は入れない
  */
 export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, buildingYear }: NoteInput): Note[] {
   const y = z.youto[0];
@@ -104,16 +104,13 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
   if (outsideArea)
     warn.push({ icon: "plan", title: "都市計画区域の外", body: "都市計画区域・準都市計画区域の外では、接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので（建築基準法68条の9）、この土地の扱いは市町村の建築の窓口で確認してください。" });
   // 計画線（都市計画施設の区域）の中に建てるには許可が要り（都市計画法53条1項）、許可される建物の決まりは 54条（e-Gov で確認）。
-  // 中心線から 6m 以内は、データの位置では計画線の中の可能性がある（lib/roadmap/zoning.ts の planRoadInside）
-  if (z.road !== undefined) {
-    const inside = planRoadInside(z.road);
+  // データの線は計画線（両側の線）で、地点が中かは決められないので、近さだけを言う（要注意の数に入れない。lib/roadmap/zoning.ts の ROAD_M）
+  if (z.road !== undefined)
     warn.push({
       icon: "road",
-      title: inside ? "都市計画道路の計画線の中の可能性" : "都市計画道路が近い",
-      body: `都市計画道路の中心線まで${meters(z.road)}（整備済みの道路も含む）。${inside ? "データの位置では、計画線の中に入っている可能性があります。" : ""}計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。計画線の位置と事業の段階は都市計画の担当で確認してください。`,
-      ...(inside ? { warn: true } : {}),
+      title: "都市計画道路が近い",
+      body: `都市計画道路の計画線まで${meters(z.road)}（整備済みの道路も含む）。${PLAN_ROAD_RULE}計画線の位置と事業の段階は都市計画の担当で確認してください。`,
     });
-  }
   // 敷地が 2 つの地域にまたがると、建ぺい率・容積率は面積の割合で決まる（建築基準法52条7項・53条2項。e-Gov で確認）
   const near = z.youtoNear[0];
   if (near) {

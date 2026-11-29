@@ -5,12 +5,13 @@
 //
 // 要注意と要確認の分け方（docs/features.md の 44 の決め。201 の B に書いた）：
 // - 要注意：データで、地点に制限・危険が見つかったもの（地点がその区域・条件の中）。市街化調整区域・建築基準法の道路でない可能性・
-//   2項道路・幅員4m未満・防火地域・都市計画道路の計画線の中の可能性（中心線から 6m 以内。zoning.ts の planRoadInside）・地区計画・
+//   2項道路・幅員4m未満・防火地域・地区計画・
 //   盛土規制法の区域・砂防など・自然公園の特別地域・農用地区域・保安林・浸水0.5m以上・家屋倒壊等・浸水継続3日以上・土砂災害の区域・
 //   液状化しやすい・大規模盛土造成地の中・筆界未定・旧耐震・下水道なし
-// - 要確認：データが無い・参考のもの・データの位置の誤差の内のもの。都市計画道路が近い（6m より先）・用途地域の境目・浸水・土砂災害・
+// - 要確認：データが無い・参考のもの・データの位置の誤差の内のもの。都市計画道路が近い（計画線まで 30m 以内）・用途地域の境目・浸水・土砂災害・
 //   家屋倒壊等の区域の近く・浅い浸水（0.5m未満）・データの無い種類・読めなかったデータ・筆や場所の確かさなど
-// （2026-11-29 のパッケージ 3 で防火地域・盛土規制法の区域・都市計画道路を要確認にしたが、44 の決めと合わないので戻した）
+// （2026-11-29 のパッケージ 3 で防火地域・盛土規制法の区域・都市計画道路を要確認にしたが、44 の決めと合わないので戻した。都市計画道路は
+// データの線が計画線（両側の線）で、地点が計画線の中かを 1 本の線までの距離では決められないので、要確認のまま（201 の C））
 import { deptLabel } from "../roadmap/dept";
 import { ASK, BRING } from "../inquiry";
 import type { LookupResult } from "../roadmap";
@@ -29,7 +30,7 @@ import { roadShort, type NearbyRoad } from "../roadmap/road-read";
 import { suidoFor } from "../roadmap/suido";
 import { tochiCheck, type Tochi } from "../roadmap/tochi";
 import { contactName, NO_CITY_GAS, NO_SEWER, utilitiesFor, type UtilityContact } from "../roadmap/utilities";
-import { planRoadInside, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { PLAN_ROAD_RULE, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import type { Zousei } from "../roadmap/zousei";
 import { roadNarrowerThan4 } from "./legal";
 import { LAW_PARTS, unreadLines } from "./load-words";
@@ -285,17 +286,18 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
     });
   if (!z.tokei && !z.jyuntoshi && (st && flag("tokei") === 1))
     out.push({ id: "outside", level: "check", topic: "zoning", title: "都市計画区域の外", detail: "接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので、接道・建築確認の扱いを市町村で確かめてください。", confirm: "市の建築・都市計画の担当で" });
-  // 都市計画道路：データは中心線（30m 以内。整備済みの道路も含む）。中心線から 6m 以内は、データの位置では計画線（都市計画施設の
-  // 区域）の中の可能性があるので要注意、それより先は要確認。計画線の中に建てるには許可が要り（都市計画法53条1項）、許可される
-  // 建物の決まり（階数2以下・地階なし・移転しやすい構造など）は 54条（e-Gov の本文で確認）
-  if (z.road !== undefined) {
-    const rule = "計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。";
-    out.push(
-      planRoadInside(z.road)
-        ? { id: "plan-road", level: "warn", topic: "zoning", title: "都市計画道路の計画線の中の可能性", detail: `中心線まで${meters(z.road)}（整備済みの道路も含む）。データの位置では、計画線の中に入っている可能性があります。${rule}`, confirm: "計画線の位置と事業の予定を都市計画の担当で" }
-        : { id: "plan-road", level: "check", topic: "zoning", title: "都市計画道路が近い", detail: `中心線まで${meters(z.road)}（整備済みの道路も含む）。${rule}`, confirm: "計画線の位置と事業の予定を都市計画の担当で" },
-    );
-  }
+  // 都市計画道路：データの線は計画線（計画の道路の両側の線。30m 以内。整備済みの道路も含む）。地点が計画線の中（都市計画施設の区域）
+  // かは 1 本の線までの距離では決められないので、近さだけを言って要確認（lib/roadmap/zoning.ts の ROAD_M）。計画線の中に建てるには
+  // 許可が要り（都市計画法53条1項）、許可される建物の決まり（階数2以下・地階なし・移転しやすい構造など）は 54条（e-Gov の本文で確認）
+  if (z.road !== undefined)
+    out.push({
+      id: "plan-road",
+      level: "check",
+      topic: "zoning",
+      title: "都市計画道路が近い",
+      detail: `計画線まで${meters(z.road)}（整備済みの道路も含む）。${PLAN_ROAD_RULE}`,
+      confirm: "計画線の位置と事業の予定を都市計画の担当で",
+    });
   // 用途地域の境目（15m 以内。データは概ねの位置）は要確認。敷地が 2 つの地域にまたがると、建ぺい率・容積率は面積の割合で決まる
   // （建築基準法52条7項・53条2項。e-Gov で確認）
   const near = z.youtoNear[0];

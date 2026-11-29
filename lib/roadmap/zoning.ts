@@ -63,22 +63,20 @@ export type Zoning = {
   koudoti: boolean;
   /** そのほかの地区・区域（地区計画など）。label は種類、name は名前 */
   others: { layer: ZoningLayer; label: string; name?: string }[];
-  /** 都市計画道路の中心線までの距離（ROAD_M 以内のときだけ） */
+  /** 都市計画道路の計画線（データの線のうちいちばん近いもの）までの距離（ROAD_M 以内のときだけ） */
   road?: number;
 };
 
 /** 用途地域の境目がこれより近いと「境目が近い」と出す（データは概ねの位置なので広めに見る） */
 export const BORDER_M = 15;
-/** 都市計画道路の中心線がこれより近いと出す（計画幅員はデータに無い。幅の広い道路でも半分が 20m 前後） */
-export const ROAD_M = 30;
-
 /**
- * 地点が都市計画道路の計画線（都市計画施設の区域）の中にあるかもしれない、と言える中心線までの距離（m）。計画幅員がデータにあれば
- * その半分より近いとき。今のタイルは都市計画道路の幅を持たない（scripts/zoning-tiles/build.py は都市計画道路の属性を入れない）ので、
- * 中心線から 6m 以内（幅 12m の道路の半分。2026-11-29 の決め）。どちらもデータの位置での話で、計画線の位置は都市計画の担当で確かめる
+ * 都市計画道路の計画線がこれより近いと出す。タイルの線は中心線ではなく計画線（計画の道路の両側の線。交差点では角を切った形）なので、
+ * 地点が計画線の中（都市計画施設の区域）かどうかは、1 本の線までの距離では決められない。決めずに「計画線まで約○m」と言い、
+ * 要確認にする（2026-11-29。中に入るかを 2 本の線や区域で見るのは、タイルを作るときの仕事）
  */
-export const PLAN_ROAD_IN_M = 6;
-export const planRoadInside = (distance: number, width?: number): boolean => (width ? distance < width / 2 : distance <= PLAN_ROAD_IN_M);
+export const ROAD_M = 30;
+/** 計画線にかかる土地の建築の決まり（許可は都市計画法53条1項、許可の基準は 54条。e-Gov の本文で確認）。要注意点・建築時の注意点で同じ字 */
+export const PLAN_ROAD_RULE = "計画線にかかる部分に建てるには許可が要り、建てられる建物にも決まりがあります（都市計画法53条・54条）。";
 
 /** 地区・区域の種類の名前（画面に出す順） */
 export const OTHER_LABELS: [ZoningLayer, string][] = [
@@ -280,7 +278,7 @@ export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[]
   if (z.road !== undefined) {
     rows.push({
       label: "都市計画道路",
-      value: `中心線まで約${Math.max(1, Math.round(z.road))}m`,
+      value: `計画線まで約${Math.max(1, Math.round(z.road))}m`,
       sub: "整備済みも含む。計画線・事業予定は市で確認",
       warn: true,
     });

@@ -6,7 +6,6 @@ import { ALL_PREF_NAMES, PREF_NAMES } from "./regions";
 import {
   noneLabel,
   noYoutoSummary,
-  planRoadInside,
   ratioLabel,
   statusFor,
   youtoShort,
@@ -93,11 +92,14 @@ describe("地点の都市計画", () => {
     expect(rows.find((r) => r.label === "用途地域の境目")?.value).toMatch(/^約\dm先は近隣商業地域（80%・300%）$/);
   });
 
-  it("都市計画道路の中心線が近ければ距離を出す", () => {
+  it("都市計画道路の計画線（データの線。計画の道路の両側の線）が近ければ、いちばん近い線までの距離を出す", () => {
     const z = zoningFrom([area("tokei", BIG), line([[X - 0.01, Y + 12 * M], [X + 0.01, Y + 12 * M]]), line([[X - 0.01, Y + 200 * M], [X + 0.01, Y + 200 * M]])], P);
     expect(z.road).toBeGreaterThan(11);
     expect(z.road).toBeLessThan(13);
-    expect(zoningRows(z, STATUS_ALL).find((r) => r.label === "都市計画道路")?.value).toBe("中心線まで約12m");
+    expect(zoningRows(z, STATUS_ALL).find((r) => r.label === "都市計画道路")?.value).toBe("計画線まで約12m");
+    // 地点が両側の線の間（計画の道路の中）でも、言うのは近い線までの距離だけ（中かどうかは決めない）
+    const between = zoningFrom([area("tokei", BIG), line([[X - 0.01, Y + 9 * M], [X + 0.01, Y + 9 * M]]), line([[X - 0.01, Y - 11 * M], [X + 0.01, Y - 11 * M]])], P);
+    expect(zoningRows(between, STATUS_ALL).find((r) => r.label === "都市計画道路")?.value).toBe("計画線まで約9m");
     expect(zoningFrom([area("tokei", BIG), line([[X - 0.01, Y + 60 * M], [X + 0.01, Y + 60 * M]])], P).road).toBeUndefined();
   });
 
@@ -159,13 +161,6 @@ describe("表示の言い方", () => {
   it("建ぺい率・容積率", () => {
     expect(ratioLabel({ name: "", code: 1, bcr: 50, far: 100 })).toBe("建ぺい率50%・容積率100%");
     expect(ratioLabel({ name: "", code: 1 })).toBeUndefined();
-  });
-
-  it("都市計画道路の計画線の中の可能性：計画幅員が無ければ中心線から 6m 以内、あれば幅の半分より近いとき（2026-11-29 の決め）", () => {
-    expect([1.2, 6, 6.4, 23.6].map((d) => planRoadInside(d))).toEqual([true, true, false, false]);
-    expect(planRoadInside(7.9, 16)).toBe(true);
-    expect(planRoadInside(8, 16)).toBe(false);
-    expect(planRoadInside(5, 8)).toBe(false);
   });
 });
 

@@ -199,18 +199,20 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(`${none}${nodata}`).not.toMatch(/防火 (防火|準防火)|防火・高度：/);
   });
 
-  it("法令の行は要注意点と同じ分け方：用途地域の境目と中心線から 6m より先の計画道路は【要確認】、6m 以内の計画道路・盛土規制法の区域・市街化調整区域・地区計画は▲（44 の決め。2026-11-29 の見直し）", () => {
+  it("法令の行は要注意点と同じ分け方：用途地域の境目と計画道路は【要確認】（計画線のすぐそばでも）、盛土規制法の区域・市街化調整区域・地区計画は▲（44 の決め。2026-11-29 の見直し）", () => {
     const near: Zoning = { ...zoning, road: 23.6, youtoNear: [{ name: "商業地域", code: 9, bcr: 80, far: 500, distance: 8.2 }], others: [{ layer: "chikukei", label: "地区計画", name: "〇〇地区" }] };
     const morido = { area: { kind: "宅地造成等工事規制区域" as const, pref: "13" } as never, authority: "東京都" };
     for (const detail of ["short", "full"] as const) {
       const t = docText(buildReport(result, { ...input, zoning: { zoning: near, st, morido } }, { detail, date: day }));
-      expect(t).toContain("・都市計画道路：中心線まで約24m【要確認】");
+      expect(t).toContain("・都市計画道路：計画線まで約24m【要確認】");
       expect(t).toContain("・用途地域の境目：約8m先は商業地域（80%・500%）【要確認】");
       expect(t).toContain("▲ 盛土規制法：宅地造成等工事規制区域（東京都が指定・参考）");
       expect(t).toContain("▲ 地区計画：〇〇地区");
       expect(t).not.toMatch(/▲ (都市計画道路|用途地域の境目)/);
-      // 中心線から 6m 以内は▲
-      expect(docText(buildReport(result, { ...input, zoning: { zoning: { ...near, road: 1.2 }, st } }, { detail, date: day }))).toContain("▲ 都市計画道路：中心線まで約1m");
+      // 計画線のすぐそばでも▲にしない（データの線は計画線で、地点が計画線の中かは決められない。前は 6m 以内を▲にしていた）
+      const close = docText(buildReport(result, { ...input, zoning: { zoning: { ...near, road: 1.2 }, st } }, { detail, date: day }));
+      expect(close).toContain("・都市計画道路：計画線まで約1m【要確認】");
+      expect(close).not.toMatch(/▲ 都市計画道路|中心線/);
     }
     const chosei = docText(buildReport(result, { ...input, zoning: { zoning: { ...zoning, senbiki: "市街化調整区域" }, st } }, { detail: "full", date: day }));
     expect(chosei).toContain("▲ 区域：市街化調整区域");
