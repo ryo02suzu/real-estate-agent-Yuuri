@@ -262,10 +262,11 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
       )}
       {/* 確かめたことの記録（地図・窓口で確かめたら、ここから。前は道路のタブに記録の入口が無かった。MF-06） */}
       <GCard className="overflow-hidden">
+        {/* 記録した答えは長くなる（「42条1項5号（位置指定）」など）ので、この行だけは字を折り返して全部見せる（行の形はそのまま） */}
         <GRow
           icon={<Pencil size={17} strokeWidth={1.8} absoluteStrokeWidth color="#fff" />}
-          title={mine ? `あなたの確認：${mine.text}` : "確かめた種別・幅員を記録"}
-          sub={mine ? `${[md(mine.at), ...mine.methods].join("・")}・押すと直せます（${progress.done}/${progress.total} 件）` : `公式の図・窓口で確かめたら（${progress.done}/${progress.total} 件）`}
+          title={<span className="block whitespace-normal">{mine ? `あなたの確認：${mine.text}` : "確かめた種別・幅員を記録"}</span>}
+          sub={<span className="block whitespace-normal">{mine ? `${[md(mine.at), ...mine.methods].join("・")}・押すと直せます（${progress.done}/${progress.total} 件）` : `公式の図・窓口で確かめたら（${progress.done}/${progress.total} 件）`}</span>}
           onClick={() => record("road")}
           minH={56}
         />

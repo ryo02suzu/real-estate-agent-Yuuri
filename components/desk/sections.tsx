@@ -89,9 +89,10 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
     case "basic":
       return data.triage.pending.length ? WAIT : data.triage.headline;
     case "road": {
-      // あなたが確かめて記録した答えがあれば、それを出す（データより記録が勝つ：51。R3）
+      // あなたが確かめて記録した答えがあれば、それを出す（データより記録が勝つ：51。R3）。見出しは 1 行なので、種別の答えの前の
+      // 「道路種別」は省く（「確認：42条1項5号（位置指定）、幅員 3.6m」。1024px の iPad でも札の答えなら切れない。全文は項目の中の行）
       const recorded = c.statuses.find((s) => s.topic === "road")?.recorded;
-      if (recorded) return `確認：${recorded}`;
+      if (recorded) return `確認：${recorded.replace(/^道路種別 (?!確認済み)/, "")}`;
       if (data.roads.status === "ok" && data.roads.roads[0]) {
         const r = data.roads.roads[0];
         return `${r.direction}側 ${roadShort(r.label)}${r.width ? `・幅員 ${r.width}` : ""}`;
