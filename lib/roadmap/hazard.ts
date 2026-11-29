@@ -539,7 +539,10 @@ function hitChips(report: HazardReport): HazardChip[] {
 /** 地点が区域の中の種類の印の字（画面の 1 行の印と、ハザードのまとめの見出しで同じ字にする） */
 export const hitChipTexts = (report: HazardReport): string[] => hitChips(report).map((c) => c.text);
 
-/** 地点は区域の外で、近く（約10m以内）に区域がある種類と、いちばん近い区域（印の順）。区域の中の種類は入れない */
+/**
+ * 地点は区域の外で、近く（約10m以内）に区域がある種類と、いちばん近い区域。近い順（同じ距離なら印の順）に並べる。区域の中の種類は入れない
+ * （前は種類の順だったので、約9m先の洪水の印が約3m先の土砂災害の印を 1 行から押し出していた）
+ */
 export type NearZone = { kind: HazardKind; layer: HazardLayer; cls: HazardClass; distance: number };
 
 export function nearZones(report: HazardReport): NearZone[] {
@@ -550,7 +553,7 @@ export function nearZones(report: HazardReport): NearZone[] {
     const n = r.hits.filter((h) => h.near).sort((a, b) => a.near!.distance - b.near!.distance)[0];
     if (n?.near) out.push({ kind: k, layer: n.layer, cls: n.near.cls, distance: n.near.distance });
   }
-  return out;
+  return out.sort((a, b) => a.distance - b.distance);
 }
 
 /** 近くに区域がある種類の印の字（「洪水の区域が約9m先」。地点は区域の外なので「区域外」とまとめない） */

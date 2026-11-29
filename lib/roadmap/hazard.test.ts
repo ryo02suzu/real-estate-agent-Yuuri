@@ -17,6 +17,7 @@ import {
   hazardNames,
   hitChipTexts,
   nearChipTexts,
+  nearZones,
   type HazardReport,
   type KindReport,
   hazardMapsFor,
@@ -276,6 +277,14 @@ describe("1行の印：区域の中・近く・データの無い種類（2026-1
     expect(hazardChips({ ...allOut, dosha: near("dosha", "警戒区域", 5.6) }).map((c) => c.text)).toEqual(["土砂災害の区域が約6m先"]);
     // 区域の中の種類は近くの区域を言わない（区域の中の印だけ）
     expect(nearChipTexts({ ...allOut, flood: { status: "ok", hits: [{ layer: layer("flood"), at: layer("flood").classes[6], near: { cls: layer("flood").classes[4], distance: 3 } }] } })).toEqual([]);
+  });
+
+  it("近くの区域は近い順（檜原村：約3m先の土砂災害を、約9m先の洪水より先に。1行から押し出さない。D5 の見直し）", () => {
+    const r: HazardReport = { ...allOut, flood: near("flood", "0.5m未満", 9.2), dosha: near("dosha", "警戒区域", 3.1), naisui: noNaisui };
+    expect(nearZones(r).map((z) => z.kind)).toEqual(["dosha", "flood"]);
+    expect(hazardChips(r).map((c) => c.text)).toEqual(["土砂災害の区域が約3m先", "洪水の区域が約9m先", "内水はデータなし"]);
+    // 同じ距離なら印の順（洪水が先）
+    expect(nearZones({ ...allOut, flood: near("flood", "0.5m未満", 4), tsunami: near("tsunami", "0.3m未満", 4) }).map((z) => z.kind)).toEqual(["flood", "tsunami"]);
   });
 
   it("土砂災害の指定予定の区域は「(予定)」を残す（指定済みと見分ける）", () => {
