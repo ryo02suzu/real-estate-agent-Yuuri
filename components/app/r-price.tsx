@@ -1,9 +1,9 @@
 "use client";
 
 // 「相場」タブ（すりガラスのシートの中。街の模型では、いちばん近い地価の地点へ光の道を流し、近くの地点に価格の高さの柱を立てる）：
-// 近くの地価公示・地価調査から土地の相場の目安（最寄りの地点の価格・前年比・周辺の平均と幅・価格の推移の線）、図面上の面積から出した
-// 土地の概算、路線価の地図、その下に取引事例（components/app/r-deals.tsx。前の版の「取引」タブ）。
-// どれも物件そのものの価格・査定ではない（「目安」と書く）
+// 近くの地価公示・地価調査から土地の相場の目安（最寄りの地点の価格・前年比・周辺の平均と幅・価格の推移の線）、図面上の面積に単価を
+// 掛けた数（「地価×図面の面積」）、路線価の地図、その下に取引事例（components/app/r-deals.tsx。前の版の「取引」タブ）。
+// どれも物件そのものの価格・査定ではない（「目安」「査定ではない」と書く。地点の価格は「近くの地価」で、物件の参考価格とは言わない）
 import { isLotChiban } from "@/lib/roadmap/parcel";
 import { Map as MapIcon } from "lucide-react";
 import { useState } from "react";
@@ -58,7 +58,7 @@ export function PriceTab(props: TabProps) {
           <div className="rounded-[18px] px-[13px] pb-[12px] pt-[12px]" style={TILE_GOLD}>
             <p className="flex items-center justify-between gap-[8px] leading-none">
               <span className="truncate" style={{ fontSize: 12, color: "#ffe2a3", letterSpacing: 0.4 }}>
-                土地の参考価格（{kindText(top.kind)}・{top.usage}）
+                近くの地価（{kindText(top.kind)}・{top.usage}）
               </span>
               {top.change !== undefined && <GBadge tone="none">前年比 {changeText(top.change)}</GBadge>}
             </p>
@@ -89,9 +89,9 @@ export function PriceTab(props: TabProps) {
             <GStat label="周辺の平均" value={avg ? `${man(avg)}万` : "―"} unit={avg ? "円/㎡" : undefined} note={`半径2km・${top.usage}${sameAll.length}地点`} />
             <GStat label="周辺の幅" value={prices.length > 1 ? `${man(Math.min(...prices))}〜${man(Math.max(...prices))}万` : "―"} note={prices.length > 1 ? `${top.usage}・近い${prices.length}地点` : "比べる地点なし"} small />
             <GStat
-              label="地価×面積"
+              label="地価×図面の面積"
               value={area ? `約${okuText(area * top.price)}` : "―"}
-              note={area ? `${Math.round(area).toLocaleString("ja-JP")}㎡×上の単価` : parcels.status === "loading" ? "筆を読み込み中…" : rough ? "推定の筆は対象外" : condo ? "マンションの敷地は対象外" : !matched && want ? `近くに${want}の地点なし` : "地番か地図で調べると出ます"}
+              note={area ? "査定ではない目安" : parcels.status === "loading" ? "筆を読み込み中…" : rough ? "推定の筆は対象外" : condo ? "マンションの敷地は対象外" : !matched && want ? `近くに${want}の地点なし` : "地番か地図で調べると出ます"}
               small
             />
           </div>
@@ -115,7 +115,7 @@ export function PriceTab(props: TabProps) {
             出典：国土数値情報（地価公示・地価調査）。地域の標準的な土地の価格で、物件そのものの価格・査定ではありません。
             {matched ? `物件の用途地域に合う${top.usage}の地点のうち、いちばん近い地点です。` : want ? `2km以内に${want}の地点が無いため、いちばん近い${top.usage}の地点を出しています（用途が違うので、比べるときは注意）。` : ""}
             平均と幅は{top.usage}の地点だけ。
-            {area ? "「地価×面積」は、筆の形から測った図面上の面積に上の地点の単価を掛けた目安です（地積は登記で、価格は個別の条件で変わります）。" : ""}
+            {area ? `「地価×図面の面積」は、筆の形から測った図面上の面積（約${Math.round(area).toLocaleString("ja-JP")}㎡）に上の地点の単価を掛けた数で、物件の査定ではありません（地積は登記で、価格は個別の条件で変わります）。` : ""}
           </GNote>
         </>
       ) : (

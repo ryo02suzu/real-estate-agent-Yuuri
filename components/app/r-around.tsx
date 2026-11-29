@@ -1,7 +1,7 @@
 "use client";
 
 // 「周辺」タブ（すりガラスのシートの中。街の模型では、駅の方向に光の道を流し、種類ごとの最寄りの施設に色の印を立てる）：
-// 最寄り駅と学区の行、種類ごとの最寄り（コンビニ・スーパー・公園・病院・ドラッグストア・飲食店）の6つの札、周辺環境の目安
+// 最寄り駅と学区の行、種類ごとの最寄り（コンビニ・スーパー・公園・病院・ドラッグストア・飲食店）の6つの札、駅・お店・病院の近さ
 // （距離から出した MICHILU の目安。根拠は押すと出る）。街の模型が出せない端末では、いちばん上に施設の印の平らな地図を出す
 import { ChevronRight, Cross, ShoppingCart, SquareArrowOutUpRight, Store } from "lucide-react";
 import type { ReactNode } from "react";
@@ -122,14 +122,14 @@ export function AroundTab({ result, data, open, expand, mapApps, has3d }: TabPro
         </div>
       )}
 
-      {/* 周辺環境の目安 */}
+      {/* 駅・お店・病院の近さ（MICHILU が距離から出した目安。治安など、まちの良し悪しの評価ではない。題は幅 375〜390px で切れない長さに） */}
       <GCard onClick={() => open("scores")} className="flex items-center gap-[12px] px-[13px]" style={{ minHeight: 58 }}>
         <span className="flex shrink-0 items-center justify-center rounded-[12px]" style={{ width: 36, height: 36, background: "rgba(255,201,74,0.14)" }}>
           <AwardFill size={18} color={G.gold} />
         </span>
         <span className="min-w-0 flex-1 py-[9px]">
           <span className="block truncate leading-none" style={{ fontSize: 11.5, color: G.faint }}>
-            周辺環境の目安（駅・お店・病院までの距離）
+            駅・お店・病院の近さ（MICHILUの目安）
           </span>
           <span className="mt-[6px] flex items-center gap-[8px] leading-none">
             <b className="font-semibold" style={{ fontSize: 20, color: G.text, ...NUM }}>

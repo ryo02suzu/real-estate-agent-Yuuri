@@ -1,7 +1,7 @@
 "use client";
 
 // 「概要」タブ（すりガラスのシートの中）：いちばん上に要注意点と次にやること（押すとその場で広がり、済んだ印を付けられる）、
-// 物件の要点の6つの札（用途地域・地番・面積・現況・最寄り駅・小学校区）、土地の参考価格、隣の土地（街の模型に金色で出せる）、
+// 物件の要点の6つの札（用途地域・地番・面積・現況・最寄り駅・小学校区）、近くの地価、隣の土地（街の模型に金色で出せる）、
 // 調査の状況（6つの項目の札。押すと確認の記録）、地図のボタン。「レポートを作成」は下の操作バー（components/app/action-bar.tsx）。
 // くわしい話は札を押して下から出る画面で（地番・建物・駅・学区）。都市計画・防火などは法令のタブで。
 // 街の模型が出せない端末では、いちばん上に平らな地図を出す
@@ -62,7 +62,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
   const hint = y && (!y.bcr || !y.far) && landPrice.status === "ok" ? ratioHint(y.name, landPrice.hits) : undefined;
   const bcr = y?.bcr ? `${y.bcr}%` : hint ? `${hint.bcr}%（参考）` : undefined;
   const far = y?.far ? `${y.far}%` : hint ? `${hint.far}%（参考）` : undefined;
-  // 土地の参考価格：物件の用途地域に合う用途（住宅地・商業地など）の、いちばん近い地点
+  // 近くの地価：物件の用途地域に合う用途（住宅地・商業地など）の、いちばん近い地点（物件の参考価格ではない）
   const top = landPrice.status === "ok" ? refLandPoint(landPrice.hits, y?.name).top : undefined;
   // 筆の出どころ（地番で探した・地図で選んだ・住所の地点）
   const parcelSub = parcel
@@ -171,7 +171,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
         </div>
       </section>
 
-      {/* 土地の参考価格（いちばん近い地価公示・地価調査の地点） */}
+      {/* 近くの地価（いちばん近い地価公示・地価調査の地点。物件の価格ではないので「参考価格」と言わない） */}
       {/* 読めなかったときは、札の中の「読み直す」で読み直す（札を押しても相場のタブに行かない。ボタンの中にボタンは置けない） */}
       <GCard onClick={landPrice.status === "error" ? undefined : () => go("price")} className="flex items-center gap-[12px] px-[13px]" style={{ minHeight: 58 }}>
         <span className="flex shrink-0 items-center justify-center rounded-[12px]" style={{ width: 36, height: 36, background: "rgba(255,201,74,0.14)" }}>
@@ -179,7 +179,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
         </span>
         <span className="min-w-0 flex-1 py-[9px]">
           <span className="block truncate leading-none" style={{ fontSize: 11.5, color: G.faint }}>
-            土地の参考価格（{top ? `${top.kind === "公示" ? "公示地価" : "基準地価"}・${top.usage}` : "公示地価"}）
+            近くの地価（{top ? `${top.kind === "公示" ? "公示地価" : "基準地価"}・${top.usage}` : "公示地価"}）
           </span>
           {top ? (
             <span className="mt-[6px] block truncate leading-none" style={{ fontSize: 17, color: G.text, ...NUM }}>

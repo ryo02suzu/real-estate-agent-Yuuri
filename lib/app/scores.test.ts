@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PoiWalk } from "../roadmap/poi";
 import type { StationWalk } from "../roadmap/walk";
-import { countScore, livingScores, minuteScore, totalComment, totalScore } from "./scores";
+import { countScore, livingScores, minuteScore, SCORE_METHOD, totalComment, totalScore } from "./scores";
 
 const station = (name: string, minutes: number, lines: [string, string][], routed = true): StationWalk => ({ name, lines, meters: minutes * 80, minutes, straight: minutes * 60, routed });
 const poi = (kind: number, label: string, name: string, minutes: number, routed = true): PoiWalk => ({ kind, label, name, meters: minutes * 80, minutes, straight: minutes * 60, routed, at: [139.7, 35.66] });
@@ -37,7 +37,9 @@ describe("周辺環境の目安", () => {
     expect(by.dining.value).toBe(5);
     expect(by.medical.basis[0]).toBe("診療所：神南クリニック 徒歩約4分");
     expect(by.childcare.basis).toContain("学区の小学校：神南小学校 徒歩約8分");
-    expect(by.safety.value).toBeNull();
+    // 治安はデータが無いので項目に入れない（「―」の行で点の付く項目のように見せない。2026-11-29。COPY-12）
+    expect(by.safety).toBeUndefined();
+    expect(scores.map((x) => x.label)).toEqual(["駅までの近さ", "お店までの近さ", "飲食店の数", "病院までの近さ", "保育園・学校・公園までの近さ"]);
     expect(totalScore(scores)).toBeGreaterThan(4.5);
   });
 
@@ -55,5 +57,10 @@ describe("周辺環境の目安", () => {
   it("道のりが分からない施設は「直線」と書き、直線距離から分数を見積もる", () => {
     const scores = livingScores({ stations: [station("熊谷", 25, [["高崎線", "JR東日本"]], false)], pois: [] });
     expect(scores[0].basis[0]).toMatch(/^熊谷駅 直線約/);
+  });
+
+  it("点の付け方の説明に、治安を入れていないことを書く。項目の名前に「利便性」「充実度」「環境」のような評価の言い方を使わない", () => {
+    expect(SCORE_METHOD).toContain("治安は入れていません（データがありません）。");
+    expect(livingScores({ stations: [], pois: [] }).map((x) => x.label).join()).not.toMatch(/利便性|充実度|環境|治安/);
   });
 });

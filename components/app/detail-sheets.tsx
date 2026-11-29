@@ -48,7 +48,7 @@ const TITLES: Record<SheetKind, string> = {
   stations: "最寄り駅",
   schools: "学区（小学校・中学校）",
   pois: "周辺の施設",
-  scores: "周辺環境の評価の根拠",
+  scores: "近さの目安の根拠",
   notes: "建築時の注意点",
   building: "建物（PLATEAU）",
   roads: "道路の種別",

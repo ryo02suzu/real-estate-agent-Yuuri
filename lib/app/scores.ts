@@ -1,12 +1,12 @@
-// 周辺環境の「MICHILUの目安」（5点満点）。駅・お店・病院・保育園などまでの徒歩の目安と、まわりの飲食店の数から出す。
-// 公的な評価ではないので、画面では「目安」と書き、どの施設まで何分かという根拠をいっしょに出す。
-// 治安はデータが無いので点を付けない（null）
+// 駅・お店・病院までの近さの「MICHILUの目安」（5点満点）。駅・お店・病院・保育園などまでの徒歩の目安と、まわりの飲食店の数から出す。
+// 公的な評価でも、まちの良し悪しの評価でもないので、画面では「近さ」「目安」と書き、どの施設まで何分かという根拠をいっしょに出す。
+// 治安はデータが無いので項目に入れない（前は「―」の行で「準備中」と出し、点の付く項目のように見せていた。説明の文に入れていないと書く）
 import POI_SOURCE from "../roadmap/data/poi-source.json";
 import type { PoiWalk } from "../roadmap/poi";
 import type { Schools } from "../roadmap/school";
 import { lineLabel, type StationWalk } from "../roadmap/walk";
 
-export type ScoreKey = "transport" | "shopping" | "dining" | "medical" | "childcare" | "safety";
+export type ScoreKey = "transport" | "shopping" | "dining" | "medical" | "childcare";
 
 export type Score = {
   key: ScoreKey;
@@ -17,13 +17,13 @@ export type Score = {
   basis: string[];
 };
 
+/** 項目の名前（何を測ったかそのままの言い方。「利便性」「充実度」のような評価の言い方はしない） */
 export const SCORE_LABELS: Record<ScoreKey, string> = {
-  transport: "交通の利便性",
-  shopping: "買い物の利便性",
-  dining: "飲食店の充実度",
-  medical: "医療の利便性",
-  childcare: "子育て環境",
-  safety: "治安・安全性",
+  transport: "駅までの近さ",
+  shopping: "お店までの近さ",
+  dining: "飲食店の数",
+  medical: "病院までの近さ",
+  childcare: "保育園・学校・公園までの近さ",
 };
 
 /** 点の付け方の説明（根拠の画面に出す） */
@@ -31,7 +31,7 @@ export const SCORE_METHOD =
   "徒歩の目安（道路距離80mを1分）が3分以内で5点、5分で4.8点、10分で4点、15分で3点、20分で2点、30分以上で1点（間は比例）。" +
   "交通は最寄り駅の分数に、15分以内の駅の路線の数を少し足します。買い物はスーパー5・コンビニ3・ドラッグストア2の割合、" +
   "子育ては保育園・幼稚園、学区の小学校、公園の平均です。飲食店は半径500m以内の数（30軒以上で5点）。" +
-  "公的な評価ではなく、MICHILUが距離から出した目安です。施設が今もあるかは現地で確かめてください。";
+  "公的な評価ではなく、MICHILUが距離から出した目安です。治安は入れていません（データがありません）。施設が今もあるかは現地で確かめてください。";
 
 /** 分数 → 点（アンカーの間は比例） */
 const MINUTE_ANCHORS: [number, number][] = [
@@ -152,7 +152,6 @@ export function livingScores({ stations, pois, diningCount, schools }: ScoreInpu
     out.push({ key: "childcare", label: SCORE_LABELS.childcare, value: round1(parts.reduce((a, b) => a + b, 0) / parts.length), basis });
   } else out.push({ key: "childcare", label: SCORE_LABELS.childcare, value: null, basis: ["読み込み中"] });
 
-  out.push({ key: "safety", label: SCORE_LABELS.safety, value: null, basis: ["治安のデータはまだありません（警察が公表している犯罪の件数の取り込みを準備中）"] });
   return out;
 }
 
