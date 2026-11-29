@@ -58,6 +58,13 @@ describe("historyStep（結果を出したあと、端末の履歴を積む・�
     expect(step(true, KAWAGOE, POINT)).toBe("push");
   });
 
+  it("直した場所の「取り消す」で地点として出し直すときも積む（入れた住所の画面が、その下に残る）", () => {
+    // 川越市元町1-3-1 → 約 60m 先を選ぶ（URL は入れた住所のまま）→「取り消す」：前は住所の画面を地点の URL に書き換えていて、
+    // 端末の「戻る」で川越市元町1-3-1 の結果を飛ばしてホームへ戻っていた。app/page.tsx の forgetPicked は push で出し直す
+    expect(step(true, KAWAGOE, POINT)).toBe("push");
+    expect(step(false, KAWAGOE, POINT)).toBe("replace"); // 積まないと、住所の画面が消える
+  });
+
   it("結果の画面の「◯◯で探す」・候補は、いまの画面の URL を書き換える（積まない。「戻る」は前の画面へ）", () => {
     expect(step(false, KAWAGOE, LOT)).toBe("replace");
     expect(step(false, SHIBUYA, KAWAGOE)).toBe("replace"); // PC の検索欄の候補を、結果を出したまま選んだ

@@ -196,7 +196,8 @@ export default function Home() {
         }
         // 履歴の行に持たせた直した場所も外す（行は残る。開くと住所・地番で探す。「住所で探し直す」のほうは、探し直した結果で行が書き換わる）
         setHistory(dropHistoryPlace(history, (a) => placeKey(a) === placeKey(place.q)));
-        if (cur?.place === place && (cur.result.status === "ok" || cur.result.status === "unsupported")) void run({ ll: [cur.result.lat, cur.result.lng], plain: true }, false);
+        // 地点の画面は積む（入れた住所・地番の画面を地点の URL に書き換えると、端末の「戻る」でその住所の結果を飛ばしてホームへ戻っていた）
+        if (cur?.place === place && (cur.result.status === "ok" || cur.result.status === "unsupported")) void run({ ll: [cur.result.lat, cur.result.lng], plain: true }, true);
       }
     },
     [run, history],
