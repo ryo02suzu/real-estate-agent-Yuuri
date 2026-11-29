@@ -3,7 +3,7 @@
 // 物件の地点の災害リスク（洪水・内水・高潮・津波・土砂災害）と地面の高さ。国の重ねるハザードマップのタイルの色から読む
 // （lib/roadmap/hazard.ts）。市区町村のハザードマップではなく重要事項説明には使えないので、参考として出し、
 // 市区町村のハザードマップ（わがまちハザードマップの登録先）へ案内する
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Municipality } from "@/lib/roadmap";
 import {
   elevationAt,
@@ -210,6 +210,24 @@ export function HazardLine({
 }) {
   const [open, setOpen] = useState(false);
   const chips = state.status === "ok" ? hazardChips(state.report, state.reading) : [];
+  // 印が 1 行に入らないときだけ、2 行目に折り返して全部見せる（入るときは今までどおり 1 行の高さ）。前は入らない印が隠れ、1024px の
+  // iPad では「土砂災害 読み込めず」や約2m先の家屋倒壊等の区域・「内水はデータなし」が、押して開くまでどこにも見えなかった。
+  // 印は大事な順（区域の中・読み込み中・読み込めず・近くの区域（近い順）・内水のデータなし）なので、1 行目には大事な印が残る
+  const holder = useRef<HTMLSpanElement>(null);
+  const [wrap, setWrap] = useState(false);
+  const chipKey = chips.map((c) => c.text).join("|");
+  useLayoutEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    const check = () => {
+      const tops = [...el.children].map((c) => c.getBoundingClientRect().top);
+      setWrap(tops.some((t) => t > tops[0] + 1));
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [chipKey]);
   return (
     <>
       {tile ? (
@@ -250,8 +268,8 @@ export function HazardLine({
           </span>
         )}
         {state.status === "ok" && (
-          // 1行に収まる分だけ出す（入らない印は折り返して隠れる。全部は押して開く一覧で見る）
-          <span className="flex h-[18px] min-w-0 flex-1 flex-wrap items-center gap-x-1 overflow-hidden">
+          // 入るときは 1 行（今までどおり）。入らなければ折り返して全部見せる（上の wrap）
+          <span ref={holder} className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-1 ${wrap ? "gap-y-1" : "h-[18px] overflow-hidden"}`}>
             {chips.map((c) => (
               <span
                 key={c.text}
