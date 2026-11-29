@@ -559,19 +559,23 @@ export const nearChipTexts = (report: HazardReport): string[] => nearZones(repor
 /** 内水を読めて、この辺りに国のデータが無かった（市区町村が国にデータを出していない） */
 export const naisuiNoData = (report: HazardReport): boolean => report.naisui?.status === "ok" && !!report.naisui.noData;
 
+/** 読めなかった・読み直している種類の印の字。1つなら名前（「洪水 読み込めず」）、2つ以上は数（「4種 読み込めず」。どの種類かは表と読めなかったデータの一覧で） */
+const kindsChip = (names: readonly string[], what: string) => `${names.length === 1 ? names[0] : `${names.length}種`} ${what}`;
+
 /**
  * 1行に並べる短い印。区域の中の種類（「洪水3〜5m」）、近くに区域がある種類（「洪水の区域が約9m先」）の順。何も無ければ
  * 「国のデータで区域外」。内水の国のデータが無いときは、そう言う（「国のデータで区域外・内水はデータなし」、ほかの印があれば最後に
  * 「内水はデータなし」）。無いものを「区域外」とまとめない。
- * 読み込めなかった種類があれば「洪水 読み込めず」を先頭に出し（1行に入らない印は隠れるので）、「区域外」とは言わない
+ * 読み込めなかった種類があれば、区域の中の印のすぐあとに短く「洪水 読み込めず」「4種 読み込めず」を出し、「区域外」とは言わない
+ * （1行に入らない印は隠れる。前は読めなかった種類の名前を全部並べて先頭に出し、読めた「洪水3〜5m」を 1 行から押し出していた）
  */
 export function hazardChips(report: HazardReport, reading: readonly HazardKind[] = []): HazardChip[] {
   const chips: HazardChip[] = [];
   const failed = failedHazardNames(report);
-  // 読み直している種類（一部だけ読めなかったのを読み直している間）も先頭に。そのときも「区域外」とは言わない
-  if (reading.length) chips.push({ text: `${hazardNames(reading).join("・")} 読み込み中`, warn: false });
-  if (failed.length) chips.push({ text: `${failed.join("・")} 読み込めず`, warn: false });
   chips.push(...hitChips(report));
+  // 読み直している種類（一部だけ読めなかったのを読み直している間）も同じ所に。そのときも「区域外」とは言わない
+  if (reading.length) chips.push({ text: kindsChip(hazardNames(reading), "読み込み中"), warn: false });
+  if (failed.length) chips.push({ text: kindsChip(failed, "読み込めず"), warn: false });
   chips.push(...nearChipTexts(report).map((text) => ({ text, warn: false })));
   const noNaisui = naisuiNoData(report);
   // PC の 1 行に収まるよう、区域外と内水は 1 つの印にする（2 つに分けると、1024px の幅で「内水はデータなし」が隠れる）

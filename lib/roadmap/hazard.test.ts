@@ -209,8 +209,8 @@ describe("地点の災害リスク", () => {
     expect(dosha.value).toBe("急傾斜地の崩壊の警戒区域／土石流の特別警戒区域");
     expect(dosha.warn).toBe(true);
     expect(hazardRows(r).find((x) => x.kind === "tsunami")?.value).toBe("読み込めませんでした");
-    // 読めなかった種類は印の先頭に（1行に入らない印は隠れる）。内水のデータが無いことは最後に
-    expect(hazardChips(r).map((c) => c.text)).toEqual(["津波 読み込めず", "土砂 特別警戒", "内水はデータなし"]);
+    // 読めなかった種類は、区域の中の印のすぐあとに（読めた区域の中の値を押し出さない）。内水のデータが無いことは最後に
+    expect(hazardChips(r).map((c) => c.text)).toEqual(["土砂 特別警戒", "津波 読み込めず", "内水はデータなし"]);
   });
 
   it("1つの種類だけ読めなかったとき：区域外と言わず「洪水 読み込めず」。浸水継続時間・家屋倒壊は読まない", async () => {
@@ -283,12 +283,21 @@ describe("1行の印：区域の中・近く・データの無い種類（2026-1
     expect(hitChipTexts({ dosha: at("dosha", "警戒区域") })).toEqual(["土砂 警戒"]);
   });
 
-  it("読めなかった・読み込み中の種類は今までどおり先頭。そのあとに内水のデータが無いことを言う（区域外とは言わない）", () => {
+  it("読めなかった・読み込み中の種類は、区域の中の印のすぐあと。そのあとに内水のデータが無いことを言う（区域外とは言わない）", () => {
     const failed = hazardChips({ ...allOut, flood: { status: "error" }, naisui: noNaisui });
     expect(failed.map((c) => c.text)).toEqual(["洪水 読み込めず", "内水はデータなし"]);
     expect(failed.some((c) => /区域外/.test(c.text) || /区域外/.test(c.short ?? ""))).toBe(false);
     const rest: HazardReport = { ...allOut, flood: undefined, naisui: noNaisui };
     expect(hazardChips(rest, ["flood"]).map((c) => c.text)).toEqual(["洪水 読み込み中", "内水はデータなし"]);
+  });
+
+  it("洪水の区域の中で、ほかの4種類を読めなかった：「洪水3〜5m」を先に、読めなかった印は短く「4種 読み込めず」（1行から押し出さない。M1）", () => {
+    const r: HazardReport = { flood: at("flood", "3〜5m"), naisui: { status: "error" }, takashio: { status: "error" }, tsunami: { status: "error" }, dosha: { status: "error" } };
+    expect(hazardChips(r).map((c) => c.text)).toEqual(["洪水3〜5m", "4種 読み込めず"]);
+    // 近くの区域の印は、読めなかった印のあと
+    expect(hazardChips({ ...r, tsunami: near("tsunami", "0.3m未満", 4) }).map((c) => c.text)).toEqual(["洪水3〜5m", "3種 読み込めず", "津波の区域が約4m先"]);
+    // 読み直している種類も同じ（2つ以上は数）
+    expect(hazardChips({ flood: at("flood", "3〜5m"), takashio: out("takashio") }, ["naisui", "dosha"]).map((c) => c.text)).toEqual(["洪水3〜5m", "2種 読み込み中"]);
   });
 });
 
