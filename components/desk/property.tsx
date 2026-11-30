@@ -40,7 +40,7 @@ import type { SceneTab } from "../app/property-3d";
 import { loadTown } from "../app/property-scene";
 import { RecordSheet } from "../app/record-sheet";
 import { dataHints, roadSides } from "@/lib/app/todo";
-import { loadDeskPlace, saveDeskPlace } from "@/lib/app/desk-resume";
+import { dropDeskSheet, loadDeskPlace, saveDeskPlace } from "@/lib/app/desk-resume";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
 import { useLoadAnnouncer } from "@/lib/app/announce";
@@ -379,6 +379,8 @@ export function DeskProperty(props: Props) {
     document.addEventListener("visibilitychange", hidden);
     return () => document.removeEventListener("visibilitychange", hidden);
   }, [pid, section, recordTopic]);
+  // 物件を閉じたら（戻る・ほかの物件）、残した記録のシートを消す（調べ直したときにひとりでに開かないように。読み込み直しでは消えない）
+  useEffect(() => () => dropDeskSheet(pid), [pid]);
   const doneN = data.triage.actions.length - left;
 
   // 書類で案内図（地理院の地図）を開いている間は、Google の 3D を隠す

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { latestResume, loadResume, RESUME_DAYS, saveResume } from "./resume";
+import { dropResumeRecordSheet, latestResume, loadResume, RESUME_DAYS, saveResume } from "./resume";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -24,6 +24,16 @@ describe("調査の再開", () => {
     const later = Date.now() + (RESUME_DAYS + 1) * 86400e3;
     expect(latestResume(later)).toBeUndefined();
     expect(loadResume("a:x", later)).toBeUndefined();
+  });
+  it("物件を閉じたら、残した確認の記録のシートだけを消す（ほかのシート・タブ・スクロールは残す。10）", () => {
+    saveResume({ pid: "a:x", label: "x", historyKey: "x", tab: "road", sheet: "record:road", scroll: 40 });
+    dropResumeRecordSheet("a:x");
+    expect(loadResume("a:x")).toMatchObject({ tab: "road", scroll: 40 });
+    expect(loadResume("a:x")?.sheet).toBeUndefined();
+    saveResume({ pid: "a:x", label: "x", historyKey: "x", tab: "road", sheet: "roads", scroll: 40 });
+    dropResumeRecordSheet("a:x");
+    expect(loadResume("a:x")?.sheet).toBe("roads");
+    expect(() => dropResumeRecordSheet("a:none")).not.toThrow();
   });
   it("鍵の無い物件は残さない", () => {
     saveResume({ pid: "", label: "", historyKey: "", tab: "basic", scroll: 0 });

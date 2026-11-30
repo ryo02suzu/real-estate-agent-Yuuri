@@ -66,6 +66,19 @@ export function latestResume(now = Date.now()): Resume | undefined {
   return r && now - r.at <= RESUME_DAYS * 86400e3 ? r : undefined;
 }
 
+/**
+ * 物件を閉じたとき（戻る・ほかの物件を調べる）：残した確認の記録のシート（「record:road」）だけを消す（PC と同じ。10）。
+ * タブ・スクロール位置・ほかのシートは今までどおり残す
+ */
+export function dropResumeRecordSheet(pid: string): void {
+  if (!pid) return;
+  const all = load();
+  const r = all[pid];
+  if (!r?.sheet?.startsWith("record:")) return;
+  all[pid] = { ...r, sheet: undefined };
+  save(all);
+}
+
 export function clearResume(): void {
   try {
     localStorage.removeItem(KEY);

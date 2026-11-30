@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadDeskPlace, saveDeskPlace } from "./desk-resume";
+import { dropDeskSheet, loadDeskPlace, saveDeskPlace } from "./desk-resume";
 import { recordSheetName, recordSheetTopic, resumeRecordTopic, RESUME_SHEET_MS } from "./record-resume";
 
 describe("確認の記録のシートを開き直す書き方（lib/app/record-resume.ts。PC・スマホで同じ）", () => {
@@ -50,6 +50,16 @@ describe("PC で開いていた項目と記録のシート（lib/app/desk-resume
     });
     expect(() => saveDeskPlace({ pid: "a:x", section: "road" })).not.toThrow();
     expect(loadDeskPlace("a:x")).toBeUndefined();
+  });
+
+  it("物件を閉じたら、残した記録のシートだけを消す（同じ物件を調べ直してもシートはひとりでに開かない。項目は戻る。10）", () => {
+    saveDeskPlace({ pid: "a:さいたま市", section: "road", record: "road" }, Date.now());
+    dropDeskSheet("a:川越市");
+    expect(loadDeskPlace("a:さいたま市")).toEqual({ section: "road", record: "road" });
+    dropDeskSheet("a:さいたま市");
+    expect(loadDeskPlace("a:さいたま市")).toEqual({ section: "road" });
+    store.set("michilu:desk-place", "{bad json");
+    expect(() => dropDeskSheet("a:さいたま市")).not.toThrow();
   });
 
   it("壊れた値は読まない", () => {

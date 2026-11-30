@@ -42,3 +42,19 @@ export function loadDeskPlace(pid: string, now = Date.now()): { section: string 
     return undefined;
   }
 }
+
+/**
+ * 物件を閉じたとき（戻る・ほかの物件を調べる）：残した記録のシートだけを消す（10。前は記録のシートを開いたまま戻ると、30 分以内に
+ * 同じ物件を調べ直したときにシートがひとりでに開いた）。項目は残す（読み込み直したときと同じく、同じ物件なら開いていた項目へ戻る）
+ */
+export function dropDeskSheet(pid: string): void {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as DeskPlace | null;
+    if (!v || typeof v !== "object" || v.pid !== pid || !v.sheet) return;
+    const next: DeskPlace = { ...v };
+    delete next.sheet;
+    sessionStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // 消せなくても画面は続ける
+  }
+}

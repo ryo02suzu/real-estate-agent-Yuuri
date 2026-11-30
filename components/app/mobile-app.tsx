@@ -56,6 +56,7 @@ import {
 } from "@/lib/records";
 import {
   latestResume,
+  dropResumeRecordSheet,
   loadResume,
   saveResume,
   type Resume,
@@ -1974,6 +1975,8 @@ function PropertyView({
       scroll: scroller.current?.scrollTop ?? 0,
     });
   }, [pid, title, myKey, ll, tab, detailKind, scroller]);
+  // 物件を閉じたら（戻る・ほかの物件）、残した記録のシートを消す（PC と同じ。調べ直したときにひとりでに開かないように）
+  useEffect(() => () => dropResumeRecordSheet(pid), [pid]);
   // スクロール中は下部操作バーを薄くし、止まったら戻す（止まった位置を再開のために残す）
   const [scrolling, setScrolling] = useState(false);
   useEffect(() => {
