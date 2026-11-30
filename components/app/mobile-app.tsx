@@ -209,6 +209,7 @@ import { useProperty, type Ok, type PropertyData } from "./use-property";
 import { clearShell, fitNames, nameShell, scrollArea } from "./vt";
 import { statusBarColor } from "@/lib/app/status-bar";
 import { applyAppZoom } from "./zoom";
+import { revealTarget } from "./road-reveal";
 
 /** literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し） */
 /** 地図で選んだ場所を、入れた住所・地番 q の場所として覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
@@ -2063,6 +2064,8 @@ function PropertyView({
     };
   }, []);
 
+  // 道路のタブへ切り替えたあとに送る位置の元（タブの中身が描けてから送る。8）
+  const roadReveal = useRef<{ base: number } | null>(null);
   const changeTab = (t: TabKey) => {
     if (t === tab) return;
     setTab(t);
@@ -2079,6 +2082,12 @@ function PropertyView({
         0,
         el.scrollTop + panel.getBoundingClientRect().top - el.getBoundingClientRect().top - 56 * zoom,
       );
+      // 道路のタブは、公式の地図のボタンと記録の行が下の帯より上に見える所まで送る（中身が描けてから。下の effect）。
+      // 道路の種別を読める市（柏崎市）は、読んだ道路のカードが先（71）なので送らない（地図は下の帯から開ける）
+      if (t === "road" && !result.links.some((l) => l.read)) {
+        roadReveal.current = { base: el.scrollTop > panelTop ? panelTop : el.scrollTop };
+        return;
+      }
       if (el.scrollTop > panelTop) {
         el.scrollTo({
           top: panelTop,
@@ -2087,6 +2096,27 @@ function PropertyView({
       }
     }
   };
+  useEffect(() => {
+    const r = roadReveal.current;
+    roadReveal.current = null;
+    const el = scroller.current;
+    if (!r || tab !== "road" || !el) return;
+    const id = requestAnimationFrame(() => {
+      const main = el.querySelector("[data-road-tab] .docs-main")?.getBoundingClientRect();
+      const record = el.querySelector("[data-road-tab] .road-record")?.getBoundingClientRect();
+      const bar = document.querySelector(".action-bar .docs-main")?.parentElement?.getBoundingClientRect();
+      const tabs = el.querySelector(".sticky-tabs")?.getBoundingClientRect();
+      const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+      const top =
+        main && record && bar && tabs
+          ? revealTarget({ scrollTop: el.scrollTop, base: r.base, mainTop: main.top, recordBottom: record.bottom, barTop: bar.top, stickyBottom: el.getBoundingClientRect().top + 56 * zoom + tabs.height })
+          : r.base;
+      if (Math.abs(top - el.scrollTop) > 1) el.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
+    });
+    return () => cancelAnimationFrame(id);
+    // 切り替えたときだけ（roadReveal に元があるとき）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   // 共有の画面（LINE・メールなど）が出せる端末か（この画面は調べたあとにだけ描くので、サーバーの描画とは食い違わない）
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   // 共有・結果をコピー：読み込み中・読めなかったデータがあるときは、先に結果の文面の画面を開いて知らせる（そこからそのまま共有・コピーできる）

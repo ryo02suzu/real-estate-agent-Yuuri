@@ -203,7 +203,8 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
   );
 
   return (
-    <div className="flex flex-col gap-[10px]">
+    // data-road-tab・road-record：道路のタブへ切り替えたとき、地図のボタンと記録の行が下の帯より上に見えるよう送る目印（components/app/road-reveal.ts）
+    <div data-road-tab className="flex flex-col gap-[10px]">
       {canRead && card}
 
       {/* 市町村の道路種別の図（いちばん使う操作） */}
@@ -267,7 +268,7 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
         <GMain onClick={() => open("contact")} icon={<Phone size={18} strokeWidth={1.9} absoluteStrokeWidth />} title="道路の種別は窓口で" sub={contact ? `${m.name}の担当の問い合わせ先` : "役所の代表電話で担当を聞く"} />
       )}
       {/* 確かめたことの記録（地図・窓口で確かめたら、ここから。前は道路のタブに記録の入口が無かった。MF-06） */}
-      <GCard className="overflow-hidden">
+      <GCard className="road-record overflow-hidden">
         {/* 記録した答えは長くなる（「42条1項5号（位置指定）」など）ので、この行だけは字を折り返して全部見せる（行の形はそのまま） */}
         <GRow
           icon={<Pencil size={17} strokeWidth={1.8} absoluteStrokeWidth color="#fff" />}
