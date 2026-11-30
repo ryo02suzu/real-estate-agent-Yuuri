@@ -13,6 +13,7 @@ import { searchFailText } from "@/lib/app/load-words";
 import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
 import { retryFailed } from "@/lib/app/reload";
+import { backStack } from "@/lib/app/back-stack";
 import { clearLotOk } from "@/lib/app/lot-ok";
 import { clearPlaces, forgetPlace, keepablePoint, pickFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
 
@@ -27,12 +28,6 @@ type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?
 
 /** 開いた行（履歴・お気に入り・比較）が持っている直した場所と、その行の日時 */
 type SeedPlace = NonNullable<HistoryItem["place"]> & { at: number };
-
-/** いまの画面が、ホームから何画面進んだところか（pushState で積んだ数） */
-function historyDepth(): number {
-  const d = (window.history.state as { depth?: unknown } | null)?.depth;
-  return typeof d === "number" ? d : 0;
-}
 
 export default function Home() {
   const [input, setInput] = useState("");
@@ -59,6 +54,8 @@ export default function Home() {
   }, [shown]);
   // いま調べている検索（新しい検索を始めたら、前の検索の読み込みを止め、前の結果・失敗で画面を書き換えない）
   const runRef = useRef<{ id: number; abort?: AbortController }>({ id: 0 });
+  // いまの画面が表している URL（同じ URL の「戻る」は、スマホで重ねて開いたものを閉じただけ。lib/app/back-stack.ts）
+  const atUrl = useRef("");
 
   /**
    * 住所（q）か、地図で選んだ地点（ll）で調べて結果を出す。literal は、書き間違いを直さずに入れたとおりに探す
@@ -123,6 +120,19 @@ export default function Home() {
         const item = rememberPlace(fix.q, target.ll[0], target.ll[1], Date.now(), fix.address);
         if (item) place = { q: item.q, at: item.at, kind: "saved", ...(prev ? { prev } : {}) };
       }
+      // 端末の「戻る」でひとつ前の画面に戻れるよう、結果画面を履歴に積む。物件は URL の「#」の後ろに入れる
+      // （「#」以降はサーバーに送られないので、リロード・共有リンクでも住所が外に出ない。lib/app/url.ts）
+      const url = pageUrl(window.location, buildHash("q" in target || fix ? { q: query } : { ll: target.ll }, window.location.hash));
+      const now = readUrlState(window.location);
+      const here = pageUrl(window.location, buildHash(now, window.location.hash));
+      // 積む・書き換える・そのまま（lib/app/url.ts の historyStep）。いまの画面と同じ URL なら積まない。画面の「◯◯で探す」や候補を
+      // 押したときは、いまの画面の URL を出した物件に書き換える（読み込み直しても同じ物件が出る）。ホームからは、積まずに出すときも積む
+      // （ホームの画面を物件の URL に書き換えない）。URL・戻る操作から開いたときは、もうその URL なので変わらない
+      const step = historyStep({ push, literal: !!literal, url, here, home: !now.q && !now.ll });
+      // 画面を出す前に書く（スマホで重ねて開いていたものの「戻る」の項目を片付けてから。出した画面が、この項目の上で開いたものを積めるように）
+      await backStack().write(step, url);
+      if (stale()) return;
+      atUrl.current = window.location.href;
       if (inputRef.current === typed) setInput("q" in target ? target.q : query);
       setShown({ query, result, ...(literal ? { literal } : {}), ...(place ? { place } : {}), ...(kept ? { fix: kept } : {}) });
       if ("q" in target) setFocus((n) => n + 1);
@@ -142,18 +152,6 @@ export default function Home() {
           }),
         );
       }
-      // 端末の「戻る」でひとつ前の画面に戻れるよう、結果画面を履歴に積む。物件は URL の「#」の後ろに入れる
-      // （「#」以降はサーバーに送られないので、リロード・共有リンクでも住所が外に出ない。lib/app/url.ts）
-      const url = pageUrl(window.location, buildHash("q" in target || fix ? { q: query } : { ll: target.ll }, window.location.hash));
-      const now = readUrlState(window.location);
-      const here = pageUrl(window.location, buildHash(now, window.location.hash));
-      // 積む・書き換える・そのまま（lib/app/url.ts の historyStep）。いまの画面と同じ URL なら積まない。画面の「◯◯で探す」や候補を
-      // 押したときは、いまの画面の URL を出した物件に書き換える（読み込み直しても同じ物件が出る）。ホームからは、積まずに出すときも積む
-      // （ホームの画面を物件の URL に書き換えない）。URL・戻る操作から開いたときは、もうその URL なので変わらない
-      const step = historyStep({ push, literal: !!literal, url, here, home: !now.q && !now.ll });
-      // depth: ホームから何画面進んだか（ロゴで一度にホームへ戻るのに使う）
-      if (step === "push") window.history.pushState({ ...window.history.state, depth: historyDepth() + 1 }, "", url);
-      else if (step === "replace") window.history.replaceState(window.history.state, "", url);
       window.scrollTo(0, 0);
     } catch (e) {
       // 新しい検索に置き換わった検索の失敗（止めた）は出さない
@@ -214,9 +212,13 @@ export default function Home() {
   // 初回表示: 端末の履歴を読み、?q= / ?ll= 付きで開かれたらそのまま調べる
   useEffect(() => {
     const fromUrl = () => {
+      atUrl.current = window.location.href;
       const { q, ll, fromQuery } = readUrlState(window.location);
       // 古い「?q=」の形のリンクで開いたら、「#」の形に書き換える（次のリロードから住所がサーバーに送られないように）
-      if (fromQuery) window.history.replaceState(window.history.state, "", pageUrl(window.location, buildHash({ q, ll }, window.location.hash)));
+      if (fromQuery) {
+        window.history.replaceState(window.history.state, "", pageUrl(window.location, buildHash({ q, ll }, window.location.hash)));
+        atUrl.current = window.location.href;
+      }
       if (q) void search(q, false);
       else if (ll) void run({ ll, plain: true }, false);
       return !!(q || ll);
@@ -227,6 +229,14 @@ export default function Home() {
       fromUrl();
     });
     const onPop = () => {
+      // 同じ URL への「戻る」「進む」は、スマホで重ねて開いたもの・下のメニューのページを閉じただけ（物件は調べ直さない）
+      if (window.location.href === atUrl.current) return;
+      // URL が変わった：調べている途中の検索は止める（遅い検索があとから終わって、戻る前の物件を出し直さないように）
+      runRef.current.id++;
+      runRef.current.abort?.abort();
+      setLoading(false);
+      setSearching(null);
+      setPendingSearch(null);
       if (!fromUrl()) setShown(null);
     };
     window.addEventListener("popstate", onPop);
@@ -234,11 +244,15 @@ export default function Home() {
   }, [search, run]);
 
   // ホームへ。結果画面を積んできた分だけ戻る（地図で選び直した画面も含めて一度に）
-  function backHome() {
-    const depth = historyDepth();
-    if (depth > 0) window.history.go(-depth);
+  // （スマホで重ねて開いたものの項目も含めて。閉じる「戻る」が終わってから数える。lib/app/back-stack.ts）
+  async function backHome() {
+    const back = backStack();
+    await back.settled();
+    const depth = back.depth();
+    if (depth > 0) await back.go(-depth);
     else {
-      window.history.replaceState(window.history.state, "", pageUrl(window.location, buildHash({}, window.location.hash)));
+      await back.write("replace", pageUrl(window.location, buildHash({}, window.location.hash)));
+      atUrl.current = window.location.href;
       setShown(null);
     }
   }
@@ -271,7 +285,7 @@ export default function Home() {
           setHistory([]);
         }}
         onForgetPlace={forgetPicked}
-        onHome={shown ? backHome : undefined}
+        onHome={shown ? () => void backHome() : undefined}
       />
     );
   }
@@ -308,7 +322,7 @@ export default function Home() {
         setHistory(loadHistory());
         setFavorites(loadFavorites());
       }}
-      onHome={backHome}
+      onHome={() => void backHome()}
     />
   );
 }

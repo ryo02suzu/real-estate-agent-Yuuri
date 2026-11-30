@@ -1,0 +1,283 @@
+/**
+ * スマホの「戻る」（端末の戻る・iPhone の端からのスワイプ・Android の戻る）で、いちばん上に開いているもの（シート・≡・地図・
+ * 大きく見る・写真・下のメニューのページ）から閉じる仕組み。開いたものごとに、同じ URL のままブラウザの履歴に 1 つ積み、
+ * 戻ったら、その項目に無いものを閉じる（物件・ホームの項目は今までどおり app/page.tsx が URL で書く。重ねたものはいつもその上）。
+ *
+ * 項目（history.state）に入れるのは、Next.js の欄（__NA・__PRIVATE_NEXTJS_INTERNALS_TREE。無い項目へ戻ると Next.js が
+ * ページを読み込み直す）と、depth（ホームから何項目進んだか）・page（下のメニューのページの名前）・layers（重ねて開いている数）・
+ * under（同じ URL で下にある、この仕組みが積んだ項目の page と layers）だけ。住所・座標は入れない（URL の「#」の後ろに今までどおり）。
+ *
+ * 決まり（開く・閉じるのたびに、React が描き終えてから 1 回）：
+ * 1. いまの項目と同じ → 何もしない
+ * 2. 下の項目（under）と同じ → そこまで戻る（✕・背景・下へのスワイプ・Esc で閉じたとき、検索のタブへ戻ったとき）
+ * 3. 開いた（重ねた数が増えた・ホームか物件の上にページを出した）うえ、4 秒以内に指で触った・キーを押した → 積む
+ *    （Chrome は、触られずに積んだ項目を「戻る」で飛ばすので、そういうときは積まない）
+ * 4. ほか → いまの項目を書き換える（シートからシート・ページからページへの切り替え、触らずに開いたもの）
+ */
+
+export type Snap = { page?: string; layers: number };
+
+export type HistoryLike = {
+  readonly state: unknown;
+  pushState(data: unknown, unused: string, url?: string | null): void;
+  replaceState(data: unknown, unused: string, url?: string | null): void;
+  go(delta: number): void;
+};
+
+export type BackEnv = {
+  history: HistoryLike;
+  /** popstate を受ける */
+  listen: (fn: () => void) => void;
+  now: () => number;
+  later: (fn: () => void, ms: number) => unknown;
+  cancel: (t: unknown) => void;
+};
+
+/** 触ってから、開いたものを積んでよい長さ（Chrome の「触らずに積んだ項目は飛ばす」に当たらないように） */
+export const GESTURE_MS = 4000;
+/** 物件・ホームの項目を書いたあと、画面が切り替わり終えるまで（この間は積まない・戻らない） */
+export const AFTER_WRITE_MS = 1000;
+/** 読み込み直したとき、重ねていたものを画面が自分で開き直すのを待つ長さ（30 分以内のシートの開き直し） */
+export const ADOPT_MS = 1500;
+/** go() のあと popstate が来なかったときに待つのをやめる長さ（行き先が無いときは来ない） */
+const POP_WAIT_MS = 700;
+
+type State = Record<string, unknown> & { depth?: number; page?: string; layers?: number; under?: Snap[] };
+
+const asState = (s: unknown): State => (s && typeof s === "object" ? (s as State) : {});
+
+/** Next.js の欄だけ（新しく書く項目に、前の項目の page・layers を持ち越さない） */
+export function nextFields(s: unknown): Record<string, unknown> {
+  const st = asState(s);
+  const out: Record<string, unknown> = {};
+  if (st.__NA) out.__NA = st.__NA;
+  if (st.__PRIVATE_NEXTJS_INTERNALS_TREE) out.__PRIVATE_NEXTJS_INTERNALS_TREE = st.__PRIVATE_NEXTJS_INTERNALS_TREE;
+  return out;
+}
+
+export function depthOf(s: unknown): number {
+  const d = asState(s).depth;
+  return typeof d === "number" && d >= 0 ? d : 0;
+}
+
+export function snapOf(s: unknown): Snap {
+  const st = asState(s);
+  const page = typeof st.page === "string" && st.page ? st.page : undefined;
+  const layers = typeof st.layers === "number" && st.layers > 0 ? Math.floor(st.layers) : 0;
+  return page ? { page, layers } : { layers };
+}
+
+function underOf(s: unknown): Snap[] {
+  const u = asState(s).under;
+  return Array.isArray(u) ? u.map(snapOf) : [];
+}
+
+export const sameSnap = (a: Snap, b: Snap) => (a.page ?? "") === (b.page ?? "") && a.layers === b.layers;
+
+/** 項目に書く形（page・layers は、あるときだけ） */
+function stateFor(base: unknown, depth: number, snap: Snap, under: Snap[]): State {
+  return {
+    ...nextFields(base),
+    depth,
+    ...(snap.page ? { page: snap.page } : {}),
+    ...(snap.layers ? { layers: snap.layers } : {}),
+    ...(under.length ? { under } : {}),
+  };
+}
+
+/**
+ * いまの項目 cur・下の項目 under から、開いているもの want にするための操作（純粋な関数。テストで決まりを確かめる）
+ */
+export function planStep(cur: Snap, under: Snap[], want: Snap, gestureRecent: boolean): { kind: "none" } | { kind: "back"; n: number } | { kind: "push" } | { kind: "replace" } {
+  if (sameSnap(cur, want)) return { kind: "none" };
+  for (let i = under.length - 1; i >= 0; i--) if (sameSnap(under[i], want)) return { kind: "back", n: under.length - i };
+  const opens = want.layers > cur.layers || (want.layers === cur.layers && !cur.page && !!want.page);
+  return opens && gestureRecent ? { kind: "push" } : { kind: "replace" };
+}
+
+type Layer = { close: () => void; closing: boolean; absorbed: boolean };
+
+export function createBackStack(env: BackEnv) {
+  const layers: Layer[] = [];
+  let page: string | undefined;
+  let setPage: ((p: string | undefined) => void) | null = null;
+  let lastGesture = -Infinity;
+  let quietUntil = 0;
+  let timer: unknown = null;
+  /** timer が、書いたあとの待ち（quietUntil）の終わりに合わせたもの（settled はこれを待たない） */
+  let timerQuiet = false;
+  /** go() したあと、popstate を待っている */
+  let traversing: unknown = null;
+  let waiters: (() => void)[] = [];
+  let listening = false;
+
+  const open = () => layers.filter((l) => !l.closing && !l.absorbed);
+  const want = (): Snap => {
+    const n = open().length;
+    return page ? { page, layers: n } : { layers: n };
+  };
+
+  const flush = () => {
+    if (traversing || (timer && !timerQuiet)) return;
+    const w = waiters;
+    waiters = [];
+    for (const f of w) f();
+  };
+
+  const schedule = (ms = 0, quiet = false) => {
+    if (timer) env.cancel(timer);
+    timerQuiet = quiet;
+    timer = env.later(() => {
+      timer = null;
+      timerQuiet = false;
+      reconcile();
+    }, ms);
+  };
+
+  const traverse = (n: number) => {
+    traversing = env.later(() => {
+      traversing = null;
+      flush();
+    }, POP_WAIT_MS);
+    env.history.go(n);
+  };
+
+  function reconcile() {
+    if (traversing) return; // popstate のあとにもう一度
+    const left = quietUntil - env.now();
+    if (left > 0) {
+      schedule(left, true);
+      return flush();
+    }
+    const st = env.history.state;
+    const cur = snapOf(st);
+    const under = underOf(st);
+    const w = want();
+    const step = planStep(cur, under, w, env.now() - lastGesture < GESTURE_MS);
+    if (step.kind === "back") traverse(-step.n);
+    else if (step.kind === "push") env.history.pushState(stateFor(st, depthOf(st) + 1, w, [...under, cur]), "");
+    else if (step.kind === "replace") env.history.replaceState(stateFor(st, depthOf(st), w, under), "");
+    flush();
+  }
+
+  function onPop() {
+    if (traversing) env.cancel(traversing);
+    traversing = null;
+    const snap = snapOf(env.history.state);
+    // 戻った・進んだ先の項目のページを出す（無ければ検索の画面：ホームか開いている物件）
+    if ((snap.page ?? "") !== (page ?? "")) {
+      page = snap.page;
+      setPage?.(snap.page);
+    }
+    // その項目に無いものを、上から閉じる
+    const o = open();
+    for (let i = o.length - 1; i >= snap.layers; i--) {
+      o[i].closing = true;
+      o[i].close();
+    }
+    // 項目のほうが多い（閉じたものの項目へ進んだ）ときは、合う項目へ戻る
+    schedule();
+  }
+
+  function listen() {
+    if (listening) return;
+    listening = true;
+    env.listen(onPop);
+  }
+
+  return {
+    /** 指で触った・キーを押した（このあと 4 秒は、開いたものを積んでよい） */
+    gesture() {
+      lastGesture = env.now();
+    },
+    /** 重ねて開いた。返す関数で閉じたことを伝える */
+    addLayer(close: () => void): { remove: () => void; setClose: (f: () => void) => void } {
+      listen();
+      const l: Layer = { close, closing: false, absorbed: false };
+      layers.push(l);
+      schedule();
+      return {
+        remove: () => {
+          const i = layers.indexOf(l);
+          if (i < 0) return;
+          layers.splice(i, 1);
+          if (!l.closing && !l.absorbed) schedule();
+        },
+        setClose: (f) => {
+          l.close = f;
+        },
+      };
+    },
+    /** 下のメニューのページを出す仕組みをつなぐ（起動時：読み込み直した項目のページを返す。画面のいまのページを伝える） */
+    bindPage(set: ((p: string | undefined) => void) | null): Snap {
+      listen();
+      setPage = set;
+      const snap = snapOf(env.history.state);
+      page = set ? snap.page : undefined;
+      if (set && snap.layers > 0) {
+        // 読み込み直した：画面が自分で開き直すものを待ってから、開いていないものの項目を外す
+        quietUntil = Math.max(quietUntil, env.now() + ADOPT_MS);
+        schedule(ADOPT_MS, true);
+      }
+      return snap;
+    },
+    pageChanged(p: string | undefined) {
+      if ((p ?? "") === (page ?? "")) return;
+      page = p;
+      schedule();
+    },
+    /** いまの項目（読み込み直した・戻った先の page） */
+    current(): Snap {
+      return snapOf(env.history.state);
+    },
+    /** go() の待ち・開け閉めの書き込みが終わるまで待つ */
+    settled(): Promise<void> {
+      return new Promise((res) => {
+        waiters.push(res);
+        flush();
+      });
+    },
+    /**
+     * 物件・ホームの項目を書く（app/page.tsx）。重ねて開いていたもの（地球の演出・地図で選ぶ画面）は、この検索の画面に置き換わる
+     * ので数えない。積むとき、いまの項目が重ねたものの項目なら、その項目を結果の項目に書き換える（古い項目を残さない）
+     */
+    async write(step: "push" | "replace" | "none", url: string) {
+      await this.settled();
+      if (step === "none") return;
+      for (const l of layers) l.absorbed = true;
+      quietUntil = env.now() + AFTER_WRITE_MS;
+      const st = env.history.state;
+      const d = depthOf(st);
+      if (step === "push" && snapOf(st).layers === 0) env.history.pushState(stateFor(st, d + 1, { layers: 0 }, []), "", url);
+      else env.history.replaceState(stateFor(st, d, { layers: 0 }, []), "", url);
+    },
+    /** 戻る（数は待ちが終わってから決める。ロゴでホームへ：-depth） */
+    async go(delta: number | (() => number)) {
+      await this.settled();
+      const n = typeof delta === "function" ? delta() : delta;
+      if (n) traverse(n);
+      await this.settled();
+    },
+    depth(): number {
+      return depthOf(env.history.state);
+    },
+  };
+}
+
+export type BackStack = ReturnType<typeof createBackStack>;
+
+let shared: BackStack | null = null;
+
+/** この画面の仕組み（ブラウザの中だけ） */
+export function backStack(): BackStack {
+  if (!shared) {
+    shared = createBackStack({
+      history: window.history,
+      listen: (fn) => window.addEventListener("popstate", fn),
+      now: () => performance.now(),
+      later: (fn, ms) => window.setTimeout(fn, ms),
+      cancel: (t) => window.clearTimeout(t as number),
+    });
+  }
+  return shared;
+}

@@ -1,0 +1,275 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ADOPT_MS, AFTER_WRITE_MS, GESTURE_MS, createBackStack, planStep, snapOf } from "./back-stack";
+
+/** ブラウザの履歴のまね（go は少しあとに popstate を送る。行き先が無ければ送らない） */
+function fakeHistory(first = "/") {
+  const NEXT = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ["tree"] };
+  const entries: { state: unknown; url: string }[] = [{ state: { ...NEXT }, url: first }];
+  let index = 0;
+  let pop: () => void = () => {};
+  const history = {
+    get state() {
+      return entries[index].state;
+    },
+    pushState(data: unknown, _u: string, url?: string | null) {
+      entries.splice(index + 1);
+      entries.push({ state: structuredClone(data), url: url ?? entries[index].url });
+      index++;
+    },
+    replaceState(data: unknown, _u: string, url?: string | null) {
+      entries[index] = { state: structuredClone(data), url: url ?? entries[index].url };
+    },
+    go(n: number) {
+      const to = index + n;
+      if (to < 0 || to >= entries.length) return;
+      setTimeout(() => {
+        index = to;
+        pop();
+      }, 5);
+    },
+  };
+  return {
+    history,
+    entries,
+    get index() {
+      return index;
+    },
+    /** 端末の「戻る」 */
+    back: () => history.go(-1),
+    forward: () => history.go(1),
+    listen: (fn: () => void) => {
+      pop = fn;
+    },
+    /** 読み込み直したことにする（いまの項目は残る） */
+    snaps: () => entries.map((e) => snapOf(e.state)),
+    url: () => entries[index].url,
+  };
+}
+
+function setup(first = "/") {
+  const h = fakeHistory(first);
+  const back = createBackStack({ history: h.history, listen: h.listen, now: () => Date.now(), later: (f, ms) => setTimeout(f, ms), cancel: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) });
+  /** 開いているもの（画面の state のまね）。閉じると remove を呼ぶ */
+  const open: { name: string; remove: () => void }[] = [];
+  const layer = (name: string) => {
+    const me: { name: string; remove: () => void } = { name, remove: () => {} };
+    const l = back.addLayer(() => {
+      const i = open.indexOf(me);
+      if (i >= 0) open.splice(i, 1);
+      l.remove();
+    });
+    me.remove = l.remove;
+    open.push(me);
+    return {
+      close: () => {
+        const i = open.indexOf(me);
+        if (i >= 0) open.splice(i, 1);
+        l.remove();
+      },
+    };
+  };
+  let page: string | undefined;
+  back.bindPage((p) => {
+    page = p;
+  });
+  const setPage = (p: string | undefined) => {
+    page = p;
+    back.pageChanged(p);
+  };
+  return { h, back, open, layer, setPage, page: () => page };
+}
+
+const tick = (ms = 50) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("planStep（開いているものに合わせる決まり）", () => {
+  it("同じなら何もしない・下の項目と同じなら戻る・開いて触った直後なら積む・ほかは書き換える", () => {
+    expect(planStep({ layers: 1 }, [{ layers: 0 }], { layers: 1 }, true)).toEqual({ kind: "none" });
+    expect(planStep({ layers: 1 }, [{ layers: 0 }], { layers: 0 }, true)).toEqual({ kind: "back", n: 1 });
+    expect(planStep({ layers: 2 }, [{ layers: 0 }, { layers: 1 }], { layers: 0 }, true)).toEqual({ kind: "back", n: 2 });
+    expect(planStep({ layers: 0 }, [], { layers: 1 }, true)).toEqual({ kind: "push" });
+    expect(planStep({ layers: 0 }, [], { layers: 1 }, false)).toEqual({ kind: "replace" });
+    // ページからページ・≡ からページは書き換え
+    expect(planStep({ page: "history", layers: 0 }, [{ layers: 0 }], { page: "favorites", layers: 0 }, true)).toEqual({ kind: "replace" });
+    expect(planStep({ layers: 1 }, [{ layers: 0 }], { page: "docs", layers: 0 }, true)).toEqual({ kind: "replace" });
+    // ホームの上にページ
+    expect(planStep({ layers: 0 }, [], { page: "history", layers: 0 }, true)).toEqual({ kind: "push" });
+  });
+});
+
+describe("createBackStack", () => {
+  it("シートを開くと積み、戻るで閉じて物件の項目へ（URL は変わらない）", async () => {
+    const { h, back, open, layer } = setup("/#q=a");
+    back.gesture();
+    layer("detail");
+    await tick();
+    expect(h.entries.length).toBe(2);
+    expect(h.url()).toBe("/#q=a");
+    expect(snapOf(h.history.state)).toEqual({ layers: 1 });
+    // Next.js の欄を残す
+    expect(h.history.state).toMatchObject({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ["tree"], depth: 1 });
+    h.back();
+    await tick();
+    expect(open.length).toBe(0);
+    expect(h.index).toBe(0);
+  });
+
+  it("✕で閉じると、積んだ分だけ戻る（前へ進むと何も開かないので、また戻る）", async () => {
+    const { h, back, layer } = setup();
+    back.gesture();
+    const s = layer("sheet");
+    await tick();
+    s.close();
+    await tick();
+    expect(h.index).toBe(0);
+    h.forward();
+    await tick(800);
+    expect(h.index).toBe(0);
+  });
+
+  it("2 つ重ねると、戻るで上から 1 つずつ閉じる", async () => {
+    const { h, back, open, layer } = setup();
+    back.gesture();
+    layer("menu");
+    await tick();
+    back.gesture();
+    layer("sheet");
+    await tick();
+    expect(h.entries.length).toBe(3);
+    h.back();
+    await tick();
+    expect(open.map((o) => o.name)).toEqual(["menu"]);
+    h.back();
+    await tick();
+    expect(open.length).toBe(0);
+    expect(h.index).toBe(0);
+  });
+
+  it("シートからシートへの切り替え（同じ回に閉じて開く）は書き換え", async () => {
+    const { h, back, layer } = setup();
+    back.gesture();
+    const a = layer("detail");
+    await tick();
+    a.close();
+    layer("record");
+    await tick();
+    expect(h.entries.length).toBe(2);
+    expect(snapOf(h.history.state)).toEqual({ layers: 1 });
+  });
+
+  it("触らずに開いたもの（読み込み直したあとの開き直しなど）は積まない", async () => {
+    const { h, layer } = setup();
+    await tick(GESTURE_MS + 10);
+    layer("detail");
+    await tick();
+    expect(h.entries.length).toBe(1);
+    expect(snapOf(h.history.state)).toEqual({ layers: 1 });
+  });
+
+  it("ページ：ホームから開くと積み、ページからページは書き換え、検索のタブで戻る。戻る・進むでページを出し直す", async () => {
+    const { h, back, setPage, page } = setup();
+    back.gesture();
+    setPage("history");
+    await tick();
+    expect(h.entries.length).toBe(2);
+    setPage("favorites");
+    await tick();
+    expect(h.entries.length).toBe(2);
+    expect(snapOf(h.history.state)).toEqual({ page: "favorites", layers: 0 });
+    setPage(undefined);
+    await tick();
+    expect(h.index).toBe(0);
+    h.forward();
+    await tick();
+    expect(page()).toBe("favorites");
+    h.back();
+    await tick();
+    expect(page()).toBeUndefined();
+  });
+
+  it("読み込み直したら、項目のページを返す。重ねていた数は、開き直されなければ外す", async () => {
+    const { h, back, setPage, layer } = setup();
+    back.gesture();
+    setPage("docs");
+    await tick();
+    back.gesture();
+    layer("sheet");
+    await tick();
+    expect(h.entries.length).toBe(3);
+    // 読み込み直し：画面の仕組みを作り直す
+    const again = createBackStack({ history: h.history, listen: h.listen, now: () => Date.now(), later: (f, ms) => setTimeout(f, ms), cancel: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) });
+    let p: string | undefined;
+    expect(again.bindPage((x) => (p = x))).toEqual({ page: "docs", layers: 1 });
+    await tick(ADOPT_MS + 50);
+    expect(h.index).toBe(1);
+    expect(snapOf(h.history.state)).toEqual({ page: "docs", layers: 0 });
+    void p;
+  });
+
+  it("物件の項目を書く：重ねたもの（地球の演出・地図で選ぶ）の項目は結果の項目に書き換え、古い項目を残さない", async () => {
+    const { h, back, open, layer } = setup("/");
+    back.gesture();
+    const flight = layer("flight");
+    await tick();
+    expect(h.entries.length).toBe(2);
+    await back.write("push", "/#q=a");
+    expect(h.entries.length).toBe(2);
+    expect(h.url()).toBe("/#q=a");
+    expect(h.history.state).toEqual({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ["tree"], depth: 1 });
+    // 演出はまだ開いていても、もう数えない（積まない・戻らない）
+    await tick(AFTER_WRITE_MS + 50);
+    expect(h.entries.length).toBe(2);
+    flight.close();
+    await tick();
+    expect(h.index).toBe(1);
+    expect(open.length).toBe(0);
+  });
+
+  it("物件の項目を書く：ページの上からは積む（戻るでそのページへ）。page・layers を持ち越さない", async () => {
+    const { h, back, setPage } = setup("/");
+    back.gesture();
+    setPage("history");
+    await tick();
+    await back.write("push", "/#q=a");
+    setPage(undefined);
+    await tick(AFTER_WRITE_MS + 50);
+    expect(h.entries.length).toBe(3);
+    expect(snapOf(h.history.state)).toEqual({ layers: 0 });
+    expect((h.history.state as { depth: number }).depth).toBe(2);
+    h.back();
+    await tick();
+    expect(snapOf(h.history.state)).toEqual({ page: "history", layers: 0 });
+  });
+
+  it("✕で閉じた直後の書き込みは、戻り終えてから（閉じる go(-1) と入れ違わない）", async () => {
+    const { h, back, layer } = setup("/#q=a");
+    back.gesture();
+    const s = layer("picker");
+    await tick();
+    s.close();
+    const w = back.write("push", "/#ll=1,2");
+    await tick(100);
+    await w;
+    expect(h.entries.map((e) => e.url)).toEqual(["/#q=a", "/#ll=1,2"]);
+    expect(h.index).toBe(1);
+  });
+
+  it("ロゴでホームへ：重ねたものの項目からも depth 0 へ", async () => {
+    const { h, back, layer } = setup("/");
+    await back.write("push", "/#q=a");
+    await tick(AFTER_WRITE_MS + 50);
+    back.gesture();
+    layer("menu");
+    await tick();
+    const g = back.go(() => -back.depth());
+    await tick(100);
+    await g;
+    expect(h.index).toBe(0);
+  });
+});
