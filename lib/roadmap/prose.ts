@@ -84,6 +84,18 @@ export function proseParts(text: string, count: number, minChars = 0): ProsePart
   return { lead: list.slice(0, n).join(""), rest: list.slice(n).join(""), notes };
 }
 
+/**
+ * スマホの道路のタブの注意書きの先に読む部分（2 行まで）。出典・MICHILU のことの（）を抜いた文が 2 行に入る長さ（NOTE_LEAD_MAX 字まで）なら
+ * 全部、長ければ先頭の文（短すぎれば次の文も）。前は短い注意書きも先頭の文だけにしていて、さいたま市の「2項道路などは建設事務所で確認。」
+ * （前は 2 行に入っていた）が隠れた
+ */
+export const NOTE_LEAD_MAX = 50;
+export function noteLead(note: string): string {
+  const p = proseParts(note, 1, 16);
+  const whole = p.lead + p.rest;
+  return whole.length <= NOTE_LEAD_MAX ? whole : p.lead;
+}
+
 /** 開き方の文の「サイト内検索で「〇〇」」の〇〇（地図のサイトで検索に貼る字。無ければ undefined） */
 export function searchPhrase(tip: string | undefined): string | undefined {
   return tip?.match(/サイト内検索で「([^」]+)」/)?.[1];

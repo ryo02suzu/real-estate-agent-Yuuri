@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideConflict, sideNote, sideValue, sourceFor, tickChange, withUnit } from "./todo";
+import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
@@ -92,6 +92,23 @@ describe("確かめた方法と出典を黙って決めない（R5）", () => {
     expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: hazard, city: "さいたま市" })).toBe(hazardWhere);
     expect(sourceFor("公式サイト", { action: "toshi", where: "さいたま市 都市計画課", visits: { ...road, ...hazard }, city: "さいたま市" })).toBeUndefined();
     expect(sourceFor("公式サイト", { action: "road", where: "x", visits: hazard, city: "さいたま市" })).toBeUndefined();
+  });
+});
+
+describe("確かめた方法を変えたときの出典（11）", () => {
+  const visits = { road: { label: "指定道路図（位置指定道路のみ）" } };
+  const o = { action: "road", where: "さいたま市 南部建設事務所 建築指導課", visits, city: "さいたま市" };
+  it("MICHILU が入れた出典（地図の名前）なら、新しい方法の出典に入れ替える（前は窓口に変えても地図の名前が残った）", () => {
+    expect(sourceOnMethod("さいたま市 指定道路図（位置指定道路のみ）", "公式サイト", "窓口", o)).toBe("さいたま市 南部建設事務所 建築指導課");
+    expect(sourceOnMethod("さいたま市 南部建設事務所 建築指導課", "窓口", "公式サイト", o)).toBe("さいたま市 指定道路図（位置指定道路のみ）");
+    expect(sourceOnMethod("さいたま市 指定道路図（位置指定道路のみ）", "公式サイト", "現地", o)).toBeUndefined();
+    expect(sourceOnMethod("さいたま市 指定道路図（位置指定道路のみ）", "公式サイト", undefined, o)).toBeUndefined();
+    // 空なら新しい方法の初めの値
+    expect(sourceOnMethod(undefined, undefined, "窓口", o)).toBe("さいたま市 南部建設事務所 建築指導課");
+  });
+  it("あなたが書き換えた出典はそのまま", () => {
+    expect(sourceOnMethod("建築指導課の〇〇さん", "公式サイト", "窓口", o)).toBe("建築指導課の〇〇さん");
+    expect(sourceOnMethod("市の指定道路図（紙）", "窓口", "現地", o)).toBe("市の指定道路図（紙）");
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MUNICIPALITIES } from "./municipalities";
-import { proseParts, searchPhrase, sentences } from "./prose";
+import { ALL_MUNICIPALITIES, findMunicipality } from "./municipalities";
+import { NOTE_LEAD_MAX, noteLead, proseParts, searchPhrase, sentences } from "./prose";
 
 const chars = (s: string) => [...s].sort().join("");
 
@@ -40,6 +40,16 @@ describe("注意書き・開き方の文を、先に読む部分とあとで読�
         }
       }
     expect(texts).toBeGreaterThan(1500);
+  });
+
+  it("スマホの注意書きの先に読む部分は、2 行に入る長さなら全部（さいたま市の「2項道路などは建設事務所で確認。」を隠さない。11）", () => {
+    const saitama = findMunicipality("11107")!.note!;
+    expect(noteLead(saitama)).toBe("ネットで分かるのは位置指定道路と市道認定まで。2項道路などは建設事務所で確認。");
+    // 長い注意書きは先頭の文だけ（出典の（）は抜く）
+    const long = "この市の指定道路図は位置指定道路と2項道路だけを載せている。1号から3号の道路は道路台帳で確かめる。図の時点は令和7年4月1日で、それより新しい指定は窓口で確かめる（市「指定道路図の公開について」）。";
+    expect(noteLead(long)).toBe("この市の指定道路図は位置指定道路と2項道路だけを載せている。");
+    expect(noteLead("短い。（国の令和7年都市計画現況調査の都市別一覧）")).toBe("短い。");
+    expect(NOTE_LEAD_MAX).toBeLessThanOrEqual(56);
   });
 
   it("「サイト内検索で「…」」の字を取り出す（地図のサイトで検索に貼る字）。全国の開き方の文の分は全部取れる", () => {

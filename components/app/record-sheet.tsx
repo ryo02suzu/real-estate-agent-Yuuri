@@ -6,10 +6,10 @@
 import { Check, ChevronDown, ExternalLink, Phone, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
-import { answerPatch, fieldsOf, fieldValue, firstSide, sideConflict, sideValue, tickChange, withUnit, type ResultField } from "@/lib/app/todo";
+import { answerPatch, fieldsOf, fieldValue, firstSide, sideConflict, sideValue, sourceOnMethod, tickChange, withUnit, type ResultField } from "@/lib/app/todo";
 import type { Action } from "@/lib/app/triage";
 import { parsePhones } from "@/lib/phone";
-import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
+import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type Method, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
 import { deptLabel } from "@/lib/roadmap/dept";
 import type { Contact, ResolvedLink } from "@/lib/roadmap/municipalities";
 import { MapIcon } from "../icons";
@@ -115,6 +115,13 @@ export function RecordSheet({
   // 答えの札を押した（数字を書いて「記録」を押した）：答えをメモに入れて確認済みにする。方法・出典は黙って決めない（R5）
   const answer = (sub: string, action: string, f: ResultField, value: string, side?: string | null) =>
     write(sub, answerPatch(recs[sub], f, value, { action, visits, where: actions?.find((a) => a.id === action)?.where, city: road?.city, side }));
+  // 確かめた方法を変えた：MICHILU が入れた出典（地図の名前・窓口）なら新しい方法の出典に入れ替える（書き換えた出典はそのまま。11）
+  const setMethod = (sub: string, method: Method | undefined) => {
+    const r = recs[sub];
+    const action = fieldsOf(topic, sub)[0]?.action ?? "";
+    const o = { action, where: actions?.find((a) => a.id === action)?.where, visits, city: road?.city };
+    write(sub, { method, source: sourceOnMethod(r?.source, r?.method, method, o) });
+  };
   const close = () => {
     setTicked(null);
     setSide(undefined);
@@ -190,7 +197,7 @@ export function RecordSheet({
                       {METHODS.map((m) => {
                         const sel = r?.method === m;
                         return (
-                          <button key={m} onClick={() => write(s.id, { method: sel ? undefined : m })} aria-pressed={sel} className="press h-[32px] rounded-full px-3 text-[13px] font-semibold" style={{ background: sel ? NAVY : "#eef2f7", color: sel ? "#fff" : "#26324a" }}>
+                          <button key={m} onClick={() => setMethod(s.id, sel ? undefined : m)} aria-pressed={sel} className="press h-[32px] rounded-full px-3 text-[13px] font-semibold" style={{ background: sel ? NAVY : "#eef2f7", color: sel ? "#fff" : "#26324a" }}>
                             {m}
                           </button>
                         );

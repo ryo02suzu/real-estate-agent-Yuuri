@@ -287,6 +287,21 @@ export function sourceFor(method: Method | undefined, o: { action: string; where
 }
 
 /**
+ * 確かめた方法を変えたときの出典（11）。今の出典が、前の方法で MICHILU が入れた初めの値（開いた地図の名前・やることの窓口）のままなら、
+ * 新しい方法の初めの値に入れ替える（無ければ空にする）。あなたが書き換えた出典はそのまま。前は「公式サイト」から「窓口」に変えても、
+ * 出典が地図の名前のまま残っていた
+ */
+export function sourceOnMethod(
+  source: string | undefined,
+  from: Method | undefined,
+  to: Method | undefined,
+  o: { action: string; where?: string; visits?: MapVisits; city?: string },
+): string | undefined {
+  if (source?.trim() && source !== sourceFor(from, o)) return source;
+  return sourceFor(to, o);
+}
+
+/**
  * 確認の記録の項目と、それを確かめる次にやること（R4）。subs の確認事項が全部「答えのある確認済み」になったら、やることを済みにする
  * （前は記録しても次にやることが済みにならず、進み具合が 0 のままだった）。付け外しの決まりは tickChange
  */

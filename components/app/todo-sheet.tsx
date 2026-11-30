@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { buildTodo, defaultMethod, fieldValue, mergeNote, RESULT_FIELDS, resultChips, sourceFor, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
+import { buildTodo, defaultMethod, fieldValue, mergeNote, RESULT_FIELDS, resultChips, sourceOnMethod, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
 import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
 import { docText } from "@/lib/app/doc";
 import { todoDoc } from "@/lib/app/report";
@@ -690,8 +690,8 @@ function ResultEditor({
         done: v ? true : !!prev?.done && !!note,
         method,
         // 出典は方法から（公式サイトは開いた道路の地図・ハザードマップの確かめる先、窓口と電話はやることの窓口、ほかは書かない。
-        // 前はいつも窓口の名前。道路の地図の名前がハザードの出典に入ることもあった）
-        source: prev?.source || sourceFor(method, { action: a.id, where: a.where, visits, city }),
+        // 前はいつも窓口の名前。道路の地図の名前がハザードの出典に入ることもあった）。方法を変えたら、MICHILU が入れた出典は入れ替える（11）
+        source: sourceOnMethod(prev?.source, prev?.method, method, { action: a.id, where: a.where, visits, city }),
         note,
       });
       cur = r.records;

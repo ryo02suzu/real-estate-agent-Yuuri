@@ -18,7 +18,7 @@ import { RetryButton } from "../retry-button";
 import { RoadCredit } from "../nearby-roads";
 import { Wait } from "../wait";
 import { failText } from "@/lib/app/load-words";
-import { proseParts, searchPhrase } from "@/lib/roadmap/prose";
+import { noteLead, proseParts, searchPhrase } from "@/lib/roadmap/prose";
 import { copyHasLot, copyText } from "../result-view";
 import { useCopy } from "../use-copy";
 
@@ -56,7 +56,8 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
   const mainTip = mapLink && !mapLink.sheet?.zip ? guide.find((g) => g.url === mapLink.url && g.label === mapLink.label)?.tip : undefined;
   // 長い文は、要点（注意書きは先頭の文、開き方は先頭の 2 文）だけを出し、出典・MICHILU のことの（）と残りは「くわしい話」のシートで
   // 全文を読む（R8・COPY-04。前は 2〜3 行で文の途中から切れていた。字は書き換えない：lib/roadmap/prose.ts）
-  const noteLead = m.note ? proseParts(m.note, 1, 16).lead : "";
+  // 注意書きは 2 行に入るなら全部（noteLead）
+  const noteText = m.note ? noteLead(m.note) : "";
   const tipLead = mainTip ? proseParts(mainTip, 2).lead : "";
   // 地図のサイトで打つ字をコピーできるように：サイト内検索の字（「札幌市地図情報サービス」）と、入口だけを開く地図の住所（R8）
   const phrase = searchPhrase(mainTip);
@@ -194,7 +195,7 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
         {/* 市の注意書き（図に載る範囲・区域の外の地区・データの時点など）。長いので2行まで出し、押すと全部読める */}
         {m.note && (
           <button type="button" data-road-note onClick={() => open("roads")} aria-haspopup="dialog" className="press mt-[5px] block w-full text-left leading-[1.5]" style={{ fontSize: 11.5, color: G.sub }}>
-            <span className="line-clamp-2">{noteLead}</span>
+            <span className="line-clamp-2">{noteText}</span>
           </button>
         )}
       </div>
