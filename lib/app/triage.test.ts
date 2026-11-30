@@ -349,6 +349,23 @@ describe("要注意と要確認の分け方（44 の決め。2026-11-29 の見�
     const other = triageOf(loaded({ result: { ...base, municipality: kawaguchi, contact: resolveContact(kawaguchi, "11203") }, zoning: { status: "ok", zoning, st: douroSt(0) } }));
     expect(other.issues.find((x) => x.id === "plan-road-nodata")!.confirm).toBe("川口市の都市計画図で");
   });
+  it("地区計画の区域が国のデータに無い市区町村（東京都の 42 区市町村など）では、行の「データなし」だけで黙らず要確認にし、市区町村の都市計画図・窓口を確かめる先に書く", () => {
+    const chikuSt = (chikukei: 1 | 0 | -1): ZoningStatus => ({ ...st, layers: { ...st.layers, chikukei } });
+    const has = (input: TriageInput) => triageOf(input).issues.some((x) => x.id === "chikukei-nodata");
+    // 地点に地区計画の区域が無い（区域の中なら要注意の「地区計画の区域」）
+    const zoning2: Zoning = { ...zoning, others: [] };
+    const t = triageOf(loaded({ zoning: { status: "ok", zoning: zoning2, st: chikuSt(0) } }));
+    const i = t.issues.find((x) => x.id === "chikukei-nodata")!;
+    expect(i).toMatchObject({ level: "check", topic: "zoning", title: "地区計画のデータが無い", confirm: "渋谷区の都市計画図・窓口で" });
+    expect(i.detail).toBe("国のデータに渋谷区の地区計画の区域がありません（物件が地区計画の区域に入るかは、データでは分かりません）。区域の中では、用途・高さ・壁面の位置・最低敷地面積などに独自の決まりがあり、届出が要ることがあります。");
+    expect(t.actions.find((a) => a.id === "toshi")!.what).toContain("地区計画の区域に入るかと、その内容（国のデータに区域が無い）");
+    // データがある（1）・決定の無い（－）市区町村、地区計画の区域の中（要注意の「地区計画の区域」）、区域の外、データの有無を読めなかったときは出さない
+    expect(has(loaded({ zoning: { status: "ok", zoning: zoning2, st: chikuSt(1) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning: zoning2, st: chikuSt(-1) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning, st: chikuSt(0) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning: { ...zoning2, tokei: false, senbiki: undefined, youto: [] }, st: chikuSt(0) } }))).toBe(false);
+    expect(has(loaded({ zoning: { status: "ok", zoning: zoning2, stUnread: true } }))).toBe(false);
+  });
   it("同じ用途地域で数値だけ違う境目は「建ぺい率・容積率の境目」と、両方の数値を書く（要確認）", () => {
     const i = zoned({ youto: [{ name: "商業地域", code: 9, bcr: 80, far: 400 }], youtoNear: [{ name: "商業地域", code: 9, bcr: 80, far: 500, distance: 8.2 }] }).issues.find((x) => x.id === "youto-near")!;
     expect(i).toMatchObject({ level: "check", title: "建ぺい率・容積率の境目が近い" });

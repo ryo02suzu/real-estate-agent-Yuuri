@@ -4,7 +4,7 @@
 import { houreiGroups, type Hourei } from "../roadmap/hourei";
 import { moridoRule, type Morido } from "../roadmap/morido";
 import type { Tochi } from "../roadmap/tochi";
-import { noneLabel, PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { chikuNoData, noneLabel, PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 
 export type ZoneGroup = "low" | "midHigh" | "res" | "nearCom" | "com" | "semiInd" | "ind" | "indOnly" | "none";
 
@@ -127,6 +127,14 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
   }
   for (const p of z.others.filter((o) => o.layer === "chikukei"))
     warn.push({ icon: "plan", title: "地区計画の区域", body: `${p.name ? `「${p.name}」の` : ""}区域内です。用途・高さ・壁面の位置などに独自のルールがあることがあります（市の地区計画の図書で確認）。`, warn: true });
+  // 国のデータにこの市区町村の地区計画の区域が無い（lib/roadmap/zoning.ts の chikuNoData）ときは、黙らずにそう書く（要注意の数には入れない。
+  // 要注意点の要確認「地区計画のデータが無い」と同じ。データの有無の一覧を読めなかったときは言わない）
+  if (st && chikuNoData(z, st))
+    warn.push({
+      icon: "plan",
+      title: "地区計画のデータが無い",
+      body: "国のデータにこの市区町村の地区計画の区域がありません（物件が区域に入るかは、データでは分かりません）。区域の中では、用途・高さ・壁面の位置などに独自の決まりがあり、届出が要ることがあります。市区町村の都市計画図・窓口で確認してください。",
+    });
   if (morido?.area) warn.push({ icon: "warn", title: morido.area.kind, body: `${moridoRule(morido.area.kind)}区域の指定は${morido.authority}が行います。`, warn: true });
   for (const h of hourei ? houreiGroups(hourei.hits) : []) warn.push({ icon: "warn", title: h.kind, body: `${h.text}。工事や建築に許可・制限があります。`, warn: true });
   if (tochi?.park && tochi.park !== "普通地域") warn.push({ icon: "warn", title: `自然公園の${tochi.park}`, body: "建物の新築・増築などに許可が必要です（自然公園法）。", warn: true });

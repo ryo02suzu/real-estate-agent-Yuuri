@@ -30,7 +30,7 @@ import { roadShort, type NearbyRoad } from "../roadmap/road-read";
 import { suidoFor } from "../roadmap/suido";
 import { tochiCheck, type Tochi } from "../roadmap/tochi";
 import { contactName, NO_CITY_GAS, NO_SEWER, utilitiesFor, type UtilityContact } from "../roadmap/utilities";
-import { PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
+import { chikuNoData, PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import type { Zousei } from "../roadmap/zousei";
 import { roadNarrowerThan4 } from "./legal";
 import { LAW_PARTS, unreadLines } from "./load-words";
@@ -318,6 +318,17 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
   }
   for (const p of z.others.filter((o) => o.layer === "chikukei"))
     out.push({ id: "chikukei", level: "warn", topic: "zoning", title: `地区計画${p.name ? `「${p.name}」` : ""}の区域`, detail: "用途・高さ・壁面の位置・最低敷地面積などに独自のルールがあることがあります。", confirm: "市の地区計画の図書で" });
+  // 国のデータにその市区町村の地区計画の区域が無い（東京都の 42 区市町村など。zoning.ts の chikuNoData）ときは、行の「データなし」だけで
+  // 黙らず要確認にする（区域の外とは言えない。都市計画道路のデータなしと同じ）。地区計画は市区町村が決めるので、確かめる先は市区町村
+  if (chikuNoData(z, st))
+    out.push({
+      id: "chikukei-nodata",
+      level: "check",
+      topic: "zoning",
+      title: "地区計画のデータが無い",
+      detail: `国のデータに${m.name}の地区計画の区域がありません（物件が地区計画の区域に入るかは、データでは分かりません）。区域の中では、用途・高さ・壁面の位置・最低敷地面積などに独自の決まりがあり、届出が要ることがあります。`,
+      confirm: `${m.name}の都市計画図・窓口で`,
+    });
   // 防火地域は、データで地点に見つかった建築の制限なので要注意。決まりは建築基準法61条と施行令136条の2
   // （防火地域の階数3以上か延べ面積100㎡超は耐火建築物等と同等、それ以外は準耐火建築物等と同等。e-Gov で確認。lib/app/legal.ts と同じ字）
   if (z.bouka === "防火地域")
@@ -550,7 +561,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
   // 4. 都市計画（データが無い・注意があるとき）
   {
     const z = input.zoning.status === "ok" ? input.zoning : undefined;
-    const needs = !z || ["outside", "plan-road", "plan-road-nodata", "youto-near", "chikukei", "koudoti", "ratio", "youto-nodata"].some(has);
+    const needs = !z || ["outside", "plan-road", "plan-road-nodata", "youto-near", "chikukei", "chikukei-nodata", "koudoti", "ratio", "youto-nodata"].some(has);
     if (needs) {
       const what: string[] = [];
       // まだ読み込み中のときは「読めなかった」と言わない（読み込み中のままコピーしたときも、そのとおりに書く）
@@ -562,6 +573,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
       if (has("plan-road-nodata")) what.push("都市計画道路の計画の有無と計画線の位置（国のデータに線が無い）");
       if (has("youto-near")) what.push("用途地域の境目の正確な位置（敷地がまたがるか）");
       if (has("chikukei")) what.push("地区計画の内容（用途・高さ・壁面の位置・最低敷地面積・届出）");
+      if (has("chikukei-nodata")) what.push("地区計画の区域に入るかと、その内容（国のデータに区域が無い）");
       if (has("outside")) what.push("都市計画区域の外での建築の扱い");
       out.push({ id: "toshi", priority: !z || has("ratio") || has("youto-nodata") ? 1 : 2, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what, how: "都市計画図（縦覧）か窓口。多くの市は都市計画情報をネットでも公開しています。" });
     } else out.push({ id: "toshi", priority: 3, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what: ["用途地域・建ぺい率・容積率・防火地域の指定値（データは概ねの位置。重説の数値は市の都市計画図で）"] });
@@ -735,7 +747,7 @@ export function triageOf(input: TriageInput): Triage {
   if (input.zoning.status === "ok") {
     const zi = zoningIssues(result, input.zoning.zoning, input.zoning.st, input.zoning.morido, input.zoning.hourei, input.zoning.tochi, input.ratioRef);
     // データの有無を読めなかったときは「用途地域・都市計画道路が国のデータに無い」と言わず、読めなかったことを要確認にする
-    issues.push(...(input.zoning.stUnread ? zi.filter((i) => i.id !== "youto-nodata" && i.id !== "plan-road-nodata") : zi));
+    issues.push(...(input.zoning.stUnread ? zi.filter((i) => i.id !== "youto-nodata" && i.id !== "plan-road-nodata" && i.id !== "chikukei-nodata") : zi));
     if (input.zoning.stUnread)
       issues.push({
         id: "zoning-status-unread",

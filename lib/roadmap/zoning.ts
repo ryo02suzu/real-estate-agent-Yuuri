@@ -90,6 +90,14 @@ export const planRoadNoData = (z: Zoning, st: ZoningStatus | undefined): boolean
  */
 export const planRoadNoDataSub = (st: ZoningStatus | undefined) => `${st ? "国のデータにこの市区町村の線がありません。" : ""}計画の有無と計画線は市区町村の都市計画図で確認`;
 
+/**
+ * 地点に地区計画の区域が無いのが、その市区町村の国のデータに地区計画の区域が無いからか（区域の中で、データの有無の一覧の chikukei が 0
+ * か、一覧を読めていない）。東京都の 42 区市町村など（2026-11-29 に全国データで確かめた。scripts/zoning-tiles/build.py）。行は
+ * 「地区計画：データなし」。区域に入るかをデータでは言えないので、要確認と確かめる先を書く（都市計画道路の planRoadNoData と同じ考え）
+ */
+export const chikuNoData = (z: Zoning, st: ZoningStatus | undefined): boolean =>
+  (z.tokei || z.jyuntoshi) && !z.others.some((o) => o.layer === "chikukei") && noneLabel(st, "chikukei") === "データなし";
+
 /** 地区・区域の種類の名前（画面に出す順） */
 export const OTHER_LABELS: [ZoningLayer, string][] = [
   ["chikukei", "地区計画"],

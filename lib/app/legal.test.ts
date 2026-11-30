@@ -140,6 +140,16 @@ describe("法令・規制の一般的なルールの目安", () => {
     expect(buildingNotes({ zoning: zoning({ road: 12 }), st: st(0) }).find((n) => n.icon === "road")!.title).toBe("都市計画道路が近い");
   });
 
+  it("地区計画の区域が国のデータに無い市区町村では、建築時の注意点にそう書く（要注意の数に入れない。データの有無の一覧を読めなかったときは書かない）", () => {
+    const st = (chikukei: 1 | 0 | -1): ZoningStatus => ({ city: "渋谷区", asOf: null, layers: { tokei: 1, youto: 1, douro: 1, chikukei } });
+    const note = buildingNotes({ zoning: zoning({}), st: st(0) }).find((n) => n.title === "地区計画のデータが無い")!;
+    expect(note).toMatchObject({ icon: "plan" });
+    expect(note.warn).toBeUndefined();
+    expect(note.body).toBe("国のデータにこの市区町村の地区計画の区域がありません（物件が区域に入るかは、データでは分かりません）。区域の中では、用途・高さ・壁面の位置などに独自の決まりがあり、届出が要ることがあります。市区町村の都市計画図・窓口で確認してください。");
+    for (const s of [st(1), st(-1), undefined]) expect(buildingNotes({ zoning: zoning({}), st: s }).some((n) => n.title === "地区計画のデータが無い")).toBe(false);
+    expect(buildingNotes({ zoning: zoning({ tokei: false }), st: st(0) }).some((n) => n.title === "地区計画のデータが無い")).toBe(false);
+  });
+
   it("「都市計画区域の外」は、その市の都市計画区域のデータがあるか、区域が無いと分かっている町村のときだけ言う", () => {
     const empty = zoning({ tokei: false });
     const title = (n: ReturnType<typeof buildingNotes>) => n.map((x) => x.title);
