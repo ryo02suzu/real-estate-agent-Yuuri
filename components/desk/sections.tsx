@@ -262,7 +262,7 @@ function Road({ ctx }: { ctx: SectionCtx }) {
             <MapButton key={l.url} link={l} desktop onOpen={opened(l)} />
           ))}
           <NearbyRoadsBlock state={data.roads} />
-          {termsNote(result.links) && <p className="text-[11px] leading-[1.6] text-muted">{termsNote(result.links)}</p>}
+          {termsNote(result.links, offline) && <p className="text-[11px] leading-[1.6] text-muted">{termsNote(result.links, offline)}</p>}
         </div>
       )}
       {/* あなたが確かめた答え（「あなたの確認：道路種別 42条2項、幅員 3.6m（11/29・公式サイト）」と直す）。記録が無く、この物件の地図を

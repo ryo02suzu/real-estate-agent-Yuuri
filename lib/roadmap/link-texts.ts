@@ -50,11 +50,35 @@ export function linkTexts(
 export const TERMS_NOTE = "地図によっては、最初に利用規約の同意画面が出ます。同意すると、物件の場所が中央に出ます。";
 
 /**
- * 同意の一言を添えるか（R13）：物件の場所で開くと確かめた地図（pinpoint・verified）があり、その地図の開き方の文がまだ同意のことを
- * 言っていないときだけ。前は物件の場所を指定して開く地図が 1 つでもあれば言い切っていた（物件の場所で開くと確かめていない地図・
- * 開き方の文で同意の手順を言っている地図にも）。言い方は「地図によっては」（同意の画面の無い地図もある）
+ * 開くと最初に利用規約・利用条件の同意の画面が出る地図の仕組み（URL の形で見分ける）。根拠：wagmap・Sonicweb・ALANDIS・GeoCloud は
+ * 利用条件への同意が要る（docs/features.md の 22・23、docs/saitama-research.md の蓮田市の Sonicweb「同意画面は「はい」」、
+ * docs/aichi-research.md の wagmap「同意の画面の先」）。machi-info の同意のページ・open-map.jp・とっとりジオマップは同意のページを通る
+ * （lib/roadmap/vendors.ts）。ArcGIS の地図（柏崎市・八王子市など。同意の画面の部品が無い）・PDF の図は入れない。確かめていない仕組み
+ * （cloudgis・geogeo など）も入れない（無い画面を「出ます」と言わない）
  */
-export function termsNote(links: readonly ResolvedLink[]): string | undefined {
-  const sure = links.filter((l) => l.pinpoint && l.verified);
+const CONSENT: RegExp[] = [
+  // wagmap（www2.wagmap.jp・マッピングぐんま・横浜市 iマッピー・岐阜県の地図）
+  /\/Map\?mid=\d+&mpx=/,
+  /\/\/www\.sonicweb-asp\.jp\//,
+  /\/autologin_jswebgis\?/,
+  // GeoCloud（新版 /mp/<地図ID>・旧版 ?…mp=…&ll=。市・県の独自ドメインも）
+  /\.geocloud\.jp\/|\.kukanjoho\.jp\/|\/mp\/\d+\?z=\d+&ll=|[?&]mp=\d+[^#]*&ll=/,
+  /\/\/www\.machi-info\.jp\/machikado\//,
+  /\/\/open-map\.jp\//,
+  /\.tottori-geomap\.jp\//,
+];
+
+/** 開くと同意の画面が出る仕組みの地図か */
+export const consentScreen = (url: string): boolean => CONSENT.some((r) => r.test(url));
+
+/**
+ * 同意の一言を添えるか（R13）：道路種別の図（参考の地図ではない）のうち、物件の場所で開くと確かめた地図（pinpoint・verified）で、
+ * 開くと同意の画面が出る仕組みのもの（consentScreen）があり、その地図の開き方の文がまだ同意のことを言っていないときだけ。
+ * 前は物件の場所で開くと確かめた地図があれば、同意の画面の無い地図（柏崎市・八王子市の ArcGIS）や、参考の地図しか無い市町村（戸田市・
+ * 川越市）にも出していた。offline：道路種別の図がネットに無い市町村（地図は全部参考の地図）。言い方は「地図によっては」
+ */
+export function termsNote(links: readonly ResolvedLink[], offline = false): string | undefined {
+  if (offline) return undefined;
+  const sure = links.filter((l) => l.kind !== "public_road" && l.pinpoint && l.verified && consentScreen(l.url));
   return sure.length && !sure.some((l) => (l.tip ?? "").includes("同意")) ? TERMS_NOTE : undefined;
 }
