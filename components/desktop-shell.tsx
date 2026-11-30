@@ -135,6 +135,7 @@ export function DesktopShell({
   setFavorites,
   onSearch,
   onPickAddress,
+  onSuggest,
   onLiteral,
   onPickPoint,
   onPickHistory,
@@ -157,6 +158,8 @@ export function DesktopShell({
   setFavorites: (f: FavoriteItem[]) => void;
   onSearch: () => void;
   onPickAddress: (address: string) => void;
+  /** 検索欄の候補・例の住所を選んだ（Enter と同じく新しい検索。結果の画面からでも「戻る」で前の物件へ戻れるよう積む） */
+  onSuggest: (address: string) => void;
   onLiteral?: (fix: AddressFix) => void;
   /**
    * how：fix は場所を直す操作で地図から選んだ（物件のピンを動かした・「場所を直す」を押してから選んだ。いまの住所の場所の直しとして覚える）。
@@ -412,7 +415,7 @@ export function DesktopShell({
         <h1 className="sr-only">MICHILU：住所か地番から、物件のまわりの道路・法令・ハザードを地図と 3D で調べる</h1>
         {/* 画面読み上げへのお知らせ（見えない。結果を出した・読めなかった・読み直した。lib/app/announce.ts） */}
         <LiveRegion />
-        <Topbar input={input} setInput={setInput} loading={loading} searching={searching} onSearch={onSearch} onPick={onPickAddress} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={onPickHistory} />
+        <Topbar input={input} setInput={setInput} loading={loading} searching={searching} onSearch={onSearch} onPick={onSuggest} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={onPickHistory} />
         <Rail
           open={overlay}
           onOpen={onRail}

@@ -259,6 +259,7 @@ export default function Home() {
         setFavorites={setFavorites}
         onSearch={() => search(input, true)}
         onPickAddress={(a) => search(a, false)}
+        onSuggest={(a) => search(a, true)}
         onLiteral={(fix) => void run({ q: fix.input, literal: fix }, false)}
         onPickPoint={(lat, lng, how) => searchPoint(lat, lng, true, how)}
         onPickHistory={pickHistory}
