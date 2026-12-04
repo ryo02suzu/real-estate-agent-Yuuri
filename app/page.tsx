@@ -205,6 +205,15 @@ export default function Home() {
     },
     [run, history],
   );
+  // 住所の地点を先に出したあとに見つかった筆で出し直す（「筆で表示する」。同じ住所・同じ URL のまま、戻るの項目も増やさない。
+  // 履歴の行の物件の見分け（pid）は筆のものにする。lib/roadmap/lot-follow.ts）
+  const showLot = useCallback((found: LookupResult) => {
+    const cur = shownRef.current;
+    if (!cur || found.status !== "ok" || cur.result.status !== "ok" || !cur.result.lotPending) return;
+    setShown({ ...cur, result: found });
+    const row = loadHistory().find((h) => !h.ll && h.address === cur.query);
+    setHistory(addHistory({ ...(row ?? {}), address: cur.query, city: found.municipality.name, coverage: found.municipality.coverage, at: row?.at ?? Date.now(), pid: propertyIdOf(cur.query, found) }));
+  }, []);
   // 履歴・お気に入りの地点は、地図で選び直したのではないので、いま出している住所の場所として覚えない（plain）。
   // 直した場所を持っている行は、入れた住所・地番で開く（覚えた場所が無ければ、行の場所で出す）
   const pickHistory = (h: HistoryItem) => (h.ll ? run({ ll: h.ll, plain: true }, true) : search(h.address, true, h.place ? { ...h.place, at: h.at } : undefined));
@@ -285,6 +294,7 @@ export default function Home() {
           setHistory([]);
         }}
         onForgetPlace={forgetPicked}
+        onShowLot={showLot}
         onHome={shown ? () => void backHome() : undefined}
       />
     );
@@ -307,6 +317,7 @@ export default function Home() {
       onLiteral={(fix) => void run({ q: fix.input, literal: fix }, false)}
       onPickPoint={(lat, lng, how) => void searchPoint(lat, lng, true, how)}
       onForgetPlace={forgetPicked}
+      onShowLot={showLot}
       onPickHistory={(h) => void pickHistory(h)}
       onRemoveHistory={(items) => {
         const r = removeHistory(history, items);

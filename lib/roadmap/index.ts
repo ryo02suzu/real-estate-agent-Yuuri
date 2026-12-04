@@ -1,3 +1,4 @@
+import { followLot, type LotFollow } from "./lot-follow";
 import { correctAddress, describeMatch, missChoices, missIsElsewhere, placeNotFound, type AddressFix, type AddressMiss } from "./address-fix";
 import { geocodeCandidates, geocoderAlive, GeocoderUnavailable, isApproximate, kyotoChoices, kyotoStreet, kyotoTown, matchedNumbers, needsChoice, numbersAgree, pastedAddress, spokenNumbers, reverseGeocode, streetSide, subAreaDropped, subAreaRequery, withoutNumbers, type GeocodeResult, type ReverseResult } from "./geocode";
 import { MUNI_CODES } from "./muni-codes";
@@ -65,6 +66,11 @@ export type LookupResult =
       parcelAlts?: { label: string; lat: number; lng: number }[];
       /** 入力の小字・地割などを地図データで確かめられず、同じ地番の筆がほかにもある（どれが入力の土地かは決められない） */
       parcelUnsure?: true;
+      /**
+       * ついでに探した筆が約 2.5 秒で見つからず、住所の地点の結果を先に出した（筆はまだ探している。key で続きを聞く。lib/roadmap/lot-follow.ts）。
+       * chiban は探している地番（入力の番地）
+       */
+      lotPending?: { chiban: string; key: string };
       /** 地番で探したが見つからなかったときの案内と、枝番違いなどの近い地番 */
       parcelMiss?: {
         chiban: string;
@@ -105,6 +111,9 @@ function withoutVerifiedMiss<T extends { miss?: AddressMiss }>(notes: T, sub: Ad
   return rest;
 }
 
+/** 番地まで見つかった住所で、ついでに探す筆を待つ長さ（これを過ぎたら住所の地点を先に出す。MF-09） */
+export const LOT_BUDGET_MS = 2500;
+
 /**
  * 町名が見つからなかった住所の、市区町村の中心（地図で場所を選ぶ画面を開く所）。市区町村の中心に当たった（city）ならその点、
  * 別の町に当たった（town）なら、その住所の市区町村までをもう一度聞く（国土地理院へ送るのは、入れた住所に含まれていた市区町村の名前だけ）。
@@ -129,6 +138,7 @@ export async function lookup(
     exact = false,
     loadIndex = loadParcelIndex,
     signal,
+    lotBudgetMs = LOT_BUDGET_MS,
   }: {
     parcels?: ParcelSource;
     /** 書き間違いを直さず、入れたとおりに探す */
@@ -137,6 +147,8 @@ export async function lookup(
     loadIndex?: (code: string) => Promise<ParcelIndex | null>;
     /** 止める合図（新しい検索に置き換わったら、住所検索・逆ジオコーダの読み込みを止め、先へ進まない） */
     signal?: AbortSignal;
+    /** ついでに探す筆を待つ長さ（ミリ秒。過ぎたら住所の地点の結果を先に返す。0 は待ち切る。試験で変える） */
+    lotBudgetMs?: number;
   } = {},
 ): Promise<LookupResult> {
   // 住所検索（止める合図つき）
@@ -214,104 +226,126 @@ export async function lookup(
   // 住居表示が街区（「22番」）までしか合わず枝番が残るときは、地番の筆を先に探す（見つからなければ住居表示の地点のまま）
   const jukyo = isJukyo(geo.matchedAddress);
   const asRegistry = !!chiban && jukyo && (registryStyle(address) || (!/号$/.test(geo.matchedAddress.normalize("NFKC")) && chiban.chiban.includes("-")));
+  let lotPending: { chiban: string; key: string } | undefined;
   if (chiban && (chiban.explicit || !jukyo || asRegistry)) {
-    const city = muniCity(rev.muniCd) ?? municipality.name;
-    let town = townFromAddress(geo.matchedAddress, city);
-    // 探す地番と、町より細かい区分を読む入力（地番の頭の字と町名の境目を、町が分かってから決め直すことがある）
-    let lot = chiban.chiban;
-    let body = chiban.body;
-    try {
-      // 地番の索引（市区町村コードごと。あれば番号の入ったタイルを先に開く。無ければ null で今までの探し方）
-      // （町の名前が無い住所でも読む：町村全体が1つの地番区域の所。indexHasTownless）
-      const index = await loadIndex(rev.muniCd);
-      // 国土地理院に無い町名を、似た名前の別の町に直していても（「朝倉字田島丙219番1」の朝倉 → 朝倉横町・「洲之内字森長甲289番」の洲之内 → 洲之内乙）、
-      // 地番の地図に入力の町名の地番区域（高知市「朝倉」・西条市「洲之内」）があれば、入力の町名で探す（筆の地番は「丙219-1」「甲289」）
-      const typedTown = !!town && notes.fix?.to === town && !!notes.fix.from && !indexHasTown(index, town) && indexHasTown(index, notes.fix.from);
-      if (typedTown) town = notes.fix!.from;
-      // 「大田町大田ロ818番4」（町名にロまで入って返る）・「中山町中山子4番6」（地番の頭の子が町名の側に残る）を、筆の地番区域と地番の形に直す
-      const head = town ? lotHead(body, town, lot, index) : null;
-      if (head) ({ town, chiban: lot, body } = head);
-      // 町名の後ろの字（子・4号）を地番の頭にしたときは、町名は合っていたので「町名を直した」とは言わない
-      if (head && notes.fix && lot.length >= chiban.chiban.length && notes.fix.from === `${town}${lot.slice(0, lot.length - chiban.chiban.length)}`) delete notes.fix;
-      // 入れた住所に、見つかった町より細かい区分（丁目・地割・小字）があれば、筆の地番区域と照らし合わせる（同じ地番の別の土地を当てない）
-      let sub = town ? addressSub(body, town, city) : null;
-      // 町の名前のすぐ後ろに書かれた丁目（「上麻生1丁目5番3」）。丁目は地番区域の一部なので、丁目の無い地番区域・別の丁目の同じ地番は当てない
-      let chome = town ? typedChome(body, town, city) : null;
-      // 京都市の同じ区の同じ名前の町は、通り名から決めた町の地番区域（「下丸屋町（河原町通二条）」）だけで探す（もう1つの町の同じ地番を当てない）
-      const searchTown = kyoto && town && townKey(town) === townKey(kyoto.base) ? kyoto.town : town;
-      // 国土地理院の住所が町村まで（「高知県安芸郡奈半利町」）でも、町村全体が1つの地番区域なら、その地番区域で探す
-      const townless = !town && indexHasTownless(index, city);
-      let r: Awaited<ReturnType<typeof searchParcel>> =
-        town || townless ? await searchParcel({ city, town: searchTown, chiban: lot, sub, chome }, geo, parcels, { index }) : { status: "no_map" };
-      // 国土地理院の町で見つからなければ、入力に書いた町（小字の前まで）でも探す。国土地理院が小字まで町名にした所（「北勢町阿下喜字中川原」→
-      // 「北勢町阿下喜中川原」。地番区域は「北勢町阿下喜」）や、入れた町を書き間違いとして別の町に直した所（「田野町」→「田野町あけぼの」）。
-      // 地番の筆と同じ番号がその町の地番区域にあるときだけ当たる（2026-11-18 の全国の点検で、その地点に筆があるのに見つからなかった）
-      let altTown: string | null = null;
-      if (r.status !== "found" && index) {
-        for (const alt of typedTowns(chiban.body, city, notes.fix?.from)) {
-          if (townKey(alt) === townKey(town) || !indexHasTown(index, alt)) continue;
-          let t = alt;
-          let altLot = chiban.chiban;
-          let altBody = chiban.body;
-          const h = lotHead(altBody, t, altLot, index);
-          if (h) ({ town: t, chiban: altLot, body: altBody } = h);
-          const altSub = addressSub(altBody, t, city);
-          const altChome = typedChome(altBody, t, city);
-          const r2 = await searchParcel({ city, town: t, chiban: altLot, sub: altSub, chome: altChome }, geo, parcels, { index });
-          if (r2.status !== "found") continue;
-          r = r2;
-          town = t;
-          lot = altLot;
-          body = altBody;
-          sub = altSub;
-          chome = altChome;
-          altTown = t;
-          break;
+    // 筆を探す（見つかったら筆の結果。見つからなければ、住所の地点の結果に添える案内）
+    const findLot = async (): Promise<{ found?: Extract<LookupResult, { status: "ok" }>; miss?: typeof parcelMiss; status: "found" | "not_found" | "no_map" | "error" }> => {
+      let miss: typeof parcelMiss;
+      const city = muniCity(rev.muniCd) ?? municipality.name;
+      let town = townFromAddress(geo.matchedAddress, city);
+      // 探す地番と、町より細かい区分を読む入力（地番の頭の字と町名の境目を、町が分かってから決め直すことがある）
+      let lot = chiban.chiban;
+      let body = chiban.body;
+      try {
+        // 地番の索引（市区町村コードごと。あれば番号の入ったタイルを先に開く。無ければ null で今までの探し方）
+        // （町の名前が無い住所でも読む：町村全体が1つの地番区域の所。indexHasTownless）
+        const index = await loadIndex(rev.muniCd);
+        // 国土地理院に無い町名を、似た名前の別の町に直していても（「朝倉字田島丙219番1」の朝倉 → 朝倉横町・「洲之内字森長甲289番」の洲之内 → 洲之内乙）、
+        // 地番の地図に入力の町名の地番区域（高知市「朝倉」・西条市「洲之内」）があれば、入力の町名で探す（筆の地番は「丙219-1」「甲289」）
+        const typedTown = !!town && notes.fix?.to === town && !!notes.fix.from && !indexHasTown(index, town) && indexHasTown(index, notes.fix.from);
+        if (typedTown) town = notes.fix!.from;
+        // 「大田町大田ロ818番4」（町名にロまで入って返る）・「中山町中山子4番6」（地番の頭の子が町名の側に残る）を、筆の地番区域と地番の形に直す
+        const head = town ? lotHead(body, town, lot, index) : null;
+        if (head) ({ town, chiban: lot, body } = head);
+        // 町名の後ろの字（子・4号）を地番の頭にしたときは、町名は合っていたので「町名を直した」とは言わない
+        if (head && notes.fix && lot.length >= chiban.chiban.length && notes.fix.from === `${town}${lot.slice(0, lot.length - chiban.chiban.length)}`) delete notes.fix;
+        // 入れた住所に、見つかった町より細かい区分（丁目・地割・小字）があれば、筆の地番区域と照らし合わせる（同じ地番の別の土地を当てない）
+        let sub = town ? addressSub(body, town, city) : null;
+        // 町の名前のすぐ後ろに書かれた丁目（「上麻生1丁目5番3」）。丁目は地番区域の一部なので、丁目の無い地番区域・別の丁目の同じ地番は当てない
+        let chome = town ? typedChome(body, town, city) : null;
+        // 京都市の同じ区の同じ名前の町は、通り名から決めた町の地番区域（「下丸屋町（河原町通二条）」）だけで探す（もう1つの町の同じ地番を当てない）
+        const searchTown = kyoto && town && townKey(town) === townKey(kyoto.base) ? kyoto.town : town;
+        // 国土地理院の住所が町村まで（「高知県安芸郡奈半利町」）でも、町村全体が1つの地番区域なら、その地番区域で探す
+        const townless = !town && indexHasTownless(index, city);
+        let r: Awaited<ReturnType<typeof searchParcel>> =
+          town || townless ? await searchParcel({ city, town: searchTown, chiban: lot, sub, chome }, geo, parcels, { index }) : { status: "no_map" };
+        // 国土地理院の町で見つからなければ、入力に書いた町（小字の前まで）でも探す。国土地理院が小字まで町名にした所（「北勢町阿下喜字中川原」→
+        // 「北勢町阿下喜中川原」。地番区域は「北勢町阿下喜」）や、入れた町を書き間違いとして別の町に直した所（「田野町」→「田野町あけぼの」）。
+        // 地番の筆と同じ番号がその町の地番区域にあるときだけ当たる（2026-11-18 の全国の点検で、その地点に筆があるのに見つからなかった）
+        let altTown: string | null = null;
+        if (r.status !== "found" && index) {
+          for (const alt of typedTowns(chiban.body, city, notes.fix?.from)) {
+            if (townKey(alt) === townKey(town) || !indexHasTown(index, alt)) continue;
+            let t = alt;
+            let altLot = chiban.chiban;
+            let altBody = chiban.body;
+            const h = lotHead(altBody, t, altLot, index);
+            if (h) ({ town: t, chiban: altLot, body: altBody } = h);
+            const altSub = addressSub(altBody, t, city);
+            const altChome = typedChome(altBody, t, city);
+            const r2 = await searchParcel({ city, town: t, chiban: altLot, sub: altSub, chome: altChome }, geo, parcels, { index });
+            if (r2.status !== "found") continue;
+            r = r2;
+            town = t;
+            lot = altLot;
+            body = altBody;
+            sub = altSub;
+            chome = altChome;
+            altTown = t;
+            break;
+          }
         }
+        // 見つけた筆が入れた町から遠く離れた別の町にあれば（図面ごと置き間違えた地図データのおそれ）、物件の場所としては出さない
+        let away: ReturnType<typeof awayFrom> = null;
+        if (r.status === "found") {
+          const { lat, lng } = r.parcel.point;
+          const prev = (await reverseGeocode(lat, lng, { signal }).catch(() => null)) ?? rev;
+          signal?.throwIfAborted();
+          away = awayFrom(r.parcel.point, geo, town, prev.town);
+          const m = findMunicipality(prev.muniCd) ?? municipality;
+          // 入力の町名で筆が見つかったら、「町名を直した」とは言わない（町名は合っていた）
+          const foundNotes = { ...notes };
+          if (typedTown) delete foundNotes.fix;
+          // 入力に書いた町で筆が見つかったら、その町は合っていたので「町名を直した」とは言わない
+          if (altTown && notes.fix?.from && townKey(notes.fix.from) === townKey(altTown)) delete foundNotes.fix;
+          if (!away) return { status: "found", found: {
+            status: "ok",
+            lat,
+            lng,
+            matchedAddress: altTown ? withTown(geo.matchedAddress, city, altTown) : geo.matchedAddress.replace(/[0-9０-９][0-9０-９番地号の\-－]*$/, ""),
+            town: prev.town,
+            approximate: false,
+            ...withoutVerifiedMiss(foundNotes, sub, r.parcel.kuiki, town),
+            parcel: r.parcel,
+            parcelOthers: r.others,
+            ...(r.alts?.length ? { parcelAlts: r.alts.map((a) => ({ label: kuikiSubLabel(a.kuiki), lat: a.point.lat, lng: a.point.lng })) } : {}),
+            ...(r.unverified ? { parcelUnsure: true as const } : {}),
+            ...(jukyo && !chiban.explicit ? { jukyoAlt: geo.matchedAddress } : {}),
+            municipality: m,
+            links: buildLinks(m, lat, lng, prev.town),
+            contact: resolveContact(m, prev.muniCd),
+          } };
+        }
+        if (away) miss = { chiban: lot, reason: "not_found", similar: [], away };
+        // 国土地理院が番地まで見つけた住所で、ついでに筆を探しただけなら、見つからなくても何も言わない
+        else if (r.status !== "found" && (chiban.explicit || approximate))
+          miss = {
+            chiban: lot,
+            reason: r.status,
+            similar: r.status === "not_found" ? r.similar : [],
+            ...(r.status === "not_found" && r.elsewhere?.length ? { elsewhere: elsewhereOf(r.elsewhere, geo.matchedAddress, lot, chome != null) } : {}),
+          };
+        return { miss, status: r.status === "found" ? "not_found" : r.status };
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        return { status: "error", ...(chiban.explicit || approximate ? { miss: { chiban: lot, reason: "error" as const, similar: [] } } : {}) };
       }
-      // 見つけた筆が入れた町から遠く離れた別の町にあれば（図面ごと置き間違えた地図データのおそれ）、物件の場所としては出さない
-      let away: ReturnType<typeof awayFrom> = null;
-      if (r.status === "found") {
-        const { lat, lng } = r.parcel.point;
-        const prev = (await reverseGeocode(lat, lng, { signal }).catch(() => null)) ?? rev;
-        signal?.throwIfAborted();
-        away = awayFrom(r.parcel.point, geo, town, prev.town);
-        const m = findMunicipality(prev.muniCd) ?? municipality;
-        // 入力の町名で筆が見つかったら、「町名を直した」とは言わない（町名は合っていた）
-        const foundNotes = { ...notes };
-        if (typedTown) delete foundNotes.fix;
-        // 入力に書いた町で筆が見つかったら、その町は合っていたので「町名を直した」とは言わない
-        if (altTown && notes.fix?.from && townKey(notes.fix.from) === townKey(altTown)) delete foundNotes.fix;
-        if (!away) return {
-          status: "ok",
-          lat,
-          lng,
-          matchedAddress: altTown ? withTown(geo.matchedAddress, city, altTown) : geo.matchedAddress.replace(/[0-9０-９][0-9０-９番地号の\-－]*$/, ""),
-          town: prev.town,
-          approximate: false,
-          ...withoutVerifiedMiss(foundNotes, sub, r.parcel.kuiki, town),
-          parcel: r.parcel,
-          parcelOthers: r.others,
-          ...(r.alts?.length ? { parcelAlts: r.alts.map((a) => ({ label: kuikiSubLabel(a.kuiki), lat: a.point.lat, lng: a.point.lng })) } : {}),
-          ...(r.unverified ? { parcelUnsure: true as const } : {}),
-          ...(jukyo && !chiban.explicit ? { jukyoAlt: geo.matchedAddress } : {}),
-          municipality: m,
-          links: buildLinks(m, lat, lng, prev.town),
-          contact: resolveContact(m, prev.muniCd),
-        };
-      }
-      if (away) parcelMiss = { chiban: lot, reason: "not_found", similar: [], away };
-      // 国土地理院が番地まで見つけた住所で、ついでに筆を探しただけなら、見つからなくても何も言わない
-      else if (r.status !== "found" && (chiban.explicit || approximate))
-        parcelMiss = {
-          chiban: lot,
-          reason: r.status,
-          similar: r.status === "not_found" ? r.similar : [],
-          ...(r.status === "not_found" && r.elsewhere?.length ? { elsewhere: elsewhereOf(r.elsewhere, geo.matchedAddress, lot, chome != null) } : {}),
-        };
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      if (chiban.explicit || approximate) parcelMiss = { chiban: lot, reason: "error", similar: [] };
+    };
+    // 番地まで見つかった住所で、ついでに筆を探すとき（地番と書いていない・町の代表点でない）は、住所の地点が分かってから
+    // 約 2.5 秒だけ待つ。見つからなければ住所の地点の結果を先に出し、筆の探しは続ける（lib/roadmap/lot-follow.ts）
+    const run = findLot();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = !chiban.explicit && !approximate && lotBudgetMs > 0 ? new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), lotBudgetMs))) : null;
+    const res = late ? await Promise.race([run, late]) : await run;
+    clearTimeout(timer);
+    if (res === "late") {
+      lotPending = {
+        chiban: chiban.chiban,
+        key: followLot(run.then((x): LotFollow => (x.found ? { status: "found", result: x.found } : { status: x.status === "found" ? "not_found" : x.status }))),
+      };
+    } else {
+      if (res.found) return res.found;
+      parcelMiss = res.miss;
     }
   }
   signal?.throwIfAborted();
@@ -324,6 +358,7 @@ export async function lookup(
     approximate,
     ...notes,
     ...(parcelMiss ? { parcelMiss } : {}),
+    ...(lotPending ? { lotPending } : {}),
     municipality,
     links: buildLinks(municipality, geo.lat, geo.lng, rev.town),
     contact: resolveContact(municipality, rev.muniCd),

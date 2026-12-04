@@ -142,6 +142,7 @@ export function DesktopShell({
   onRemoveHistory,
   onClearHistory,
   onForgetPlace,
+  onShowLot,
   onHome,
 }: {
   shown: Shown | null;
@@ -171,6 +172,8 @@ export function DesktopShell({
   onClearHistory: () => void;
   /** 覚えた物件の場所を消す（覚えた場所で出していたときは、住所・地番で探し直す） */
   onForgetPlace: (place: PickedPlaceNote) => void;
+  /** 住所の地点を先に出したあとに見つかった筆で出し直す（lib/roadmap/lot-follow.ts） */
+  onShowLot: (result: LookupResult) => void;
   onHome?: () => void;
 }) {
   const ok = shown?.result.status === "ok" ? shown.result : null;
@@ -652,6 +655,7 @@ export function DesktopShell({
             // カルテのボタン（「その筆を見る」「もう一方を見る」）で開く地点は、地図で選んだ場所ではないので覚えない
             onPickPoint={(lat, lng) => onPickPoint(lat, lng, "plain")}
             onLiteral={onLiteral}
+            onShowLot={onShowLot}
             onMap={toMap}
             onFix={onFix}
             onPlaces={onPlaces}

@@ -213,6 +213,7 @@ import { statusBarColor } from "@/lib/app/status-bar";
 import { applyAppZoom } from "./zoom";
 import { revealTarget } from "./road-reveal";
 import { placeLine } from "@/lib/app/place-line";
+import { lotFollowLine, useLotFollow } from "./use-lot-follow";
 import { BackContext, useBackLayer } from "./back-layer";
 import { backStack } from "@/lib/app/back-stack";
 
@@ -256,6 +257,8 @@ export type MobileAppProps = {
   onPickPoint: (lat: number, lng: number, how?: "fix" | "plain") => void;
   /** 覚えた物件の場所を消す（覚えた場所で出していたときは、住所・地番で探し直す） */
   onForgetPlace: (place: PlaceMemo) => void;
+  /** 住所の地点を先に出したあとに見つかった筆で出し直す（「筆で表示する」。lib/roadmap/lot-follow.ts） */
+  onShowLot: (result: Ok) => void;
   onPickHistory: (h: HistoryItem) => void;
   /** 履歴から消す（行・期間）。端末に保存できたかを返す */
   onRemoveHistory: (items: HistoryItem[]) => boolean;
@@ -1206,6 +1209,7 @@ export function MobileApp(props: MobileAppProps) {
                   onPickPoint={onPickPoint}
                   place={shown!.place}
                   onForgetPlace={props.onForgetPlace}
+                  onShowLot={props.onShowLot}
                   onFix={openMap}
                   onBack={backHome}
                   backLabel={backLabel}
@@ -1647,6 +1651,7 @@ function PropertyView({
   hold,
   literal,
   onLiteral,
+  onShowLot,
 }: {
   report: boolean;
   setReport: (open: boolean) => void;
@@ -1666,6 +1671,7 @@ function PropertyView({
   onPickPoint: (lat: number, lng: number, how?: "fix" | "plain") => void;
   place?: PlaceMemo;
   onForgetPlace: (place: PlaceMemo) => void;
+  onShowLot: (result: Ok) => void;
   onFix: () => void;
   onBack: () => void;
   /** 戻るボタンの読み上げの名前（履歴から開いたときは「履歴に戻る」） */
@@ -2743,6 +2749,7 @@ function PropertyView({
           onHowto={() => setParcelsDoc(true)}
           place={place}
           onForgetPlace={onForgetPlace}
+          onShowLot={onShowLot}
         />
         <div
           key={tab}
@@ -3003,6 +3010,7 @@ function PlaceNote({
   onHowto,
   place,
   onForgetPlace,
+  onShowLot,
 }: {
   query: string;
   result: Ok;
@@ -3015,11 +3023,15 @@ function PlaceNote({
   /** 地図で選んだ場所を覚えた・覚えた場所で出した（この端末の中だけ。PC のカルテの一言と同じ） */
   place?: PlaceMemo;
   onForgetPlace: (place: PlaceMemo) => void;
+  onShowLot: (result: Ok) => void;
 }) {
   const { approximate, picked, parcel, parcelMiss } = result;
   let text: ReactNode = null;
   let short: ReactNode = null;
   let warn = false;
+  // 住所の地点を先に出して、筆はまだ探している（見つかったら「筆で表示する」。勝手に動かさない。lib/roadmap/lot-follow.ts）
+  const lot = useLotFollow(result.lotPending);
+  let lotFound: Ok | undefined;
   // 住所で調べた地点が、道路・水路の筆か隣地のとても多い筆（地番の付いた公道など）の上。番地が地番の地域なら
   // （住居表示の「号」まで合った地点でなければ）地番で探し直せるようにする
   const off =
@@ -3048,7 +3060,12 @@ function PlaceNote({
   const sameShort = "入力の番地と同じ地番の筆があります（地番で探せます）";
   // 帯の下に「地番 … で探す」を出すか
   let offerRow = false;
-  if (parcel && result.parcelAlts?.length) {
+  const lotLine = result.lotPending && lot ? lotFollowLine(result.lotPending.chiban, lot) : null;
+  if (lotLine) {
+    short = lotLine.short;
+    text = lotLine.text;
+    if (lot && lot !== "searching" && lot.status === "found") lotFound = lot.result;
+  } else if (parcel && result.parcelAlts?.length) {
     // 同じ地番の筆がほかにもある（小字ちがいなど）。入れた小字を地図データで確かめられないときは、はっきり知らせる
     const alts = result.parcelAlts;
     warn = !!result.parcelUnsure;
@@ -3237,7 +3254,13 @@ function PlaceNote({
   return (
     <>
       {memo}
-      <PlaceBanner warn={warn} short={short} onFix={onFix} open={!!parcelMiss || !!result.parcelUnsure}>
+      <PlaceBanner
+        warn={warn}
+        short={short}
+        onFix={lotFound ? () => onShowLot(lotFound!) : onFix}
+        {...(lotFound ? { fixLabel: "筆で表示する" } : {})}
+        open={!!parcelMiss || !!result.parcelUnsure}
+      >
         {text}
       </PlaceBanner>
       {howto && (

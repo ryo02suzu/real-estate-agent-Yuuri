@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import KOZU_SOURCE from "./data/kozu-source.json";
 import KOZU_UNPUBLISHED from "../../scripts/kozu-tiles/accuracy-unpublished.json";
 import { lookup, registryStyle } from "./index";
+import { lotFollow } from "./lot-follow";
 import { KOZU_SETS, kozuMisplaced, kozuSetOf, shareText, type KozuAccuracy, type KozuSet } from "./kozu-data";
 import { loadParcelIndex } from "./parcel-index";
 import { mergeParcelSources, withoutCities } from "./parcel-tiles";
@@ -891,6 +892,38 @@ describe("lookup で地番を探す", () => {
     expect(r.lng).toBeGreaterThan(w);
     expect(r.lng).toBeLessThan(e);
     expect(r.links[0].url).toContain(r.lng.toFixed(6));
+  });
+
+  it("番地まで見つかった住所で、ついでに探す筆が遅いときは、住所の地点を先に返し、筆は続けて探す（MF-09。地番と書いた検索は待ち切る）", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => ({
+        ok: true,
+        json: async () =>
+          url.includes("AddressSearch")
+            ? [{ geometry: { coordinates: [START.lng, START.lat] }, properties: { title: "埼玉県熊谷市下奈良391番地" } }]
+            : { results: { muniCd: "11202", lv01Nm: "下奈良" } },
+      })),
+    );
+    const fast = fakeSource({ [`${SX + 1},${SY}`]: [{ kuiki: "熊谷市_下奈良___", chiban: "391-3" }], [`${SX},${SY}`]: [{ kuiki: "熊谷市_下奈良___", chiban: "390" }] });
+    // 1 枚読むのに 40ms かかる地図データ
+    const slow: ParcelSource = { tile: async (x, y) => (await new Promise((r) => setTimeout(r, 40)), fast.tile(x, y)) };
+    const r = await lookup("埼玉県熊谷市下奈良391番地3", { parcels: slow, loadIndex: async () => null, lotBudgetMs: 30 });
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    // 住所の地点（筆はまだ）
+    expect(r.parcel).toBeUndefined();
+    expect(r.lotPending?.chiban).toBe("391-3");
+    const follow = await lotFollow(r.lotPending!.key)!;
+    expect(follow.status).toBe("found");
+    if (follow.status === "found") expect(follow.result.parcel?.chiban).toBe("391-3");
+    // 待ち切る（0）なら、今までどおり筆で返す
+    const all = await lookup("埼玉県熊谷市下奈良391番地3", { parcels: slow, loadIndex: async () => null, lotBudgetMs: 0 });
+    expect(all.status === "ok" && all.parcel?.chiban).toBe("391-3");
+    // 地番と書いた検索は、遅くても待ち切る
+    const explicit = await lookup("地番 埼玉県熊谷市下奈良391-3", { parcels: slow, loadIndex: async () => null, lotBudgetMs: 30 });
+    expect(explicit.status === "ok" && explicit.parcel?.chiban).toBe("391-3");
+    expect(explicit.status === "ok" && explicit.lotPending).toBeFalsy();
   });
 
   it("京都市の同じ区の同じ名前の町（中京区の下丸屋町は2つ）：通り名から決めた町の位置と地番区域で探し、もう1つの町の同じ地番を当てない", async () => {

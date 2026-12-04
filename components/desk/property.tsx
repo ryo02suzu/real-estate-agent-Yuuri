@@ -50,6 +50,7 @@ import { Wait } from "../wait";
 import { useOffline } from "../use-offline";
 import { itemList, OFFLINE_WAIT } from "@/lib/app/load-words";
 import { displayAddress } from "../app/r-ui";
+import { lotFollowLine, useLotFollow } from "../app/use-lot-follow";
 import { topicStatuses } from "../app/status";
 import type { FrontRoad, HazardPick } from "../app/types";
 import type { HazardKind } from "@/lib/roadmap/hazard";
@@ -108,6 +109,8 @@ type Props = {
   /** 地図の地点（同じ地番の別の筆など）へ移る */
   onPickPoint?: (lat: number, lng: number) => void;
   onLiteral?: (fix: AddressFix) => void;
+  /** 住所の地点を先に出したあとに見つかった筆で出し直す（「筆で表示する」。lib/roadmap/lot-follow.ts） */
+  onShowLot?: (result: Ok) => void;
   onMap: (layer?: MapLayer, arg?: HazardKind | [number, number]) => void;
   onFix: () => void;
   onPlaces: (p: MapPlace[]) => void;
@@ -394,7 +397,9 @@ export function DeskProperty(props: Props) {
   // カルテは上から下まで 1 つのスクロール（見出し・場所の注意・進み具合も一緒に流れる）。進み具合の行が上へ流れたら、
   // 上に細い帯（項目への近道・場所の注意の数・進み具合）だけを残す。帯は進み具合の行の下の端に重ねて置いてあり（app/desk.css の
   // .desk-pin）、出ても中身は動かない。キーボードの順番は「見出し → 進み具合 → 帯 → 項目」
-  const notes = placeNotes({ query, result, data, onPick: props.onPick, onPickPoint: props.onPickPoint, onFix: props.onFix, onLiteral: props.onLiteral });
+  // 筆を探すのが遅い住所：住所の地点を先に出し、筆はまだ探している（スマホと同じ一言。components/app/use-lot-follow.ts）
+  const lot = useLotFollow(result.lotPending);
+  const notes = placeNotes({ query, result, data, onPick: props.onPick, onPickPoint: props.onPickPoint, onFix: props.onFix, onLiteral: props.onLiteral, lot, onShowLot: props.onShowLot });
   const notesWarn = notes.some((n) => n.warn);
   const scrollRef = useRef<HTMLDivElement>(null);
   const statusRef = useRef<HTMLButtonElement>(null);
@@ -791,7 +796,7 @@ const PIN_H = 46;
 type PlaceNote = { warn?: boolean; body: ReactNode };
 
 /** 物件の場所の確かさで注意がいるとき（スマホの物件の画面の PlaceNote と同じ場合分け）。見出しの下と、スクロール中の細い帯から開く所の 2 か所に出す */
-function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral }: { query: string; result: Ok; data: ReturnType<typeof useProperty>; onPick: (a: string) => void; onPickPoint?: (lat: number, lng: number) => void; onFix: () => void; onLiteral?: (fix: AddressFix) => void }): PlaceNote[] {
+function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral, lot, onShowLot }: { query: string; result: Ok; data: ReturnType<typeof useProperty>; onPick: (a: string) => void; onPickPoint?: (lat: number, lng: number) => void; onFix: () => void; onLiteral?: (fix: AddressFix) => void; lot?: ReturnType<typeof useLotFollow>; onShowLot?: (result: Ok) => void }): PlaceNote[] {
   const { approximate, picked, parcel, parcelMiss } = result;
   const notes: PlaceNote[] = [];
   const mini = (label: string, run: () => void) => (
@@ -808,6 +813,13 @@ function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral
         </>
       ),
     });
+  // 筆を探すのが遅い住所（住所の地点を先に出した）：探している・見つかった（「筆で表示する」）・見つからなかった
+  const line = result.lotPending && lot ? lotFollowLine(result.lotPending.chiban, lot) : null;
+  if (line) {
+    const found = lot && lot !== "searching" && lot.status === "found" ? lot.result : undefined;
+    notes.push({ body: <>{line.text}{found && onShowLot ? mini("筆で表示する", () => onShowLot(found)) : mini("場所を直す", onFix)}</> });
+    return notes;
+  }
   const off = !picked && !parcel && !approximate ? pointOffLot(data.parcels) : undefined;
   // 地図で選んだ地点（動かしたピン）の筆が、道路・水路の筆か隣地のとても多い筆（数mずれると前の道路の筆に乗る）
   const pickedLot = picked && data.parcels.status === "ok" ? data.parcels : undefined;
