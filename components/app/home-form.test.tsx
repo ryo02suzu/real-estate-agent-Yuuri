@@ -36,4 +36,28 @@ describe("ホームの検索欄（動き出す前）", () => {
     // React は関数の action を、動き出す前に送られたフォームを覚えておく形で書く（動き出してから action を呼ぶ）
     expect(html).toMatch(/<form[^>]*role="search"[^>]*action="javascript:/);
   });
+  it("動き出す前に「検索」を押したとき用の「調べています」を最初の HTML に入れておき（ふだんは CSS で出さない）、現在地のボタンは隠せる。調べている間は入れない", () => {
+    const props = {
+      input: "",
+      setInput: noop,
+      onSubmit: noop,
+      onSubmitText: noop,
+      message: null,
+      onDismiss: noop,
+      history: [],
+      onPickRecent: noop,
+      onHistory: noop,
+      onTry: noop,
+      onMenu: noop,
+      unread: false,
+      inputRef: createRef<HTMLInputElement>(),
+      onHere: noop,
+    };
+    const idle = renderToStaticMarkup(<HomeScreen {...props} loading={false} />);
+    expect(idle).toMatch(/<span class="early-busy [^"]*"[^>]*>.*調べています<\/span>/);
+    expect(idle).toMatch(/<button[^>]*class="early-idle [^"]*"[^>]*aria-label="現在地で調べる"|<button[^>]*aria-label="現在地で調べる"[^>]*class="early-idle /);
+    const busy = renderToStaticMarkup(<HomeScreen {...props} loading />);
+    expect(busy).not.toContain("early-busy");
+    expect(busy.match(/調べています/g)).toHaveLength(1);
+  });
 });

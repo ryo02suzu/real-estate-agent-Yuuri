@@ -18,6 +18,7 @@ import type { Resume } from "@/lib/resume";
 import { SWAP_MS, useDayPart } from "./day-photo";
 import { ScaledInput } from "./frame";
 import { SuggestList, useAddressSuggest } from "./address-suggest";
+import { clearEarlySearch, EARLY_WAIT_MS } from "./early-search";
 import { suggestPickQuery } from "@/lib/roadmap/suggest";
 import { HOME_PHOTO_EVENT, homePhoto } from "./home-photo";
 import { BrandBar, HomeLead } from "./page-head";
@@ -255,6 +256,13 @@ export function HomeScreen({
   locating?: boolean;
 }) {
   const recent = history.slice(0, RECENT);
+  // 動き出す前に「検索」を押したときの「調べています」（components/app/early-search.ts）は、調べ始めたら外れる（app/page.tsx）。
+  // 動き出して EARLY_WAIT_MS たっても調べ始めなかったとき（住所の字が無かった）も外す（「調べています」のまま止めない）
+  useEffect(() => {
+    if (loading) return;
+    const t = window.setTimeout(clearEarlySearch, EARLY_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [loading]);
   // 入力途中の住所の候補（欄を選んでいて、調べていないとき。components/app/address-suggest.tsx）
   const [focused, setFocused] = useState(false);
   const sugs = useAddressSuggest(input, focused && !loading && !!onPickSuggestion);
@@ -310,25 +318,34 @@ export function HomeScreen({
               <LoaderCircle size={18} strokeWidth={2} absoluteStrokeWidth className="animate-spin" />
               調べています
             </span>
-          ) : !input && onHere ? (
-            // 現在地で調べる（現地に着いたとき。押すと現在地のまわりの地図が開き、物件を選んで調べる）
-            <button type="button" onClick={onHere} disabled={locating} aria-label={locating ? "現在地を確かめています" : "現在地で調べる"} className="press mr-[8px] flex shrink-0 items-center gap-[6px] rounded-full bg-white/[0.16] pl-[10px] pr-[12px] font-semibold" style={{ height: `calc(${HIT} + 2px)`, fontSize: 13 }}>
-              {locating ? <LoaderCircle size={17} strokeWidth={2.2} absoluteStrokeWidth className="animate-spin" /> : <LocateFixed size={17} strokeWidth={2.2} absoluteStrokeWidth color="#fff" />}
-              現在地
-            </button>
           ) : (
-            input && (
-              <>
-                <button type="button" onClick={() => setInput("")} aria-label="入力を消す" className="flex shrink-0 items-center justify-center" style={{ width: HIT, height: HIT }}>
-                  <span className="flex items-center justify-center rounded-full bg-white/25" style={{ width: 20, height: 20 }}>
-                    <X size={12} strokeWidth={2.4} absoluteStrokeWidth color="#fff" />
-                  </span>
+            <>
+              {/* 画面が動き出す前に「検索」を押したときだけ見える、上と同じ「調べています」（components/app/early-search.ts。ふだんは出ない） */}
+              <span className="early-busy mr-[16px] shrink-0 items-center gap-[6px]" style={{ fontSize: 13 }}>
+                <LoaderCircle size={18} strokeWidth={2} absoluteStrokeWidth className="animate-spin" />
+                調べています
+              </span>
+              {!input && onHere ? (
+                // 現在地で調べる（現地に着いたとき。押すと現在地のまわりの地図が開き、物件を選んで調べる）
+                <button type="button" onClick={onHere} disabled={locating} aria-label={locating ? "現在地を確かめています" : "現在地で調べる"} className="early-idle press mr-[8px] flex shrink-0 items-center gap-[6px] rounded-full bg-white/[0.16] pl-[10px] pr-[12px] font-semibold" style={{ height: `calc(${HIT} + 2px)`, fontSize: 13 }}>
+                  {locating ? <LoaderCircle size={17} strokeWidth={2.2} absoluteStrokeWidth className="animate-spin" /> : <LocateFixed size={17} strokeWidth={2.2} absoluteStrokeWidth color="#fff" />}
+                  現在地
                 </button>
-                <button type="submit" aria-label="調べる" className="press mr-[7px] flex shrink-0 items-center justify-center rounded-full bg-white" style={{ width: HIT, height: HIT }}>
-                  <ArrowRight size={20} strokeWidth={2.2} absoluteStrokeWidth color="#1b3f73" />
-                </button>
-              </>
-            )
+              ) : (
+                input && (
+                  <>
+                    <button type="button" onClick={() => setInput("")} aria-label="入力を消す" className="early-idle flex shrink-0 items-center justify-center" style={{ width: HIT, height: HIT }}>
+                      <span className="flex items-center justify-center rounded-full bg-white/25" style={{ width: 20, height: 20 }}>
+                        <X size={12} strokeWidth={2.4} absoluteStrokeWidth color="#fff" />
+                      </span>
+                    </button>
+                    <button type="submit" aria-label="調べる" className="early-idle press mr-[7px] flex shrink-0 items-center justify-center rounded-full bg-white" style={{ width: HIT, height: HIT }}>
+                      <ArrowRight size={20} strokeWidth={2.2} absoluteStrokeWidth color="#1b3f73" />
+                    </button>
+                  </>
+                )
+              )}
+            </>
           )}
         </div>
         <SuggestList

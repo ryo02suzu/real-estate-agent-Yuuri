@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DesktopShell } from "@/components/desktop-shell";
 import { useDesktop } from "@/lib/use-desktop";
 import { MobileApp } from "@/components/app/mobile-app";
+import { clearEarlySearch } from "@/components/app/early-search";
 import { loadFavorites, type FavoriteItem } from "@/lib/favorites";
 import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory, restoreHistory, type HistoryItem } from "@/lib/history";
 import { propertyIdOf } from "@/lib/property-id";
@@ -258,6 +259,12 @@ export default function Home() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [search, run, cancelRun]);
+
+  // 動き出す前に「検索」を押したときの「調べています」（最初の HTML のもの。components/app/early-search.ts）は、いつもの「調べています」を
+  // 描いたあとで外す（調べ始めた所で外すと、React が描くまでの間（約 0.1 秒）どちらも出ていなかった）
+  useEffect(() => {
+    if (loading) clearEarlySearch();
+  }, [loading]);
 
   // ホームへ。結果画面を積んできた分だけ戻る（地図で選び直した画面も含めて一度に）
   // （スマホで重ねて開いたものの項目も含めて。閉じる「戻る」が終わってから数える。lib/app/back-stack.ts）

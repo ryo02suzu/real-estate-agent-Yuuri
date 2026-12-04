@@ -6,6 +6,7 @@ import "./desk.css";
 import { LAUNCH_CITY_SCRIPT } from "@/components/app/launch-city-script";
 import { LAUNCH_SCRIPT } from "@/components/app/launch-script";
 import { APP_ZOOM_SCRIPT } from "@/components/app/zoom";
+import { EARLY_SEARCH_SCRIPT } from "@/components/app/early-search";
 import { SKY_HEAD_SCRIPT } from "@/lib/app/sky-vars";
 
 // 本文は Noto Sans JP を同梱し、どの端末でも同じ見た目にする。ロゴ文字（MICHILU）は Jost
@@ -45,6 +46,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT }} />
         {/* 長い版の「光の道の街」（React を待たずに、最初に描くときから動く。components/app/launch-city.js） */}
         <script dangerouslySetInnerHTML={{ __html: LAUNCH_CITY_SCRIPT }} />
+        {/* 動き出す前に検索欄で「検索」を押したら、すぐ「調べています」を出す（React の覚える仕組みより先に聞く。components/app/early-search.ts） */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_SEARCH_SCRIPT }} />
       </head>
       <body className="flex h-dvh flex-col overflow-hidden">{children}</body>
     </html>

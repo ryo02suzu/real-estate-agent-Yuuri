@@ -297,6 +297,18 @@ body {
  * 着いたロゴは、ホームのロゴ（.home-logo-in）と入れ替わる。短い版（quick）：紺の幕がふわっと消え、中身が順に浮き上がる。
  * 画面に触れたら、すぐ終わる（launch.tsx）
  */
+/* 画面が動き出す前に検索欄で「検索」を押した（components/app/early-search.ts）：検索欄の右に「調べています」を出し、ほかのボタンを隠す。
+   ふだんは出ない（React が調べ始めると、検索欄のいつもの「調べています」に代わる） */
+.early-busy {
+  display: none;
+}
+html[data-early-search] .early-busy {
+  display: flex;
+}
+html[data-early-search] .early-idle {
+  display: none;
+}
+
 html[data-launch="full"] {
   --launch: 1000ms;
 }
