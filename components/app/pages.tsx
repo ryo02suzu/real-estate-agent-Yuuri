@@ -3,13 +3,15 @@
 // 住所が見つからない・候補から選ぶ・未対応の市区町村のときの画面。ホームと同じ見た目（白い角丸のカード・端末の字・iPhone の大きさの段階）。
 // 検索する前のホームは components/app/home.tsx、物件の画面は components/app/mobile-app.tsx と r-*.tsx
 import { ArrowLeft, ChevronRight, Map as MapIcon, MapPin, Search, TriangleAlert } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { LookupResult } from "@/lib/roadmap";
 import { AREA_LABEL } from "@/lib/roadmap/regions";
 import { CARD, HEAD, LIGHT, Note, Primary, shortAddress, TEXT } from "./r-ui";
 import { TileMap } from "./tile-map";
 import { NAVY } from "./ui";
 import { ScaledInput } from "./frame";
+import { SuggestList, useAddressSuggest } from "./address-suggest";
+import { suggestPickQuery } from "@/lib/roadmap/suggest";
 
 /** 上の欄（戻る・見出し・副題） */
 function Top({ title, sub, onBack, backLabel = "ホームに戻る" }: { title: string; sub?: string; onBack: () => void; backLabel?: string }) {
@@ -55,10 +57,18 @@ const MISS_NOTE = "候補は、国土地理院が返した同じ市区町村の�
 /** 見つからなかった住所を、その場で直して調べ直す欄（入れた字から始める。前はホームへ戻って打ち直していた） */
 function RetypeBox({ query, onPick }: { query: string; onPick: (address: string) => void }) {
   const [q, setQ] = useState(query);
+  // 入力途中の住所の候補（ホームの検索欄と同じ。components/app/address-suggest.tsx）
+  const [focused, setFocused] = useState(false);
+  const sugs = useAddressSuggest(q, focused && q !== query);
+  const box = useRef<HTMLFormElement>(null);
   return (
+    <div className="relative">
     <form
+      ref={box}
       role="search"
       className="mb-[10px] flex h-[48px] items-center rounded-[14px] bg-[#eef3fa] pl-[12px] pr-[4px]"
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onSubmit={(e) => {
         e.preventDefault();
         const v = q.trim();
@@ -71,6 +81,16 @@ function RetypeBox({ query, onPick }: { query: string; onPick: (address: string)
         調べる
       </button>
     </form>
+    <SuggestList
+      list={sugs}
+      anchor={box}
+      onPick={(s, i) => {
+        const v = suggestPickQuery(s, i, q);
+        setQ(v);
+        onPick(v);
+      }}
+    />
+    </div>
   );
 }
 

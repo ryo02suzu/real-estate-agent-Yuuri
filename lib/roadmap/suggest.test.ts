@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestLabel, suggestLevel, wantsSuggest } from "./suggest";
+import { suggestLabel, suggestLevel, wantsSuggest, suggestPickQuery } from "./suggest";
 
 describe("入力途中の住所の候補", () => {
   it("短い入力・地番で探す入力は聞かない", () => {
@@ -15,5 +15,15 @@ describe("入力途中の住所の候補", () => {
     expect(suggestLevel("千代田区丸の内", "東京都千代田区丸の内")).toBe("town");
     expect(suggestLabel("town", "東京都千代田区丸の内")).toBe("町まで（町の代表点）");
     expect(suggestLabel("block", "愛知県新城市新城山田５８７番地")).toBe("番地まで（代表点）");
+  });
+});
+
+describe("候補を選んだときに調べる字（suggestPickQuery。PC・スマホで同じ）", () => {
+  it("号・枝番まで当たらない先頭の候補は、入れたとおりの住所。ほかは候補の住所", () => {
+    const block = { title: "東京都千代田区丸の内一丁目9番", level: "block" as const, label: "番まで（街区の代表点）" };
+    const full = { title: "東京都千代田区丸の内一丁目10番1号", level: "full" as const, label: "号まで" };
+    expect(suggestPickQuery(block, 0, "千代田区丸の内1-9-1")).toBe("千代田区丸の内1-9-1");
+    expect(suggestPickQuery(block, 1, "千代田区丸の内1-9-1")).toBe("東京都千代田区丸の内一丁目9番");
+    expect(suggestPickQuery(full, 0, "千代田区丸の内1-10-1")).toBe("東京都千代田区丸の内一丁目10番1号");
   });
 });

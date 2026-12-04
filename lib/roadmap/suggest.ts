@@ -25,6 +25,14 @@ export function suggestLabel(level: SuggestLevel, matchedAddress: string): strin
   return /号$/.test(matchedAddress.normalize("NFKC")) ? "号まで" : "番地まで";
 }
 
+/**
+ * 候補を選んだときに調べる字。号・枝番まで当たらない先頭の候補は、入れたとおりの住所で調べる（国の返した住所に置き換えると、
+ * 入れた号が消えて「街区の代表点」と分からなくなる。先頭の候補は、入れたとおりに調べたときと同じ場所）。PC・スマホで同じ
+ */
+export function suggestPickQuery(s: Suggestion, i: number, input: string): string {
+  return s.level !== "full" && i === 0 ? input : s.title;
+}
+
 export async function suggestAddresses(input: string): Promise<Suggestion[]> {
   if (!wantsSuggest(input)) return [];
   input = spokenNumbers(input);

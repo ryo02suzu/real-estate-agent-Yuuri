@@ -17,6 +17,8 @@ import { historyKey, type HistoryItem } from "@/lib/history";
 import type { Resume } from "@/lib/resume";
 import { SWAP_MS, useDayPart } from "./day-photo";
 import { ScaledInput } from "./frame";
+import { SuggestList, useAddressSuggest } from "./address-suggest";
+import { suggestPickQuery } from "@/lib/roadmap/suggest";
 import { HOME_PHOTO_EVENT, homePhoto } from "./home-photo";
 import { BrandBar, HomeLead } from "./page-head";
 import { TABS, tabOf } from "./result-head";
@@ -206,6 +208,7 @@ export function HomeScreen({
   setInput,
   onSubmit,
   onSubmitText,
+  onPickSuggestion,
   loading,
   message,
   onDismiss,
@@ -227,6 +230,8 @@ export function HomeScreen({
   onSubmit: () => void;
   /** 画面が動き出す前に「検索」を押した：そのとき欄にあった字で、動き出してから調べる */
   onSubmitText?: (q: string) => void;
+  /** 入力途中の住所の候補を選んだ（その字で調べる） */
+  onPickSuggestion?: (q: string) => void;
   loading: boolean;
   message: HomeMessage;
   onDismiss: () => void;
@@ -250,6 +255,10 @@ export function HomeScreen({
   locating?: boolean;
 }) {
   const recent = history.slice(0, RECENT);
+  // 入力途中の住所の候補（欄を選んでいて、調べていないとき。components/app/address-suggest.tsx）
+  const [focused, setFocused] = useState(false);
+  const sugs = useAddressSuggest(input, focused && !loading && !!onPickSuggestion);
+  const boxRef = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const screen = useScreenHeight(root);
   // 横向き・キーボード表示中は余白を詰める。内容は切らず、収まらない部分をスクロールで読めるようにする。
@@ -284,6 +293,8 @@ export function HomeScreen({
         // 動き出す前（最初の HTML）に「検索」を押したときだけ、React がこの action を動き出してから呼ぶ（そのときの欄の字で調べる。
         // 前は動き出すまで欄が押せなかった）。動き出したあとは下の onSubmit が止めるので、呼ばれない
         action={(fd: FormData) => onSubmitText?.(String(fd.get("q") ?? ""))}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onSubmit={(e) => {
           e.preventDefault();
           // スマホは調べたらキーボードを閉じる（開いたままだと結果の下半分が隠れる）
@@ -291,7 +302,7 @@ export function HomeScreen({
           onSubmit();
         }}
       >
-        <div data-vt-tab="vt-search" className={`${first ? "home-rise" : ""} flex items-center rounded-full transition-[box-shadow] focus-within:shadow-[0_0_0_3px_rgba(255,255,255,0.28)]`} style={{ ...LIGHT_GLASS, height: "max(56px, 3.3em)", fontSize: 17, ...rise(110), viewTransitionName: morph ? VT.search : undefined }}>
+        <div ref={boxRef} data-vt-tab="vt-search" className={`${first ? "home-rise" : ""} flex items-center rounded-full transition-[box-shadow] focus-within:shadow-[0_0_0_3px_rgba(255,255,255,0.28)]`} style={{ ...LIGHT_GLASS, height: "max(56px, 3.3em)", fontSize: 17, ...rise(110), viewTransitionName: morph ? VT.search : undefined }}>
           <Search size={22} strokeWidth={1.9} absoluteStrokeWidth color="#fff" className="ml-[20px] shrink-0" />
           <ScaledInput value={input} onChange={setInput} inputRef={inputRef} size={17} className="ml-[13px] mr-[4px]" label="住所・地番" autoComplete="off" placeholder="住所・地番で検索" onPhoto name="q" />
           {loading ? (
@@ -320,6 +331,16 @@ export function HomeScreen({
             )
           )}
         </div>
+        <SuggestList
+          list={sugs}
+          glass={DARK_GLASS}
+          anchor={boxRef}
+          onPick={(s, i) => {
+            const q = suggestPickQuery(s, i, input);
+            inputRef.current?.blur();
+            onPickSuggestion?.(q);
+          }}
+        />
         {message && (
           <button type="button" onClick={onDismiss} className="mt-[10px] flex w-full items-start gap-[8px] rounded-[16px] px-[14px] py-[10px] text-left leading-[1.55]" style={{ ...DARK_GLASS, fontSize: 13 }}>
             <TriangleAlert size={15} strokeWidth={1.9} absoluteStrokeWidth color="#ffcf8a" className="mt-[2px] shrink-0" />

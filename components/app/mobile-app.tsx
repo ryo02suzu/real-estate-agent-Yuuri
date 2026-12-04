@@ -1155,6 +1155,12 @@ export function MobileApp(props: MobileAppProps) {
                 setInput={setInput}
                 onSubmit={submitHome}
                 onSubmitText={props.onSearchText}
+                onPickSuggestion={(q) => {
+                  setInput(q);
+                  setNotice(null);
+                  takeOff(q);
+                  props.onSearchText(q);
+                }}
                 loading={loading}
                 message={homeMessage}
                 onDismiss={() => setNotice(null)}

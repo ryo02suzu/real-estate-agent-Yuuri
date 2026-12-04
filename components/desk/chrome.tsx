@@ -9,7 +9,7 @@ import type { DeskTod } from "@/lib/app/desk";
 import { TOD_LABEL, TODS } from "@/lib/app/desk";
 import { placeTitle } from "@/lib/app/scene";
 import { historyKey, type HistoryItem } from "@/lib/history";
-import { suggestAddresses, wantsSuggest, type Suggestion } from "@/lib/roadmap/suggest";
+import { suggestAddresses, suggestPickQuery, wantsSuggest, type Suggestion } from "@/lib/roadmap/suggest";
 import { Wordmark } from "../header";
 import { composing } from "@/lib/app/ime";
 
@@ -100,9 +100,8 @@ export function Topbar({
     setSugs([]);
     setActive(-1);
     field.current?.blur();
-    // 号・枝番まで当たらない先頭の候補は、入れたとおりの住所で調べる（国の返した住所に置き換えると、入れた号が消えて
-    // 「街区の代表点」と分からなくなる。先頭の候補は、入れたとおりに調べたときと同じ場所）
-    const q = s.level !== "full" && i === 0 ? input : s.title;
+    // 号・枝番まで当たらない先頭の候補は、入れたとおりの住所で調べる（lib/roadmap/suggest.ts の suggestPickQuery）
+    const q = suggestPickQuery(s, i, input);
     setInput(q);
     onPick?.(q);
   };
