@@ -205,21 +205,22 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
 
       {/* 重要事項説明は市区町村のハザードマップで。地震は国の地図 */}
       <div className="no-scrollbar -mx-[14px] flex gap-[6px] overflow-x-auto px-[14px]">
-        {/* ハザードマップを開いたことを覚える（ハザードの記録の方法の初めの値「公式サイト」。lib/app/map-visit.ts） */}
+        {/* ハザードマップを開いたことを覚える（ハザードの記録の方法の初めの値「公式サイト」と出典。lib/app/map-visit.ts）。わがまち（国の一覧）・
+            重ねる（国）は参考の地図として覚える（公式サイトにしない。lib/app/map-visit.ts の hazardMapKind） */}
         {groups.map((g) => (
           <GPill key={g.url} href={g.url} onClick={() => noteMapOpen(pid, { url: g.url, label: hazardMapName(name, g.kinds) }, "hazard")}>
             {name}：{g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}
           </GPill>
         ))}
         {ok && (
-          <GPill href={wagamachiUrl(ok.muniCd)} onClick={() => noteMapOpen(pid, { url: wagamachiUrl(ok.muniCd), label: WAGAMACHI_NAME }, "hazard")}>
+          <GPill href={wagamachiUrl(ok.muniCd)} onClick={() => noteMapOpen(pid, { url: wagamachiUrl(ok.muniCd), label: WAGAMACHI_NAME }, "hazard_reference")}>
             わがまちハザードマップ
           </GPill>
         )}
         <GPill href="https://www.j-shis.bosai.go.jp/map/" icon={<Quake size={14} color="#fff" />}>
           地震（J-SHIS）
         </GPill>
-        <GPill href={disaportal} onClick={() => noteMapOpen(pid, { url: disaportal, label: KASANERU_NAME }, "hazard")}>
+        <GPill href={disaportal} onClick={() => noteMapOpen(pid, { url: disaportal, label: KASANERU_NAME }, "hazard_reference")}>
           重ねるハザードマップ
         </GPill>
       </div>

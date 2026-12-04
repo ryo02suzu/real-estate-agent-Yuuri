@@ -111,7 +111,7 @@ import { copyHasLot, copyText, loaded } from "../result-view";
 import { useChecklist } from "../triage-sheet";
 import { useCopy } from "../use-copy";
 import { ActionBar, type BarAction } from "./action-bar";
-import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
+import { hazardMapKind, noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
 // 前回開いていたシートを戻す期限（公式道路図・電話から戻ったときのため。それより古ければタブとスクロール位置だけ）。確認の記録の
 // シートも同じ書き方・同じ時間で戻す（lib/app/record-resume.ts。PC と同じ）
 import { docSheetName, recordSheetName, REPORT_SHEET, RESUME_SHEET_MS, resumeRecordTopic, resumeSheetName, TODO_SHEET } from "@/lib/app/record-resume";
@@ -2455,8 +2455,8 @@ function PropertyView({
           title: `ハザードマップを開く（${m.name}・新しいタブ）`,
           icon: icon(Waves),
           href: map.url,
-          // 開いたことを覚える（ハザードの記録の方法の初めの値「公式サイト」。lib/app/map-visit.ts）
-          onClick: () => noteMapOpen(pid, map, "hazard"),
+          // 開いたことを覚える（ハザードの記録の方法の初めの値「公式サイト」と出典。わがまち・重ねるは参考の地図。lib/app/map-visit.ts）
+          onClick: () => noteMapOpen(pid, map, hazardMapKind(map)),
         };
       }
       default:

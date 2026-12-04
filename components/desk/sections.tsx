@@ -7,7 +7,7 @@ import { ChevronRight, ClipboardList, ExternalLink, FileText, Map as MapIcon, Pe
 import { useState, type ReactNode } from "react";
 import { DEAL_CHIP, dealFacts, dealWhen } from "@/lib/app/deal-view";
 import { hazardTotal } from "@/lib/app/hazard-level";
-import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
+import { hazardMapKind, noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
 import { refLandPoint } from "@/lib/app/ratio-hint";
 import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import { DEALS_CREDIT, DEALS_DATA, DEALS_NOTE, dealKind, totalText, unitPrice, type DealRecord } from "@/lib/roadmap/deals";
@@ -368,8 +368,9 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
   const zousei = data.zousei.status === "ok" ? data.zousei.value : null;
   const rireki = data.rireki.status === "ok" ? data.rireki.value : [];
   const evac = data.evac.status === "ok" ? data.evac.sites : [];
-  // ハザードマップを開いたことを覚える（このタブのメモリだけ。記録の方法の初めの値「公式サイト」。lib/app/map-visit.ts）
-  const opened = (l: { url: string; label: string }) => noteMapOpen(ctx.pid, l, "hazard");
+  // ハザードマップを開いたことを覚える（このタブのメモリだけ。記録の方法の初めの値「公式サイト」と出典。わがまち（国の一覧）は参考の地図。
+  // lib/app/map-visit.ts の hazardMapKind）
+  const opened = (l: { url: string; label: string }) => noteMapOpen(ctx.pid, l, hazardMapKind(l));
   return (
     <>
       {total && (

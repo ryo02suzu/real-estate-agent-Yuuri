@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearMapVisits, MAP_VISIT_MS, mapOpenedFor, noteMapOpen, roadMapKind } from "./map-visit";
+import { clearMapVisits, hazardMapKind, MAP_VISIT_MS, mapOpenedFor, noteMapOpen, roadMapKind } from "./map-visit";
+import { KASANERU_NAME, WAGAMACHI_NAME, wagamachiUrl } from "../roadmap/hazard";
 
 describe("公式の地図を開いたこと（lib/app/map-visit.ts。このタブのメモリの中だけ）", () => {
   afterEach(clearMapVisits);
@@ -48,5 +49,19 @@ describe("公式の地図を開いたこと（lib/app/map-visit.ts。このタ�
     noteMapOpen(A, { url: "https://e-toda.kukanjoho.jp/mp/1", label: "いいとだマップ（道路路線図・認定幅員）" }, roadMapKind({ kind: "public_road" }, true), 10);
     expect(mapOpenedFor(A, ["road"], 20)).toBeUndefined();
     expect(mapOpenedFor(A, ["road", "reference"], 20)?.kind).toBe("reference");
+  });
+  it("国のわがまちハザードマップ（一覧）・重ねるハザードマップは参考のハザードマップ：ハザードの記録の公式サイトにも、道路の記録の近道にも数えない（確かめ直し 4 の B）", () => {
+    const wagamachi = { url: wagamachiUrl("11107"), label: WAGAMACHI_NAME };
+    const kasaneru = { url: "https://disaportal.gsi.go.jp/maps/?ll=35.86,139.65&z=16&base=pale&vs=c1j0l0u0t0h0z0", label: KASANERU_NAME };
+    const city = { url: "https://www.city.saitama.lg.jp/006/014/008/003/005/p004283.html", label: "さいたま市のハザードマップ（洪水・内水）" };
+    expect(hazardMapKind(wagamachi)).toBe("hazard_reference");
+    expect(hazardMapKind(kasaneru)).toBe("hazard_reference");
+    expect(hazardMapKind(city)).toBe("hazard");
+    noteMapOpen(A, kasaneru, hazardMapKind(kasaneru), 10);
+    noteMapOpen(A, wagamachi, hazardMapKind(wagamachi), 20);
+    expect(mapOpenedFor(A, ["hazard"], 30)).toBeUndefined();
+    expect(mapOpenedFor(A, ["road", "reference"], 30)).toBeUndefined();
+    noteMapOpen(A, city, hazardMapKind(city), 40);
+    expect(mapOpenedFor(A, ["hazard"], 50)?.label).toBe("さいたま市のハザードマップ（洪水・内水）");
   });
 });

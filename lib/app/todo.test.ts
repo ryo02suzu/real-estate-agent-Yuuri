@@ -85,11 +85,16 @@ describe("確かめた方法と出典を黙って決めない（R5）", () => {
     expect(sourceFor(undefined, { action: "road", where: "建築指導課" })).toBeUndefined();
   });
 
-  it("道路の地図を開いても、ほかのやることの出典にしない。ハザードの公式サイトは、前と同じくやることの確かめる先（市区町村のハザードマップ）", () => {
+  it("道路の地図を開いても、ほかのやることの出典にしない。ハザードの公式サイトは、開いた市区町村のハザードマップの名前（確かめ直し 4 の B）", () => {
     const hazardWhere = "さいたま市のハザードマップ（水防法の浸水想定区域図）";
     // 前は道路の地図を開いたあと、ハザードの記録の出典が「さいたま市 指定道路図（位置指定道路のみ）」になっていた
-    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: road, city: "さいたま市" })).toBe(hazardWhere);
-    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: hazard, city: "さいたま市" })).toBe(hazardWhere);
+    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: road, city: "さいたま市" })).toBeUndefined();
+    // 前はどの地図を開いても「さいたま市のハザードマップ（水防法の浸水想定区域図）」だった
+    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: hazard, city: "さいたま市" })).toBe("さいたま市のハザードマップ（洪水・内水）");
+    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, visits: { hazard: { label: "さいたま市のハザードマップ（土砂災害）" } }, city: "さいたま市" })).toBe("さいたま市のハザードマップ（土砂災害）");
+    // 地図を開いていないのに公式サイトを選んだときは、どの地図かを決めつけない。窓口・電話はやることの確かめる先のまま
+    expect(sourceFor("公式サイト", { action: "hazard", where: hazardWhere, city: "さいたま市" })).toBeUndefined();
+    expect(sourceFor("窓口", { action: "hazard", where: hazardWhere, visits: hazard, city: "さいたま市" })).toBe(hazardWhere);
     expect(sourceFor("公式サイト", { action: "toshi", where: "さいたま市 都市計画課", visits: { ...road, ...hazard }, city: "さいたま市" })).toBeUndefined();
     expect(sourceFor("公式サイト", { action: "road", where: "x", visits: hazard, city: "さいたま市" })).toBeUndefined();
   });
@@ -126,13 +131,13 @@ describe("確認の記録のシートの答えの札（R4）", () => {
     expect(answerPatch(undefined, width, "3.6", { action: "road", visits, where, city: "さいたま市" })).toEqual({ done: true, method: "公式サイト", source: "さいたま市 指定道路図（位置指定道路のみ）", note: "3.6m" });
   });
 
-  it("ハザードの答えには、道路の地図を開いたことを使わない。ハザードマップを開いたあとは「公式サイト」と市区町村のハザードマップ", () => {
+  it("ハザードの答えには、道路の地図を開いたことを使わない。ハザードマップを開いたあとは「公式サイト」と開いた市区町村のハザードマップ", () => {
     const flood = RESULT_FIELDS.hazard.find((f) => f.sub === "flood")!;
     const hazardWhere = "さいたま市のハザードマップ（水防法の浸水想定区域図）";
     const roadMap = { road: { label: "指定道路図（位置指定道路のみ）" } };
     expect(answerPatch(undefined, flood, "区域外", { action: "hazard", visits: roadMap, where: hazardWhere, city: "さいたま市" })).toEqual({ done: true, method: undefined, source: undefined, note: "区域外" });
     const visits = { ...roadMap, hazard: { label: "さいたま市のハザードマップ（洪水・内水）" } };
-    expect(answerPatch(undefined, flood, "区域外", { action: "hazard", visits, where: hazardWhere, city: "さいたま市" })).toEqual({ done: true, method: "公式サイト", source: hazardWhere, note: "区域外" });
+    expect(answerPatch(undefined, flood, "区域外", { action: "hazard", visits, where: hazardWhere, city: "さいたま市" })).toEqual({ done: true, method: "公式サイト", source: "さいたま市のハザードマップ（洪水・内水）", note: "区域外" });
   });
 
   it("前に選んだ方法・書いた出典はそのまま。空の答えはその答えだけ消し、答えが残らなければ確認済みも外す", () => {

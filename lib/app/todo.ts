@@ -309,13 +309,13 @@ export function defaultMethod(id: string, visits?: MapVisits): Method | undefine
 }
 
 /**
- * 確かめた方法から、出典の初めの値（R5）。公式サイト：道路は開いた道路種別の図の名前（市の名前を前に。地図の名前に入っていれば
- * 付けない。開いていなければ決めつけない）、ハザードマップはやることの確かめる先（「さいたま市のハザードマップ（水防法の浸水想定区域図）」。
- * 前からの出典）。窓口・電話はやることの窓口（where）。ほかは書かない（前は方法に関係なく窓口の名前を入れていた）
+ * 確かめた方法から、出典の初めの値（R5）。公式サイト：開いた地図の名前（道路は道路種別の図、ハザードは市区町村のハザードマップ
+ * 「さいたま市のハザードマップ（土砂災害）」。市の名前を前に。地図の名前に入っていれば付けない。開いていなければ決めつけない。前のハザードは
+ * どの地図を開いても「さいたま市のハザードマップ（水防法の浸水想定区域図）」だった）。窓口・電話はやることの窓口（where）。ほかは書かない
+ * （前は方法に関係なく窓口の名前を入れていた）
  */
 export function sourceFor(method: Method | undefined, o: { action: string; where?: string; visits?: MapVisits; city?: string }): string | undefined {
   if (method === "公式サイト") {
-    if (o.action === "hazard") return o.where || undefined;
     const map = visitOf(o.action, o.visits);
     return map ? (o.city && !map.label.includes(o.city) ? `${o.city} ${map.label}` : map.label) : undefined;
   }

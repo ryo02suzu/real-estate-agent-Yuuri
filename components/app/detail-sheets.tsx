@@ -8,7 +8,7 @@ import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { buildingNotes } from "@/lib/app/legal";
 import { roadGuide, roadSheetTexts } from "@/lib/app/road-guide";
-import { noteMapOpen } from "@/lib/app/map-visit";
+import { hazardMapKind, noteMapOpen } from "@/lib/app/map-visit";
 import type { RecordTopic } from "@/lib/records";
 import { livingScores, SCORE_METHOD } from "@/lib/app/scores";
 import { chibanzuFor } from "@/lib/roadmap/chibanzu";
@@ -146,7 +146,7 @@ export function DetailSheet({
                 onClose();
                 expand({ hazard: k });
               }}
-              onMapOpen={pid ? (l) => noteMapOpen(pid, l, "hazard") : undefined}
+              onMapOpen={pid ? (l) => noteMapOpen(pid, l, hazardMapKind(l)) : undefined}
             />
             {/* 液状化の発生傾向（国の地点データ）。タブの印の正式な区分と出典 */}
             {data.liq.status === "ok" && data.liq.value && (

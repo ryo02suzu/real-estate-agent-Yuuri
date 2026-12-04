@@ -9,16 +9,24 @@ import { useSyncExternalStore } from "react";
 
 /**
  * 開いた地図の種類：road＝道路種別の図、reference＝公道かどうかの参考の地図（市道の地図や、道路種別の図がネットに無い市町村の地図。
- * 種別は載っていないので、記録の方法を「公式サイト」にしない）、hazard＝ハザードマップ（市区町村のハザードマップ・わがまちハザードマップ・
- * 重ねるハザードマップ）
+ * 種別は載っていないので、記録の方法を「公式サイト」にしない）、hazard＝市区町村のハザードマップ、hazard_reference＝国の参考の
+ * ハザードマップ（わがまちハザードマップの一覧・重ねるハザードマップ。hazardMapKind）
  */
-export type MapKind = "road" | "reference" | "hazard";
+export type MapKind = "road" | "reference" | "hazard" | "hazard_reference";
 
 /**
  * 道路の地図の種類。市道（公道かどうか）の地図と、道路種別の図がネットに無い市町村（非公開・区域外・調査中。offline）の地図は参考の地図
  * （前は参考の地図を開いても「公式サイト・戸田市 いいとだマップ（道路路線図・認定幅員）」と残り、種別をネットで見たように読めた）
  */
 export const roadMapKind = (link: { kind?: string }, offline: boolean): MapKind => (offline || link.kind === "public_road" ? "reference" : "road");
+
+/**
+ * ハザードマップの種類。国のハザードマップポータル（disaportal.gsi.go.jp）の、わがまちハザードマップ（市区町村の地図の一覧）と
+ * 重ねるハザードマップは参考の地図：重説で所在地を示す市区町村のハザードマップそのものではないので、ハザードの記録の方法を
+ * 「公式サイト」にせず、出典にもしない（前は一覧や重ねるを開いただけで「公式サイト・さいたま市のハザードマップ（水防法の浸水想定区域図）」
+ * と残った）。道路の記録の近道（reference）にも数えない。市区町村の地図の一覧（lib/roadmap/data/hazard-maps.json）にこの場所の URL は無い
+ */
+export const hazardMapKind = (link: { url: string }): MapKind => (/^https:\/\/disaportal\.gsi\.go\.jp\//.test(link.url) ? "hazard_reference" : "hazard");
 
 /** 開いた地図（物件の鍵ごと。lib/property-id.ts） */
 export type MapVisit = { pid: string; url: string; label: string; kind: MapKind; at: number };
