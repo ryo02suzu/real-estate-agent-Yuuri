@@ -670,7 +670,7 @@ export function DeskProperty(props: Props) {
   const title = `${where}${lotNumber ? ` ${lotNumber}` : ""}`;
   const overlays = (
     <>
-      {overlay === "triage" && <TriageOverlay result={result} triage={data.triage} checklist={checklist} title={title} onClose={() => setOverlay(null)} onRecord={setRecordTopic} pid={pid} />}
+      {overlay === "triage" && <TriageOverlay result={result} triage={data.triage} checklist={checklist} records={records} title={title} onClose={() => setOverlay(null)} onRecord={setRecordTopic} pid={pid} />}
       {overlay === "docs" && (
         <DocsOverlay
           kind={docKind}

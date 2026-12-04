@@ -377,6 +377,10 @@ describe("要注意点と次にやること（スマホの一覧のコピー）"
     expect(t.trim().endsWith("重要事項説明は役所・法務局・現地で確かめてください。")).toBe(true);
     for (const m of t.matchAll(/\n■ /g)) expect(t[m.index! - 1]).toBe("\n");
   });
+  it("PC の「一覧をコピー」も同じ文：地図で選んだ地点は地番を書かずにそう添え、作成日を入れる（D15）", () => {
+    const picked = docText(todoDoc({ ...result, parcel: undefined, picked: true }, triage, new Set(), day));
+    expect(picked.startsWith("【要注意点と次にやること】\n物件：東京都千代田区三番町2-1（地図で選んだ地点）\n作成日：2026年11月3日")).toBe(true);
+  });
 });
 
 describe("出典の文の重なり", () => {

@@ -13,6 +13,7 @@ import { inquiryLetter, letterText } from "@/lib/app/inquiry-letter";
 import { inquiryDeptOf, inquiryInputOf, inquiryValues, mergeTemplate, STANDARD_ID } from "@/lib/app/inquiry-template";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { buildReport, todoDoc, type ReportDetail } from "@/lib/app/report";
+import { resultChips } from "@/lib/app/todo";
 import { buildDraft, draftText } from "@/lib/draft";
 import { templateOf, useInquirySettings } from "@/lib/inquiry-store";
 import type { PropertyRecords } from "@/lib/records";
@@ -110,7 +111,8 @@ export function DocsOverlay({ kind, setKind, result, data, records, checklist, t
   let doc: Doc | null = null;
   if (kind === "report") doc = buildReport(result, { ...loadedData, triage: data.triage, done: checklist.done }, { detail, date: now, area: areaLine, records });
   else if (kind === "parcels") doc = parcelDoc(result, loadedData.parcels, now);
-  else if (kind === "todo") doc = todoDoc(result, data.triage, checklist.done, now);
+  // 確かめた結果（記録）も添える（スマホのコピー・PC の要注意点の画面の「一覧をコピー」と同じ文。D15）
+  else if (kind === "todo") doc = todoDoc(result, data.triage, checklist.done, now, (a) => resultChips(a.id, records));
   const text = kind === "draft" ? draftText(draftSections) : kind === "inquiry" ? letterBody : doc ? docText(doc) : "";
   const canCopy = !!text;
   const canPrint = kind === "inquiry" || kind === "memo";

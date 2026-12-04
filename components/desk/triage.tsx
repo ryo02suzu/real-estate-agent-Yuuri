@@ -5,18 +5,18 @@
 // 法令上の判断（再建築の可否など）はしない
 import { ChevronDown, ClipboardCopy, ExternalLink, Phone } from "lucide-react";
 import { useState } from "react";
-import { half } from "@/lib/app/doc";
-import { TRIAGE_NOTE, triageLines, type Action, type Issue, type Triage } from "@/lib/app/triage";
-import { RESULT_FIELDS } from "@/lib/app/todo";
+import { docText } from "@/lib/app/doc";
+import { todoDoc } from "@/lib/app/report";
+import { TRIAGE_NOTE, type Action, type Issue, type Triage } from "@/lib/app/triage";
+import { RESULT_FIELDS, resultChips } from "@/lib/app/todo";
 import { actionMapKind, noteMapOpen } from "@/lib/app/map-visit";
-import { placeSuffix } from "@/lib/roadmap/geocode";
-import type { RecordTopic } from "@/lib/records";
+import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
 import { copyText, Overlay } from "./ui";
 import { RetryAllButton, useReloadNeeded } from "../retry-button";
 import { itemList } from "@/lib/app/load-words";
 
-export function TriageOverlay({ result, triage, checklist, title, onClose, onRecord, pid }: { result: Ok; triage: Triage; checklist: { done: Set<string>; toggle: (id: string) => void }; title: string; onClose: () => void; onRecord: (t: RecordTopic) => void; /** 物件の鍵（地図を開いたことを覚える。lib/app/map-visit.ts） */ pid: string }) {
+export function TriageOverlay({ result, triage, checklist, records, title, onClose, onRecord, pid }: { result: Ok; triage: Triage; checklist: { done: Set<string>; toggle: (id: string) => void }; /** 確認の記録（コピーの「確かめた結果」） */ records: PropertyRecords; title: string; onClose: () => void; onRecord: (t: RecordTopic) => void; /** 物件の鍵（地図を開いたことを覚える。lib/app/map-visit.ts） */ pid: string }) {
   const warns = triage.issues.filter((i) => i.level === "warn");
   const checks = triage.issues.filter((i) => i.level === "check");
   const left = triage.actions.filter((a) => !checklist.done.has(a.id)).length;
@@ -27,8 +27,9 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
   const reload = useReloadNeeded();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    // 1 行目の住所は、ほかのコピーと同じ書き方（数字は半角・地図で選んだ地点はそう添える）
-    if (await copyText([`${half(result.matchedAddress)}${placeSuffix(result)}`, ...triageLines(triage, checklist.done)].join("\n"))) {
+    // 書類の「要注意点と次にやること」・スマホのコピーと同じ文（題・物件の行と地番・作成日・確かめた結果。D15）。前は住所の 1 行と
+    // 一覧だけで、地番も日付も無かった
+    if (await copyText(docText(todoDoc(result, triage, checklist.done, new Date(), (a) => resultChips(a.id, records))))) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
