@@ -242,6 +242,8 @@ export type MobileAppProps = {
   favorites: FavoriteItem[];
   setFavorites: (f: FavoriteItem[]) => void;
   onSearch: () => void;
+  /** 字を渡して調べる（画面が動き出す前に「検索」を押したとき。検索欄の state を待たない） */
+  onSearchText: (q: string) => void;
   onPickAddress: (address: string) => void;
   /** 書き間違いを直して出した住所を、直さずに入れたとおりに探す */
   onLiteral?: (fix: AddressFix) => void;
@@ -1142,6 +1144,7 @@ export function MobileApp(props: MobileAppProps) {
                 input={input}
                 setInput={setInput}
                 onSubmit={submitHome}
+                onSubmitText={props.onSearchText}
                 loading={loading}
                 message={homeMessage}
                 onDismiss={() => setNotice(null)}

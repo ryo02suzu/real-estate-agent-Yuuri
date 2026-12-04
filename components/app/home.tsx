@@ -205,6 +205,7 @@ export function HomeScreen({
   input,
   setInput,
   onSubmit,
+  onSubmitText,
   loading,
   message,
   onDismiss,
@@ -224,6 +225,8 @@ export function HomeScreen({
   setInput: (v: string) => void;
   /** 調べる（キーボードの「検索」か、検索欄の →） */
   onSubmit: () => void;
+  /** 画面が動き出す前に「検索」を押した：そのとき欄にあった字で、動き出してから調べる */
+  onSubmitText?: (q: string) => void;
   loading: boolean;
   message: HomeMessage;
   onDismiss: () => void;
@@ -278,6 +281,9 @@ export function HomeScreen({
         role="search"
         className="home-search relative"
         style={{ margin: `${compact ? 20 : 74}px 19px 0` }}
+        // 動き出す前（最初の HTML）に「検索」を押したときだけ、React がこの action を動き出してから呼ぶ（そのときの欄の字で調べる。
+        // 前は動き出すまで欄が押せなかった）。動き出したあとは下の onSubmit が止めるので、呼ばれない
+        action={(fd: FormData) => onSubmitText?.(String(fd.get("q") ?? ""))}
         onSubmit={(e) => {
           e.preventDefault();
           // スマホは調べたらキーボードを閉じる（開いたままだと結果の下半分が隠れる）
@@ -287,7 +293,7 @@ export function HomeScreen({
       >
         <div data-vt-tab="vt-search" className={`${first ? "home-rise" : ""} flex items-center rounded-full transition-[box-shadow] focus-within:shadow-[0_0_0_3px_rgba(255,255,255,0.28)]`} style={{ ...LIGHT_GLASS, height: "max(56px, 3.3em)", fontSize: 17, ...rise(110), viewTransitionName: morph ? VT.search : undefined }}>
           <Search size={22} strokeWidth={1.9} absoluteStrokeWidth color="#fff" className="ml-[20px] shrink-0" />
-          <ScaledInput value={input} onChange={setInput} inputRef={inputRef} size={17} className="ml-[13px] mr-[4px]" label="住所・地番" autoComplete="off" placeholder="住所・地番で検索" onPhoto />
+          <ScaledInput value={input} onChange={setInput} inputRef={inputRef} size={17} className="ml-[13px] mr-[4px]" label="住所・地番" autoComplete="off" placeholder="住所・地番で検索" onPhoto name="q" />
           {loading ? (
             <span className="mr-[16px] flex shrink-0 items-center gap-[6px]" style={{ fontSize: 13 }}>
               <LoaderCircle size={18} strokeWidth={2} absoluteStrokeWidth className="animate-spin" />
