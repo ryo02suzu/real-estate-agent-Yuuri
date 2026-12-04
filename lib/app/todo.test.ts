@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
+import { actionOfIssue, actionRecorded, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
@@ -205,6 +205,39 @@ describe("確認の記録のシートの答えの札（R4）", () => {
       // 丸を外しても、答え（メモ）が残っていれば外さない
       expect(tickChange(kindOnly, recs({ kind: { done: false, note: "42条2項", at } }), "road", "kind", auto, actions)).toBeUndefined();
     });
+  });
+});
+
+describe("記録で済みにする、ほかのやること（D10）", () => {
+  const at = 1;
+  const recs = (items: Record<string, Record<string, { done: boolean; note?: string; at: number }>>) => ({ key: "k", label: "", updatedAt: at, items });
+  const none = { done: new Set<string>(), auto: new Set<string>(), off: new Set<string>() };
+  const actions = [{ id: "road" }, { id: "toshi" }, { id: "morido" }, { id: "hourei" }];
+  const zoning3 = { youto: { done: true, note: "第一種住居地域", at }, ratio: { done: true, note: "60%・200%", at }, koudo: { done: true, note: "指定なし", at } };
+  it("都市計画は 4 つの欄（用途地域・建ぺい率と容積率・高度と防火・地区計画）の答えがそろったら済みにする。1 つ欠けたらしない", () => {
+    const three = recs({ zoning: zoning3 });
+    // 地区計画は調整区域の回答と同じ確認事項に書くので、見出しの付いた答え（mergeNote の形）
+    const four = recs({ zoning: { ...zoning3, chiku: { done: true, note: "地区計画など：なし", at } } });
+    expect(actionRecorded("toshi", three)).toBe(false);
+    expect(actionRecorded("toshi", four)).toBe(true);
+    expect(tickChange(three, four, "zoning", "chiku", none, actions)).toEqual({ id: "toshi", on: true });
+    // 道路は道路種別と幅員だけ（セットバック・接道の長さは要らない）
+    expect(actionRecorded("road", recs({ road: { kind: { done: true, note: "42条2項", at }, width: { done: true, note: "4m", at } } }))).toBe(true);
+    // 書く欄の無いやること（道路台帳など）は記録では済みにならない
+    expect(actionRecorded("road-ledger", four)).toBe(false);
+  });
+  it("盛土・砂防のように同じ確認事項に書く欄は、自分の見出しの答えで見る", () => {
+    const empty = recs({});
+    const morido = recs({ law: { kuiki: { done: true, note: "盛土規制法の区域：区域外", at } } });
+    const both = recs({ law: { kuiki: { done: true, note: "盛土規制法の区域：区域外／砂防・急傾斜地などの区域：区域内", at } } });
+    expect(tickChange(empty, morido, "law", "kuiki", none, actions)).toEqual({ id: "morido", on: true });
+    expect(actionRecorded("hourei", morido)).toBe(false);
+    // 盛土は済み（MICHILU が付けた）なので、砂防の答えを足したら砂防を済みにする
+    expect(tickChange(morido, both, "law", "kuiki", { ...none, done: new Set(["morido"]), auto: new Set(["morido"]) }, actions)).toEqual({ id: "hourei", on: true });
+    // やることが無い物件（砂防の区域が無い）では何もしない
+    expect(tickChange(morido, both, "law", "kuiki", { ...none, done: new Set(["morido"]) }, [{ id: "morido" }])).toBeUndefined();
+    // 盛土の答えを消したら、MICHILU が付けた盛土の済みだけ外す
+    expect(tickChange(both, recs({ law: { kuiki: { done: true, note: "砂防・急傾斜地などの区域：区域内", at } } }), "law", "kuiki", { done: new Set(["morido", "hourei"]), auto: new Set(["morido", "hourei"]), off: new Set<string>() }, actions)).toEqual({ id: "morido", on: false });
   });
 });
 

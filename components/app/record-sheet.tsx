@@ -73,7 +73,7 @@ export function RecordSheet({
   hints?: Record<string, string>;
   /** 次にやること（答えの出典の窓口・済みにするやること） */
   actions?: Action[];
-  /** 次にやることの済んだ印（道路種別と幅員の答えがそろったら「前面道路の種別と幅員を確かめる」を済みにする。R4。lib/app/todo.ts の tickChange） */
+  /** 次にやることの済んだ印（やることの答えがそろったら済みにする。道路は道路種別と幅員。R4・D10。lib/app/todo.ts の tickChange） */
   checklist?: Checklist;
   /** 物件が接する道路の方角（「北側」など。lib/app/todo.ts の roadSides）。2 つ以上なら、道路種別・幅員を方角ごとに書ける（R6） */
   sides?: string[];
@@ -97,7 +97,8 @@ export function RecordSheet({
   const done = item.subs.filter((s) => recs[s.id]?.done).length;
   const roadSides = topic === "road" && (sides?.length ?? 0) >= 2 ? sides : undefined;
   const side = pickedSide !== undefined ? pickedSide : firstSide([recs.kind?.note, recs.width?.note], roadSides ?? []);
-  // 道路種別と幅員の答えがそろったら次にやることを済みにし、答えを全部消したら MICHILU が付けた済みだけを外す（R4。決まりは tickChange）
+  // やることの答えがそろったら（道路は道路種別と幅員）次にやることを済みにし、答えを全部消したら MICHILU が付けた済みだけを外す
+  // （R4・D10。決まりは tickChange）
   const tick = (sub: string, after: PropertyRecords) => {
     const change = checklist && actions ? tickChange(records, after, topic, sub, checklist, actions) : undefined;
     if (!change) return;

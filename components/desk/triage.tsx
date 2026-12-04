@@ -8,7 +8,7 @@ import { useState } from "react";
 import { docText } from "@/lib/app/doc";
 import { todoDoc } from "@/lib/app/report";
 import { TRIAGE_NOTE, type Action, type Issue, type Triage } from "@/lib/app/triage";
-import { RESULT_FIELDS, resultChips } from "@/lib/app/todo";
+import { buildTodo, RESULT_FIELDS, resultChips } from "@/lib/app/todo";
 import { actionMapKind, noteMapOpen } from "@/lib/app/map-visit";
 import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
@@ -20,6 +20,9 @@ export function TriageOverlay({ result, triage, checklist, records, title, onClo
   const warns = triage.issues.filter((i) => i.level === "warn");
   const checks = triage.issues.filter((i) => i.level === "check");
   const left = triage.actions.filter((a) => !checklist.done.has(a.id)).length;
+  // 行き先（法務局・市区町村の窓口・ハザードマップ・県などの担当・水道ガス・現地）ごとにまとめる（スマホの「要注意点と次にやること」と
+  // 同じ lib/app/todo.ts の buildTodo。まとまりの中は、問題につながるやることを先に、次に優先の順。D10）
+  const { groups } = buildTodo(triage, result.municipality.name, result.municipality.pref);
   // 道路種別の図がネットに無い市町村（非公開・区域外・調査中）。やることのリンクの地図は参考の地図として覚える（lib/app/map-visit.ts）
   const coverage = result.municipality.coverage;
   const offline = coverage === "none" || coverage === "outside" || coverage === "unknown";
@@ -86,14 +89,20 @@ export function TriageOverlay({ result, triage, checklist, records, title, onClo
       ) : (
         <p className="hint">ありません。</p>
       )}
-      <p className="desk-datehead mt-4">
-        次にやること（済んだら印を付けると進み具合に反映。{left ? `あと${left}件` : "すべて済み"}）
-      </p>
-      <div className="desk-list">
-        {triage.actions.map((a) => (
-          <ActionRow key={a.id} action={a} done={checklist.done.has(a.id)} onToggle={() => checklist.toggle(a.id)} onRecord={onRecord} pid={pid} offline={offline} />
-        ))}
-      </div>
+      <p className="desk-datehead mt-4">次にやること（{left ? `あと${left}件` : "すべて済み"}）</p>
+      <p className="desk-small mt-0">印は進み具合に入ります。窓口・公式の図で確かめた答えは「確かめた結果を記録」で残すと、調査の状況と書類（重説の下書き・調査メモ）にも入ります。</p>
+      {groups.map((g) => (
+        <div key={g.key} className="mt-2">
+          <p className="desk-small mt-0">
+            <b>{g.title}</b>　{g.sub}　{g.items.filter((it) => checklist.done.has(it.action.id)).length}/{g.items.length}
+          </p>
+          <div className="desk-list">
+            {g.items.map(({ action: a }) => (
+              <ActionRow key={a.id} action={a} done={checklist.done.has(a.id)} onToggle={() => checklist.toggle(a.id)} onRecord={onRecord} pid={pid} offline={offline} recorded={resultChips(a.id, records)} />
+            ))}
+          </div>
+        </div>
+      ))}
       <div className="desk-btnrow mt-4 items-center" role="group" aria-label="確かめた結果を記録する">
         <span className="hint">確かめた結果を記録：</span>
         {(
@@ -127,7 +136,7 @@ function IssueRow({ issue: i }: { issue: Issue }) {
   );
 }
 
-function ActionRow({ action: a, done, onToggle, onRecord, pid, offline }: { action: Action; done: boolean; onToggle: () => void; onRecord: (t: RecordTopic) => void; pid: string; offline: boolean }) {
+function ActionRow({ action: a, done, onToggle, onRecord, pid, offline, recorded }: { action: Action; done: boolean; onToggle: () => void; onRecord: (t: RecordTopic) => void; pid: string; offline: boolean; /** 確かめた結果（記録。スマホの緑の札と同じ字） */ recorded: string[] }) {
   const [open, setOpen] = useState(false);
   const id = `desk-act-${a.id}`;
   // このやることで確かめた結果を書く確認の記録の項目（道路 → 道路。書く欄の無いやることは無し。R4）
@@ -145,6 +154,8 @@ function ActionRow({ action: a, done, onToggle, onRecord, pid, offline }: { acti
           {a.where}
           {a.phone && <> ・ {a.phone}</>}
         </span>
+        {/* 記録した答え（確認済みの記録だけ。D10）。前は記録しても、この画面では何も変わらなかった */}
+        {recorded.length > 0 && <span className="block text-[12.5px] text-[var(--muted)]">記録：{recorded.join("・")}</span>}
         {open && (
           <div className="mt-1.5 space-y-1 text-[12.5px]">
             {a.how && <p className="text-[var(--muted)]">{a.how}</p>}

@@ -342,10 +342,14 @@ export function sourceOnMethod(
 }
 
 /**
- * 確認の記録の項目と、それを確かめる次にやること（R4）。subs の確認事項が全部「答えのある確認済み」になったら、やることを済みにする
- * （前は記録しても次にやることが済みにならず、進み具合が 0 のままだった）。付け外しの決まりは tickChange
+ * 記録で済みの印を MICHILU が付けるのに要る答え（やることごと。R4・D10）。道路は道路種別と幅員だけ（セットバック・接道の長さは
+ * 要らない）、ほかは確かめた結果の欄の全部（盛土・砂防のように同じ確認事項に書く欄は、自分の見出しの所の答え）。前は道路だけで、
+ * 都市計画などを記録しても次にやることが済みにならず、進み具合が 0 のままだった。付け外しの決まりは tickChange
  */
-export const ACTION_OF_TOPIC: Partial<Record<RecordTopic, { action: string; subs: string[] }>> = { road: { action: "road", subs: ["kind", "width"] } };
+export function tickFields(action: string): ResultField[] {
+  const fields = RESULT_FIELDS[action] ?? [];
+  return action === "road" ? fields.filter((f) => f.sub === "kind" || f.sub === "width") : fields;
+}
 
 /** 確認事項（topic・sub）に答えを書く欄と、そのやること（盛土・砂防のように 2 つ以上のやることが書く確認事項は全部） */
 export function fieldsOf(topic: RecordTopic, sub: string): { action: string; field: ResultField }[] {
@@ -371,19 +375,33 @@ export function answerPatch(
   return { done: true, method, source: prev?.source || sourceFor(method, { action: o.action, where: o.where, visits: o.visits, city: o.city }), note };
 }
 
-type Sub = { done?: boolean; note?: string } | undefined;
-/** 答えのある確認事項（メモに答え。札・数字・自由に書いた字） */
-const hasAnswer = (r: Sub) => !!r?.note?.trim();
-/** 答えのある確認済み */
-const answered = (r: Sub) => !!r?.done && hasAnswer(r);
+/** 欄の答え（記録のメモから。盛土・砂防のように同じ確認事項に書く欄は、自分の見出しの所） */
+const fieldAnswer = (recs: PropertyRecords, f: ResultField) => {
+  const r = recs.items[f.topic]?.[f.sub];
+  return { done: !!r?.done, value: fieldValue(r?.note, f).trim() };
+};
+/** 答えのある欄（メモに答え。札・数字・自由に書いた字） */
+const hasAnswer = (recs: PropertyRecords, f: ResultField) => !!fieldAnswer(recs, f).value;
+/** 答えのある確認済みの欄 */
+const answered = (recs: PropertyRecords, f: ResultField) => {
+  const a = fieldAnswer(recs, f);
+  return a.done && !!a.value;
+};
+
+/** やることの答えがそろったか（tickFields の欄が全部「答えのある確認済み」。書く欄の無いやることは false） */
+export function actionRecorded(action: string, records: PropertyRecords): boolean {
+  const fields = tickFields(action);
+  return fields.length > 0 && fields.every((f) => answered(records, f));
+}
 
 /**
- * 確認の記録を 1 つ書いた・消したあと、次にやることの済みの印をどう変えるか（R4。無ければ undefined）。before・after は書く前と後の記録。
- * - 済みにする：書いた確認事項で、項目の確認事項（道路種別・幅員）が全部「答えのある確認済み」になったとき（書く前はそろっていなかった）。
- *   答えの無い丸を付けただけ・答えのそろったあとのメモの書き足しでは付けない。人が済みを外したあと（off）は、書いた確認事項の答えが
+ * 確認の記録を 1 つ書いた・消したあと、次にやることの済みの印をどう変えるか（R4・D10。無ければ undefined）。before・after は書く前と後の記録。
+ * 書いた確認事項（topic・sub）を答えに使うやること（tickFields）ごとに見る：
+ * - 済みにする：やることの答えが全部「答えのある確認済み」になったとき（書く前はそろっていなかった）。
+ *   答えの無い丸を付けただけ・答えのそろったあとのメモの書き足しでは付けない。人が済みを外したあと（off）は、書いた欄の答えが
  *   空から入ったときだけ付け直す
- * - 済みを外す：答えを全部消したとき（道路種別も幅員も答えが無くなった）。MICHILU が付けた済み（auto）だけで、人が付けた済みは外さない
- * 前は答えの無い丸だけで済みにし、人が外したあともメモを 1 字書くと付け直し、記録を消しても済みのままだった
+ * - 済みを外す：やることの答えを全部消したとき。MICHILU が付けた済み（auto）だけで、人が付けた済みは外さない
+ * 前は答えの無い丸だけで済みにし、人が外したあともメモを 1 字書くと付け直し、記録を消しても済みのままだった。道路だけを見ていた
  */
 export function tickChange(
   before: PropertyRecords,
@@ -393,16 +411,17 @@ export function tickChange(
   list: { done: ReadonlySet<string>; auto: ReadonlySet<string>; off: ReadonlySet<string> },
   actions: readonly { id: string }[],
 ): { id: string; on: boolean } | undefined {
-  const link = ACTION_OF_TOPIC[topic];
-  if (!link || !link.subs.includes(sub) || !actions.some((a) => a.id === link.action)) return undefined;
-  const b = before.items[topic] ?? {};
-  const a = after.items[topic] ?? {};
-  if (!list.done.has(link.action)) {
-    const all = (x: Record<string, Sub>) => link.subs.every((s) => answered(x[s]));
-    if (all(b) || !all(a)) return undefined;
-    if (list.off.has(link.action) && hasAnswer(b[sub])) return undefined;
-    return { id: link.action, on: true };
+  for (const { action } of fieldsOf(topic, sub)) {
+    const fields = tickFields(action);
+    const written = fields.filter((f) => f.topic === topic && f.sub === sub);
+    if (!written.length || !actions.some((a) => a.id === action)) continue;
+    if (!list.done.has(action)) {
+      if (actionRecorded(action, before) || !actionRecorded(action, after)) continue;
+      if (list.off.has(action) && written.some((f) => hasAnswer(before, f))) continue;
+      return { id: action, on: true };
+    }
+    if (!list.auto.has(action)) continue;
+    if (fields.some((f) => hasAnswer(before, f)) && !fields.some((f) => hasAnswer(after, f))) return { id: action, on: false };
   }
-  if (!list.auto.has(link.action)) return undefined;
-  return link.subs.some((s) => hasAnswer(b[s])) && !link.subs.some((s) => hasAnswer(a[s])) ? { id: link.action, on: false } : undefined;
+  return undefined;
 }
