@@ -211,6 +211,43 @@ export function sideValue(note: string | undefined, side: string | null): string
   return parts.some((x) => SIDE_HEAD.test(x)) ? (parts.find((x) => !SIDE_HEAD.test(x)) ?? "") : (note ?? "");
 }
 
+/** 方角ごとに書ける確認事項（道路種別・幅員。記録のシートの「どの道路か」と同じ 2 つ） */
+const sided = (f: Pick<ResultField, "topic" | "sub">) => f.topic === "road" && (f.sub === "kind" || f.sub === "width");
+
+/**
+ * 次にやることのシートの「確かめた結果」の欄の今の値。この欄は方角を選ばないので、道路種別・幅員は 1本だけの答え（方角ごとの答えは
+ * 欄に入れず、記録のシートと同じく rowSides で別に見せる）。前はメモ全体（「北側 42条1項1号／東側 42条2項」）が欄に入り、札を押して
+ * 「記録を直す」と方角ごとの答えが黙って消え、幅員の「東側 4m」だけが残って書き方が混ざっていた
+ */
+export function rowValue(note: string | undefined, f: ResultField): string {
+  return sided(f) ? sideValue(note, null) : fieldValue(note, f);
+}
+
+/** 次にやることのシートの欄の、方角ごとの答え（道路種別・幅員だけ。無ければ空） */
+export const rowSides = (note: string | undefined, f: ResultField): string[] => (sided(f) ? sideConflict(note, null) : []);
+
+/**
+ * 次にやることのシートで欄の値 value を書いたあとのメモ。値が今のままならメモもそのまま（方角ごとの答えは残る）。道路種別・幅員は
+ * 1本だけの答えとして書く（sideNote）ので方角ごとの答えは消える：書く前に rowConflict で聞く
+ */
+export function rowNote(note: string | undefined, f: ResultField, value: string): string | undefined {
+  const v = value.trim();
+  if (v === rowValue(note, f)) return note;
+  return sided(f) ? sideNote(note, null, v) : mergeNote(note, f, v);
+}
+
+/** 次にやることのシートで value を書くと消える、方角ごとの答え（記録のシートの sideConflict と同じ決まり。書く前に聞く）。無ければ空 */
+export function rowConflict(note: string | undefined, f: ResultField, value: string): string[] {
+  const v = value.trim();
+  return v && v !== rowValue(note, f) ? rowSides(note, f) : [];
+}
+
+/** 方角ごとの答えを消して書く前に聞く文（記録のシートと同じ言い方。欄が 2 つあるので欄の名前を付ける） */
+export function rowConflictText(asks: readonly { f: ResultField; value: string; drop: readonly string[] }[]): string {
+  const drop = asks.flatMap((a) => a.drop).join("／");
+  return `${asks.map((a) => a.f.label).join("・")}の方角ごとの答え（${drop}）を消して、1本だけの答え${asks.map((a) => `「${a.value}」`).join("")}にしますか？`;
+}
+
 /** 書いた値に単位を足す（数字だけ書いたとき：「4.5」→「4.5m」） */
 export function withUnit(f: ResultField, value: string): string {
   const v = value.trim().normalize("NFKC");

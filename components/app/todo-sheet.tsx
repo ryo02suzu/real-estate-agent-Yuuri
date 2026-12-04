@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { buildTodo, defaultMethod, fieldValue, mergeNote, RESULT_FIELDS, resultChips, sourceOnMethod, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
+import { buildTodo, defaultMethod, fieldValue, RESULT_FIELDS, resultChips, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sourceOnMethod, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
 import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
 import { docText } from "@/lib/app/doc";
 import { todoDoc } from "@/lib/app/report";
@@ -663,7 +663,8 @@ function ResultEditor({
 }) {
   const fields = RESULT_FIELDS[a.id] ?? [];
   const rec = (f: ResultField) => records.items[f.topic]?.[f.sub];
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [keyOf(f), fieldValue(rec(f)?.note, f)])));
+  // 道路種別・幅員の欄は 1本だけの答え（方角ごとの答えは欄の上に見せる。lib/app/todo.ts の rowValue）
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [keyOf(f), rowValue(rec(f)?.note, f)])));
   const [free, setFree] = useState<Record<string, boolean>>({});
   // 方法は黙って決めない（R5）：選んだもの・前に選んだもの → 現地 → この物件の道路の地図・ハザードマップを開いたときの道路・ハザードは
   // 公式サイト → 選ばない。初めの値は開いた地図で変わる（行を開いたまま上のリンクで地図を開いて戻っても、公式サイトになる）
@@ -671,13 +672,24 @@ function ResultEditor({
   const [chosen, setMethod] = useState<Method | undefined>(() => fields.map(rec).find((r) => r?.method)?.method);
   const method = chosen ?? defaultMethod(a.id, visits);
   const [state, setState] = useState<"idle" | "saved" | "fail">("idle");
-  const any = fields.some((f) => (vals[keyOf(f)] ?? "").trim());
+  // 書くと消える方角ごとの答え（道路種別・幅員）があるときに、書く前に聞いている欄
+  const [ask, setAsk] = useState<{ f: ResultField; value: string; drop: string[] }[] | null>(null);
+  const any = fields.some((f) => (vals[keyOf(f)] ?? "").trim() || rowSides(rec(f)?.note, f).length);
   const set = (f: ResultField, v: string) => {
     setVals((cur) => ({ ...cur, [keyOf(f)]: v }));
+    setAsk(null);
     if (state !== "idle") setState("idle");
   };
 
+  // 1本だけの答えを書くと方角ごとの答えが消えるときは、記録のシートと同じく先に聞く（前は黙って消えた）
   const save = () => {
+    const drops = fields.map((f) => ({ f, value: withUnit(f, vals[keyOf(f)] ?? "") })).map((x) => ({ ...x, drop: rowConflict(rec(x.f)?.note, x.f, x.value) }));
+    if (drops.some((x) => x.drop.length)) setAsk(drops.filter((x) => x.drop.length));
+    else record();
+  };
+
+  const record = () => {
+    setAsk(null);
     let cur = records;
     let ok = true;
     let wrote = 0;
@@ -685,7 +697,7 @@ function ResultEditor({
       const v = withUnit(f, vals[keyOf(f)] ?? "");
       const prev = cur.items[f.topic]?.[f.sub];
       if (!v && !fieldValue(prev?.note, f)) continue;
-      const note = mergeNote(prev?.note, f, v);
+      const note = rowNote(prev?.note, f, v);
       const r = writeRecord(pid, label, f.topic, f.sub, {
         done: v ? true : !!prev?.done && !!note,
         method,
@@ -735,9 +747,12 @@ function ResultEditor({
         const custom = !!v && v !== hint && !f.chips.includes(v);
         const input = !f.chips.length || !!f.unit || free[k] || custom;
         const numeric = !v || /^[\d.．０-９]+$/.test(v);
+        const sides = rowSides(rec(f)?.note, f);
         return (
           <div key={k} className="mt-3">
             <p className="text-[12.5px] font-semibold text-[#41506a]">{f.label}</p>
+            {/* 方角ごとの答え（記録のシートで書いたもの）は欄に入れず、見せておく */}
+            {sides.length > 0 && <p className="mt-0.5 text-[11.5px] leading-[1.55] text-muted">方角ごとの答え：{sides.join("／")}</p>}
             {(hint || f.chips.length > 0) && (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {hint && (
@@ -784,7 +799,20 @@ function ResultEditor({
           </Answer>
         ))}
       </div>
-      {button && (
+      {ask && (
+        <div className="mt-3.5 rounded-xl bg-[#fff1d6] px-3 py-2 text-[12px] leading-[1.6] text-[#8a4f3a]">
+          <p>{rowConflictText(ask)}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <Answer on={false} onClick={record}>
+              消して書く
+            </Answer>
+            <Answer on={false} onClick={() => setAsk(null)}>
+              やめる
+            </Answer>
+          </div>
+        </div>
+      )}
+      {button && !ask && (
         <button
           onClick={save}
           className={`press mt-3.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-[14px] text-[15px] font-bold text-white transition-colors duration-200 ${state === "saved" ? "td-saved" : ""}`}

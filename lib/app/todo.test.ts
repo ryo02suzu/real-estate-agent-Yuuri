@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
+import { actionOfIssue, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
@@ -311,5 +311,50 @@ describe("道路が 2 本以上のときの方角ごとの答え（R6）", () =>
   it("方角を選んで札を押すと「北側 3.6m」のように書く（単位も）", () => {
     const width = RESULT_FIELDS.road.find((f) => f.sub === "width")!;
     expect(answerPatch({ note: "北側 6m" }, width, "3.6", { action: "road", side: "東側" }).note).toBe("北側 6m／東側 3.6m");
+  });
+});
+
+describe("次にやることのシートの「確かめた結果」と方角ごとの答え（確かめ直し 4 の A）", () => {
+  const kind = RESULT_FIELDS.road.find((f) => f.sub === "kind")!;
+  const width = RESULT_FIELDS.road.find((f) => f.sub === "width")!;
+  const setback = RESULT_FIELDS.road.find((f) => f.sub === "setback")!;
+  const sided = "北側 42条1項1号／東側 42条2項";
+
+  it("道路種別・幅員の欄は 1本だけの答え。方角ごとの答えは欄に入れず、別に見せる", () => {
+    expect(rowValue(sided, kind)).toBe("");
+    expect(rowSides(sided, kind)).toEqual(["北側 42条1項1号", "東側 42条2項"]);
+    expect(rowValue("東側 4m", width)).toBe("");
+    expect(rowSides("東側 4m", width)).toEqual(["東側 4m"]);
+    expect(rowValue("42条2項", kind)).toBe("42条2項");
+    expect(rowSides("42条2項", kind)).toEqual([]);
+    // ほかの欄は今までどおり（方角を見ない）
+    expect(rowValue("北側 要", setback)).toBe("北側 要");
+    expect(rowSides("北側 要", setback)).toEqual([]);
+  });
+
+  it("書くと方角ごとの答えが消えるときは、消える答えが分かる（書く前に聞く）。値が今のままならメモもそのまま", () => {
+    expect(rowConflict(sided, kind, "42条2項")).toEqual(["北側 42条1項1号", "東側 42条2項"]);
+    expect(rowNote(sided, kind, "42条2項")).toBe("42条2項");
+    // 欄が空のまま（方角ごとの答えだけ）なら何も消えない
+    expect(rowConflict(sided, kind, "")).toEqual([]);
+    expect(rowNote(sided, kind, "")).toBe(sided);
+    expect(rowNote("東側 4m", width, "")).toBe("東側 4m");
+    // 前に混ざって残っていた 1本だけの答えと同じ値なら、書き直さない（方角ごとの答えは残る）
+    expect(rowConflict("42条2項／北側 4m", kind, "42条2項")).toEqual([]);
+    expect(rowNote("42条2項／北側 4m", kind, "42条2項")).toBe("42条2項／北側 4m");
+    // 方角ごとの答えが無ければ聞かない。1本だけの答えを消すと、その答えだけ消える
+    expect(rowConflict("42条2項", kind, "43条2項")).toEqual([]);
+    expect(rowNote("42条2項", kind, "43条2項")).toBe("43条2項");
+    expect(rowNote("42条2項／北側 4m", kind, "")).toBe("北側 4m");
+    expect(rowNote(undefined, kind, "42条2項")).toBe("42条2項");
+  });
+
+  it("聞く文は記録のシートと同じ言い方で、欄の名前を付ける", () => {
+    expect(rowConflictText([{ f: kind, value: "42条2項", drop: ["北側 42条1項1号", "東側 42条2項"] }])).toBe(
+      "道路種別の方角ごとの答え（北側 42条1項1号／東側 42条2項）を消して、1本だけの答え「42条2項」にしますか？",
+    );
+    expect(rowConflictText([{ f: kind, value: "42条2項", drop: ["北側 42条1項1号"] }, { f: width, value: "4m", drop: ["東側 4m"] }])).toBe(
+      "道路種別・幅員の方角ごとの答え（北側 42条1項1号／東側 4m）を消して、1本だけの答え「42条2項」「4m」にしますか？",
+    );
   });
 });
