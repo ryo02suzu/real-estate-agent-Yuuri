@@ -4,7 +4,7 @@
 // 地番（住所で調べたときは住所）の大きな見出しと、住所（押すとコピー）・面積・推定の位置の札。上から順にふわっと浮き上がる。
 // その下のシートの6つのタブの切り替え（概要・道路・法令・ハザード・周辺・相場。お気に入りの並べ方と同じ、すりガラスに白い札が滑る形）と、
 // 場所の注意（番地まで一致しないなど）。押せる所は iPhone と同じ 36〜44pt
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Info, Share2, SpellCheck, TriangleAlert } from "lucide-react";
+import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Info, Share2, SpellCheck, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode, type RefObject } from "react";
 import { changedMarks } from "@/lib/roadmap";
 import { HIT, LIGHT_GLASS, SHADOW } from "./home";
@@ -80,6 +80,8 @@ export function PropertyHero({
   favorite,
   onFavorite,
   onShare,
+  photos,
+  onPhotos,
   named,
   topRef,
   textRef,
@@ -106,6 +108,9 @@ export function PropertyHero({
   favorite: boolean;
   onFavorite: () => void;
   onShare: () => void;
+  /** 現地の写真の枚数と、その画面を開く（MF-15。無ければボタンを出さない） */
+  photos?: number;
+  onPhotos?: () => void;
   named: boolean;
   topRef: RefObject<HTMLDivElement | null>;
   textRef: RefObject<HTMLDivElement | null>;
@@ -117,6 +122,12 @@ export function PropertyHero({
           <ChevronLeft size={24} strokeWidth={2} absoluteStrokeWidth color="#fff" />
         </Round>
         <span className="flex-1" />
+        {/* 現地の写真（撮る・選ぶ・見る）。枚数は数の印の形が無いので、読み上げの名前にだけ入れる（画面の中の「3/12枚」でも分かる） */}
+        {onPhotos && (
+          <Round onClick={onPhotos} label={photos ? `現地の写真（${photos}枚）` : "現地の写真"}>
+            <Camera size={20} strokeWidth={1.9} absoluteStrokeWidth color="#fff" />
+          </Round>
+        )}
         <Round onClick={onFavorite} label={favorite ? "お気に入りから外す" : "お気に入りに保存"} pressed={favorite}>
           <FavStar on={favorite} size={21} off="#fff" />
         </Round>

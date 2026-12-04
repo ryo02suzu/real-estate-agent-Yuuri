@@ -166,7 +166,7 @@ import { TodoSheet } from "./todo-sheet";
 import { setLandingSource } from "./flight-handoff";
 import { SenderInline, SenderSheet } from "./sender-editor";
 import { TemplatesSheet } from "./template-editor";
-import { useSitePhotos } from "./site-photos";
+import { SitePhotosSheet, useSitePhotos } from "./site-photos";
 import { Expand } from "./research";
 import { SKY_EVENT, skyTop, useShrink, useSkyClock } from "./sky";
 import { FavStar } from "./star";
@@ -1862,6 +1862,8 @@ function PropertyView({
   const sender = useSender();
   // 現地の写真メモ（端末の中だけ。撮影場所などの情報は消して保存。調査メモに入れる）
   const photos = useSitePhotos(pid);
+  // 物件の画面の上のカメラから開く「現地の写真」（MF-15）
+  const [photosOpen, setPhotosOpen] = useState(false);
   // 読み込めたデータ（文面・下書き・地番の一覧の入力）。共有の文の先頭に、要注意点と次にやること（済んだ印も）を入れる。
   // レポートで外した項目は抜く（地番の一覧は外した項目に関係なく全部）
   const loadedData = loaded({ ...data, landPrice: data.landPrice5 });
@@ -2743,6 +2745,8 @@ function PropertyView({
           favorite={favorite}
           onFavorite={onFavorite}
           onShare={shareFirst}
+          photos={photos.items.length}
+          onPhotos={() => setPhotosOpen(true)}
           named={named}
           topRef={topRef}
           textRef={textRef}
@@ -3008,6 +3012,7 @@ function PropertyView({
         photos={photos}
         focus={todoFocus ?? undefined}
       />
+      <SitePhotosSheet open={photosOpen} onClose={() => setPhotosOpen(false)} photos={photos} />
       {/* 役所の照会文：建築の担当課（分かっていれば窓口の名前）宛ての、日付・差出人・記・回答欄つきの依頼文（FAX は A4 で印刷）。
           物件の筆の地番が分かっていれば入れる。「送る」で、利用者のメール・FAX・電話のアプリを開く（自動では送らない） */}
       <InquirySheet

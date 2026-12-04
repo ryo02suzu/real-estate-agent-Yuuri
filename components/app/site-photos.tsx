@@ -4,12 +4,13 @@
 // 現地の写真メモ（要注意点と次にやることの「現地で確かめる」の中）。撮る・選ぶ → 描き直して端末に保存（撮影場所などの情報は消える。
 // lib/site-photos.ts）→ 並べる・大きく見る（左右になぞって送る）・消す。調査メモの印刷にも入る。送信・書き出しはしない
 import { Camera, ChevronLeft, ChevronRight, ImagePlus, LoaderCircle, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { addPhoto, listPhotos, MAX_PHOTOS, reencode, removePhoto } from "@/lib/site-photos";
 import { NAVY } from "./ui";
 import { composing } from "@/lib/app/ime";
 import { useBackLayer } from "./back-layer";
+import { Sheet } from "../sheet";
 
 export type PhotoItem = { id: string; url: string; at: number };
 export type SitePhotosState = { items: PhotoItem[]; busy: boolean; error: string | null; add: (files: FileList | File[]) => Promise<void>; remove: (id: string) => Promise<void> };
@@ -71,6 +72,28 @@ export function useSitePhotos(pid: string): SitePhotosState {
     }
   };
   return { items, busy, error, add, remove };
+}
+
+const noop = () => () => {};
+
+/**
+ * 物件の画面の上のカメラのボタンから開く「現地の写真」（MF-15）。中身は「現地で確かめる」の中と同じ写真の欄。前は概要の下の
+ * 「すべての注意と次にやること」→ シートの下の「現地で確かめる」を開いてからでないと、現地で写真を撮れなかった。
+ * document.body に出す（次にやることのシートと同じ。見た目は body の .theme-navy に従う）
+ */
+export function SitePhotosSheet({ open, onClose, photos }: { open: boolean; onClose: () => void; photos: SitePhotosState }) {
+  const client = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+  if (!client) return null;
+  return createPortal(
+    <Sheet title="現地の写真" open={open} onClose={onClose}>
+      <SitePhotos photos={photos} />
+    </Sheet>,
+    document.body,
+  );
 }
 
 /** 「現地で確かめる」の中の写真の欄 */
