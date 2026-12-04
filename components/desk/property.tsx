@@ -41,6 +41,7 @@ import { loadTown } from "../app/property-scene";
 import { RecordSheet } from "../app/record-sheet";
 import { dataHints, roadSides } from "@/lib/app/todo";
 import { dropDeskSheet, loadDeskPlace, saveDeskPlace } from "@/lib/app/desk-resume";
+import { dropResumeRecordSheet } from "@/lib/resume";
 import { useSender } from "@/lib/sender";
 import { useAutoRetry } from "@/lib/app/reload";
 import { useLoadAnnouncer } from "@/lib/app/announce";
@@ -164,6 +165,9 @@ function lotParcelOf(data: ReturnType<typeof useProperty>) {
   const p = data.parcels;
   return p.status === "ok" && isLotChiban(p.parcel.chibanRaw) && pointOffLot(p) === undefined ? p.parcel : undefined;
 }
+
+/** 出ているカルテの物件（物件の鍵ごとの数。閉じたのか、すぐ出し直したのかを見分ける） */
+const openDesk = new Map<string, number>();
 
 export function DeskProperty(props: Props) {
   const { query, result, mode, section, setSection, overlay, setOverlay, docKind, setDocKind, layers3d, stageSlot, centerEl, creditSlot, toast } = props;
@@ -383,7 +387,19 @@ export function DeskProperty(props: Props) {
     return () => document.removeEventListener("visibilitychange", hidden);
   }, [pid, section, recordTopic]);
   // 物件を閉じたら（戻る・ほかの物件）、残した記録のシートを消す（調べ直したときにひとりでに開かないように。読み込み直しでは消えない）
-  useEffect(() => () => dropDeskSheet(pid), [pid]);
+  // スマホの画面で開いていたシート（iPad を縦にして開き、横にして PC の画面になったもの。MF-11）も、PC の幅のまま閉じたら消す
+  // （前は残っていて、縦に戻して同じ物件を開くと、閉じたはずのレポートがひとりでに開いた。縦に戻して閉じたときは消さない）。
+  // 同じ物件がすぐ出し直されたとき（開発中の二重の出し入れなど）は閉じたのではないので、少し待って、出ていなければ消す
+  useEffect(() => {
+    openDesk.set(pid, (openDesk.get(pid) ?? 0) + 1);
+    return () => {
+      dropDeskSheet(pid);
+      openDesk.set(pid, (openDesk.get(pid) ?? 1) - 1);
+      window.setTimeout(() => {
+        if (!openDesk.get(pid) && matchMedia("(min-width: 1024px)").matches) dropResumeRecordSheet(pid);
+      }, 0);
+    };
+  }, [pid]);
   const doneN = data.triage.actions.length - left;
 
   // 書類で案内図（地理院の地図）を開いている間は、Google の 3D を隠す
