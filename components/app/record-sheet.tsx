@@ -99,12 +99,13 @@ export function RecordSheet({
   const side = pickedSide !== undefined ? pickedSide : firstSide([recs.kind?.note, recs.width?.note], roadSides ?? []);
   // やることの答えがそろったら（道路は道路種別と幅員）次にやることを済みにし、答えを全部消したら MICHILU が付けた済みだけを外す
   // （R4・D10。決まりは tickChange）
+  // 記録ごと消すと 2 つのやることの答えが消えることがある（盛土・砂防）ので、変わるやることを全部付け外す（確かめ直し 6 の 3）
   const tick = (sub: string, after: PropertyRecords) => {
-    const change = checklist && actions ? tickChange(records, after, topic, sub, checklist, actions) : undefined;
-    if (!change) return;
-    checklist!.mark(change.id, change.on);
-    const title = actions!.find((a) => a.id === change.id)?.title;
-    if (title) setTicked({ title, on: change.on });
+    const changes = checklist && actions ? tickChange(records, after, topic, sub, checklist, actions) : [];
+    if (!changes.length) return;
+    for (const c of changes) checklist!.mark(c.id, c.on);
+    const titles = changes.map((c) => actions!.find((a) => a.id === c.id)?.title).filter((t): t is string => !!t);
+    if (titles.length) setTicked({ title: titles.join("」「"), on: changes[0].on });
   };
   const write = (sub: string, patch: Partial<Omit<SubRecord, "at">>) => {
     const cur = recs[sub];

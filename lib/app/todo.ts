@@ -401,7 +401,9 @@ export function actionRecorded(action: string, records: PropertyRecords): boolea
  *   答えの無い丸を付けただけ・答えのそろったあとのメモの書き足しでは付けない。人が済みを外したあと（off）は、書いた欄の答えが
  *   空から入ったときだけ付け直す
  * - 済みを外す：やることの答えを全部消したとき。MICHILU が付けた済み（auto）だけで、人が付けた済みは外さない
- * 前は答えの無い丸だけで済みにし、人が外したあともメモを 1 字書くと付け直し、記録を消しても済みのままだった。道路だけを見ていた
+ * 前は答えの無い丸だけで済みにし、人が外したあともメモを 1 字書くと付け直し、記録を消しても済みのままだった。道路だけを見ていた。
+ * 1 つの確認事項を 2 つのやることで使う欄（盛土・砂防は law.kuiki）を記録ごと消すと、両方の答えが消えるので、変わるやることを全部返す
+ * （前は最初の 1 つだけ返し、盛土の済みだけ外れて砂防は答えが無いのに済みのままだった。確かめ直し 6 の 3）。無ければ空
  */
 export function tickChange(
   before: PropertyRecords,
@@ -410,20 +412,22 @@ export function tickChange(
   sub: string,
   list: { done: ReadonlySet<string>; auto: ReadonlySet<string>; off: ReadonlySet<string> },
   actions: readonly { id: string }[],
-): { id: string; on: boolean } | undefined {
+): { id: string; on: boolean }[] {
+  const out: { id: string; on: boolean }[] = [];
   for (const { action } of fieldsOf(topic, sub)) {
     const fields = tickFields(action);
     const written = fields.filter((f) => f.topic === topic && f.sub === sub);
-    if (!written.length || !actions.some((a) => a.id === action)) continue;
+    if (!written.length || !actions.some((a) => a.id === action) || out.some((c) => c.id === action)) continue;
     if (!list.done.has(action)) {
       if (actionRecorded(action, before) || !actionRecorded(action, after)) continue;
       if (list.off.has(action) && written.some((f) => hasAnswer(before, f))) continue;
-      return { id: action, on: true };
+      out.push({ id: action, on: true });
+      continue;
     }
     if (!list.auto.has(action)) continue;
-    if (fields.some((f) => hasAnswer(before, f)) && !fields.some((f) => hasAnswer(after, f))) return { id: action, on: false };
+    if (fields.some((f) => hasAnswer(before, f)) && !fields.some((f) => hasAnswer(after, f))) out.push({ id: action, on: false });
   }
-  return undefined;
+  return out;
 }
 
 /** 調査メモの 2 枚目「窓口での確認メモ」の窓口ごとの欄（D21） */

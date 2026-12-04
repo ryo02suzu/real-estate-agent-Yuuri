@@ -168,42 +168,42 @@ describe("確認の記録のシートの答えの札（R4）", () => {
     const both = recs({ kind: { done: true, note: "42条2項", at }, width: { done: true, note: "4m", at } });
 
     it("道路種別と幅員の答えがそろったときに済みにする（そろったのが書く前なら何もしない。やることが無い物件・ほかの項目も何もしない）", () => {
-      expect(tickChange(kindOnly, both, "road", "width", none, actions)).toEqual({ id: "road", on: true });
-      expect(tickChange(both, both, "road", "width", none, actions)).toBeUndefined();
-      expect(tickChange(kindOnly, both, "road", "width", none, [{ id: "touki" }])).toBeUndefined();
-      expect(tickChange(kindOnly, both, "zoning", "width", none, actions)).toBeUndefined();
-      expect(tickChange(kindOnly, both, "road", "setback", none, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, both, "road", "width", none, actions)).toEqual([{ id: "road", on: true }]);
+      expect(tickChange(both, both, "road", "width", none, actions)).toEqual([]);
+      expect(tickChange(kindOnly, both, "road", "width", none, [{ id: "touki" }])).toEqual([]);
+      expect(tickChange(kindOnly, both, "zoning", "width", none, actions)).toEqual([]);
+      expect(tickChange(kindOnly, both, "road", "setback", none, actions)).toEqual([]);
       // 済みなら何もしない
-      expect(tickChange(kindOnly, both, "road", "width", { ...none, done: new Set(["road"]) }, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, both, "road", "width", { ...none, done: new Set(["road"]) }, actions)).toEqual([]);
     });
 
     it("答えの無い丸だけでは済みにしない（前は幅員の丸を押しただけで済みになった）", () => {
       const circle = recs({ kind: { done: true, note: "42条2項", at }, width: { done: true, at } });
-      expect(tickChange(kindOnly, circle, "road", "width", none, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, circle, "road", "width", none, actions)).toEqual([]);
       // メモに先に書いてから丸を付けたとき（人が外していなければ）は済みにする
       const memo = recs({ kind: { done: true, note: "42条2項", at }, width: { done: false, note: "3.6m", at } });
-      expect(tickChange(memo, both, "road", "width", none, actions)).toEqual({ id: "road", on: true });
+      expect(tickChange(memo, both, "road", "width", none, actions)).toEqual([{ id: "road", on: true }]);
     });
 
     it("人が済みを外したあとは、答えが空から入ったときだけ付け直す（メモを書き足す・丸を付け直すだけでは付けない）", () => {
       const off = { ...none, off: new Set(["road"]) };
       // 前は外したあと、メモを 1 字書くと付け直していた
-      expect(tickChange(both, recs({ kind: { done: true, note: "42条2項。", at }, width: { done: true, note: "4m", at } }), "road", "kind", off, actions)).toBeUndefined();
+      expect(tickChange(both, recs({ kind: { done: true, note: "42条2項。", at }, width: { done: true, note: "4m", at } }), "road", "kind", off, actions)).toEqual([]);
       const unticked = recs({ kind: { done: false, note: "42条2項", at }, width: { done: true, note: "4m", at } });
-      expect(tickChange(unticked, both, "road", "kind", off, actions)).toBeUndefined();
+      expect(tickChange(unticked, both, "road", "kind", off, actions)).toEqual([]);
       // 答えを消してから入れ直した（空 → 答え）ときは付け直す
-      expect(tickChange(recs({ width: { done: true, note: "4m", at } }), both, "road", "kind", off, actions)).toEqual({ id: "road", on: true });
+      expect(tickChange(recs({ width: { done: true, note: "4m", at } }), both, "road", "kind", off, actions)).toEqual([{ id: "road", on: true }]);
     });
 
     it("答えを全部消したら、MICHILU が付けた済みだけを外す（人が付けた済みは外さない。答えが 1 つ残るうちは外さない）", () => {
       const auto = { done: new Set(["road"]), auto: new Set(["road"]), off: new Set<string>() };
       const hand = { done: new Set(["road"]), auto: new Set<string>(), off: new Set<string>() };
       const gone = recs({});
-      expect(tickChange(kindOnly, gone, "road", "kind", auto, actions)).toEqual({ id: "road", on: false });
-      expect(tickChange(both, kindOnly, "road", "width", auto, actions)).toBeUndefined();
-      expect(tickChange(kindOnly, gone, "road", "kind", hand, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, gone, "road", "kind", auto, actions)).toEqual([{ id: "road", on: false }]);
+      expect(tickChange(both, kindOnly, "road", "width", auto, actions)).toEqual([]);
+      expect(tickChange(kindOnly, gone, "road", "kind", hand, actions)).toEqual([]);
       // 丸を外しても、答え（メモ）が残っていれば外さない
-      expect(tickChange(kindOnly, recs({ kind: { done: false, note: "42条2項", at } }), "road", "kind", auto, actions)).toBeUndefined();
+      expect(tickChange(kindOnly, recs({ kind: { done: false, note: "42条2項", at } }), "road", "kind", auto, actions)).toEqual([]);
     });
   });
 });
@@ -244,7 +244,7 @@ describe("記録で済みにする、ほかのやること（D10）", () => {
     const four = recs({ zoning: { ...zoning3, chiku: { done: true, note: "地区計画など：なし", at } } });
     expect(actionRecorded("toshi", three)).toBe(false);
     expect(actionRecorded("toshi", four)).toBe(true);
-    expect(tickChange(three, four, "zoning", "chiku", none, actions)).toEqual({ id: "toshi", on: true });
+    expect(tickChange(three, four, "zoning", "chiku", none, actions)).toEqual([{ id: "toshi", on: true }]);
     // 道路は道路種別と幅員だけ（セットバック・接道の長さは要らない）
     expect(actionRecorded("road", recs({ road: { kind: { done: true, note: "42条2項", at }, width: { done: true, note: "4m", at } } }))).toBe(true);
     // 書く欄の無いやること（道路台帳など）は記録では済みにならない
@@ -254,14 +254,22 @@ describe("記録で済みにする、ほかのやること（D10）", () => {
     const empty = recs({});
     const morido = recs({ law: { kuiki: { done: true, note: "盛土規制法の区域：区域外", at } } });
     const both = recs({ law: { kuiki: { done: true, note: "盛土規制法の区域：区域外／砂防・急傾斜地などの区域：区域内", at } } });
-    expect(tickChange(empty, morido, "law", "kuiki", none, actions)).toEqual({ id: "morido", on: true });
+    expect(tickChange(empty, morido, "law", "kuiki", none, actions)).toEqual([{ id: "morido", on: true }]);
     expect(actionRecorded("hourei", morido)).toBe(false);
     // 盛土は済み（MICHILU が付けた）なので、砂防の答えを足したら砂防を済みにする
-    expect(tickChange(morido, both, "law", "kuiki", { ...none, done: new Set(["morido"]), auto: new Set(["morido"]) }, actions)).toEqual({ id: "hourei", on: true });
+    expect(tickChange(morido, both, "law", "kuiki", { ...none, done: new Set(["morido"]), auto: new Set(["morido"]) }, actions)).toEqual([{ id: "hourei", on: true }]);
     // やることが無い物件（砂防の区域が無い）では何もしない
-    expect(tickChange(morido, both, "law", "kuiki", { ...none, done: new Set(["morido"]) }, [{ id: "morido" }])).toBeUndefined();
+    expect(tickChange(morido, both, "law", "kuiki", { ...none, done: new Set(["morido"]) }, [{ id: "morido" }])).toEqual([]);
     // 盛土の答えを消したら、MICHILU が付けた盛土の済みだけ外す
-    expect(tickChange(both, recs({ law: { kuiki: { done: true, note: "砂防・急傾斜地などの区域：区域内", at } } }), "law", "kuiki", { done: new Set(["morido", "hourei"]), auto: new Set(["morido", "hourei"]), off: new Set<string>() }, actions)).toEqual({ id: "morido", on: false });
+    expect(tickChange(both, recs({ law: { kuiki: { done: true, note: "砂防・急傾斜地などの区域：区域内", at } } }), "law", "kuiki", { done: new Set(["morido", "hourei"]), auto: new Set(["morido", "hourei"]), off: new Set<string>() }, actions)).toEqual([{ id: "morido", on: false }]);
+    // 盛土と砂防の両方に答えがあって両方済み（MICHILU が付けた）のとき、記録ごと消したら両方の済みを外す（確かめ直し 6 の 3。前は盛土だけ外れた）
+    const autoBoth = { done: new Set(["morido", "hourei"]), auto: new Set(["morido", "hourei"]), off: new Set<string>() };
+    expect(tickChange(both, empty, "law", "kuiki", autoBoth, actions)).toEqual([
+      { id: "morido", on: false },
+      { id: "hourei", on: false },
+    ]);
+    // 人が付けた済み（砂防）は外さない
+    expect(tickChange(both, empty, "law", "kuiki", { ...autoBoth, auto: new Set(["morido"]) }, actions)).toEqual([{ id: "morido", on: false }]);
   });
 });
 
