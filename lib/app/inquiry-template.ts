@@ -275,15 +275,39 @@ const MAIL_WORD = /メール/;
 const REFUSE_WORD = /答えない|答えてもらえない|答えていない|一切答え|回答していない|回答しない|受け付けていない|受け付けない|受けていない|受けない|応じていない|応じない|不可|断って|断る/;
 
 /**
+ * 窓口へ行くことだけを書いた言い方（「窓口のみ」「窓口だけ」「来庁して」「来所して」）。書いて送る照会（FAX・メール）も受けないと読む。
+ * 「来庁しての相談は予約制」は来庁するときの決まりで、窓口だけとは言っていないので読まない
+ */
+const IN_PERSON = /窓口のみ|窓口だけ|来庁して(?!の)|来所して(?!の)/;
+/** 窓口へ行くことだけを書いた文が、照会・相談の話か（「申請と交付は窓口だけ」のような証明書の手続きの話は読まない） */
+const ASKING = /種別|扱い|相談|問い合わせ|質問|照会|聞く|確か/;
+/** 断るのが注記に書かれた一部の事柄だけと分かる言い方（「後退方法や中心線などの詳細は」「指定道路図がまだ無い道路は」） */
+const SOME_ONLY = /詳細|後退|中心線|地図に出ていない|塗られていない|まだ無い/;
+
+export type WrittenRefusal = {
+  /** 道路種別などの照会を FAX では受けない */
+  fax: boolean;
+  /** 同じく、メールでは受けない */
+  mail: boolean;
+  /** 注記に書かれた一部の事柄（「後退方法や中心線などの詳細」など）だけ、FAX・メールでは答えない（fax・mail は false のまま） */
+  some: { fax: boolean; mail: boolean } | null;
+  /** 注記に、郵送で受けると書いてある（「電話のうえ郵送も可」「窓口・郵送・電子申請」。郵送を断る句は除く） */
+  post: boolean;
+};
+
+/**
  * 窓口のデータの注記（Contact.note）から、道路種別などの照会を FAX・メールでは受けない窓口かを読む（D7）。文（。と（ ）で切る）の中を
  * 「、」で分けた句ごとに、断る言い方（答えない・応じない・不可・断っている など）の前に FAX・メールの言い方がある句だけを、断ると読む。
  * 「は、」「ため、」「ので、」で切れた句は次の句とつなぐ（「…メールでの問い合わせは、…おそれがあるため、原則として断っている」）。
  * 「窓口とFAXで答え、電話では答えない」「メール・FAX で受ける（…電話では受けない）」は断らない。市道の路線名・幅員の窓口（道路管理の課）
- * のことを書いた文（括弧の外の「。」まで）は、照会文の宛先（建築の窓口）の話ではないので読まない。読めない言い方は断らないと読む
- * （照会文のシートの説明が今までのままになるだけ。注記の字はそのまま見せる）。法令の判断ではなく、注記の字を読むだけ
+ * のことを書いた文（括弧の外の「。」まで）は、照会文の宛先（建築の窓口）の話ではないので読まない。
+ * 「道路種別は窓口のみ」「来庁して窓口で聞く」「来所して…確認・相談する」のように窓口へ行くことだけを書いた照会・相談の文は、
+ * FAX もメールも受けないと読む（同じ注記で、断らずに FAX・メールのことを書いている句があれば、その方は読まない。確かめ直し 6 の 1）。
+ * 断る文が「後退方法や中心線などの詳細は」のように一部の事柄だけの話なら、窓口ごと断るとは読まず some に入れる。
+ * 読めない言い方は断らないと読む（照会文のシートの説明が今までのままになるだけ。注記の字はそのまま見せる）。法令の判断ではなく、注記の字を読むだけ
  */
-export function writtenRefusal(note?: string): { fax: boolean; mail: boolean } {
-  const out = { fax: false, mail: false };
+export function writtenRefusal(note?: string): WrittenRefusal {
+  const out: WrittenRefusal = { fax: false, mail: false, some: null, post: false };
   if (!note) return out;
   // 括弧の外の「。」で文に分ける（括弧の中の「。」では切らない）
   const top: string[] = [""];
@@ -294,22 +318,44 @@ export function writtenRefusal(note?: string): { fax: boolean; mail: boolean } {
     if (ch === "。" && depth === 0) top.push("");
     else top[top.length - 1] += ch;
   }
-  const parts = top.filter((t) => !/市道|認定道路/.test(t)).flatMap((t) => t.split(/[。（）()]/));
-  for (const sentence of parts) {
-    const clauses: string[] = [];
-    for (const c of sentence.split("、")) {
-      const last = clauses.length - 1;
-      if (last >= 0 && /(は|ため|ので)$/.test(clauses[last])) clauses[last] += `、${c}`;
-      else clauses.push(c);
-    }
-    for (const c of clauses) {
-      const at = c.search(REFUSE_WORD);
-      if (at < 0) continue;
-      const before = c.slice(0, at);
-      if (FAX_WORD.test(before)) out.fax = true;
-      if (MAIL_WORD.test(before)) out.mail = true;
+  const some = { fax: false, mail: false };
+  // FAX・メールのことを、断らずに書いている句があるか（「来庁できなければ FAX に…送る」「FAX は役場の番号」）
+  const named = { fax: false, mail: false };
+  let inPerson = false;
+  for (const t of top.filter((t) => !/市道|認定道路/.test(t))) {
+    if (IN_PERSON.test(t) && ASKING.test(t)) inPerson = true;
+    const limited = SOME_ONLY.test(t);
+    for (const sentence of t.split(/[。（）()]/)) {
+      const clauses: string[] = [];
+      for (const c of sentence.split("、")) {
+        const last = clauses.length - 1;
+        if (last >= 0 && /(は|ため|ので)$/.test(clauses[last])) clauses[last] += `、${c}`;
+        else clauses.push(c);
+      }
+      for (const c of clauses) {
+        // 「郵送も可」「窓口・郵送・電子申請」（ページの名前「…」の中の字は読まない）
+        const plain = c.replace(/「[^」]*」/g, "");
+        const at = c.search(REFUSE_WORD);
+        if (at < 0) {
+          if (/郵送/.test(plain)) out.post = true;
+          if (FAX_WORD.test(c)) named.fax = true;
+          if (MAIL_WORD.test(c)) named.mail = true;
+          continue;
+        }
+        const before = c.slice(0, at);
+        const to = limited ? some : out;
+        if (FAX_WORD.test(before)) to.fax = true;
+        if (MAIL_WORD.test(before)) to.mail = true;
+      }
     }
   }
+  if (inPerson) {
+    if (!named.fax) out.fax = true;
+    if (!named.mail) out.mail = true;
+  }
+  // 窓口ごと断る方に入ったものは、一部の事柄だけの方には書かない
+  const rest = { fax: some.fax && !out.fax, mail: some.mail && !out.mail };
+  if (rest.fax || rest.mail) out.some = rest;
   return out;
 }
 
@@ -317,17 +363,24 @@ export function writtenRefusal(note?: string): { fax: boolean; mail: boolean } {
  * 照会文のシート・PC の書類の照会文の上の説明（D7）。窓口のデータの注記で FAX・メールを断る窓口は、注記をそのまま引いて、
  * 送っても答えてもらえないことがあると書き、調査メモ（2枚目が窓口での確認メモ）を持って行けることを言う（memo：「調査メモを開く」を出す）。
  * FAX だけ・メールだけを断る窓口は、もう一方で送れるかを先に確かめるよう言う（電話で答えない窓口は「公式サイトで」だけ）。
+ * 一部の事柄だけ断る窓口（墨田区の「後退方法や中心線などの詳細は」）は、注記を引いて、それ以外を送れるかを先に確かめるよう言う。
+ * 注記に郵送で受けるとある窓口は、そう言う（post。問い合わせ先のカードも同じ文。確かめ直し 6 の 1）。
  * 断らない窓口は前のまま。refusal：断る窓口のときの、宛先の後ろの文（PC の書類の照会文の上の説明に使う。断らない窓口は空）
  */
-export function inquiryLead(dept: string, contact?: { note?: string; noPhoneInquiry?: boolean }): { text: string; memo: boolean; refusal: string } {
+export function inquiryLead(dept: string, contact?: { note?: string; noPhoneInquiry?: boolean }): { text: string; memo: boolean; refusal: string; post: string } {
   const r = writtenRefusal(contact?.note);
   const head = `${dept} あての照会文です。`;
-  if (!r.fax && !r.mail) return { text: `${head}中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "" };
+  if (!r.fax && !r.mail && !r.some)
+    return { text: `${head}中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "", post: "" };
   const quote = `窓口のデータの注記：「${contact!.note!.trim().replace(/[。．]$/, "")}」。`;
   const where = contact?.noPhoneInquiry ? "公式サイトで" : "公式サイトか電話で";
+  const post = r.post ? `注記では、郵送は受けています（郵送できるものと送り方は、先に${where}確かめてください）。` : "";
+  const ch = (x: { fax: boolean; mail: boolean }) => (x.fax && x.mail ? "FAX・メール" : x.fax ? "FAX" : "メール");
   const refusal =
     r.fax && r.mail
-      ? `${quote}この窓口は FAX・メールでは答えていないため、送っても答えてもらえないことがあります。窓口へ行くときは、調査メモ（A4。2枚目が窓口での確認メモ）を印刷して持って行けます。`
-      : `${quote}${r.fax ? "FAX" : "メール"}では答えていません。${r.fax ? "メール" : "FAX"}で送れるかは、先に${where}確かめてください。`;
-  return { text: head + refusal, memo: r.fax && r.mail, refusal };
+      ? `${quote}この窓口は FAX・メールでは答えていないため、送っても答えてもらえないことがあります。${post}窓口へ行くときは、調査メモ（A4。2枚目が窓口での確認メモ）を印刷して持って行けます。`
+      : r.fax || r.mail
+        ? `${quote}${r.fax ? "FAX" : "メール"}では答えていません。${r.fax ? "メール" : "FAX"}で送れるかは、先に${where}確かめてください。${post}`
+        : `${quote}注記に書かれた事柄は、${ch(r.some!)}では答えていません。ほかの事柄を${ch(r.some!)}で聞けるかは、先に${where}確かめてください。${post}`;
+  return { text: head + refusal, memo: r.fax && r.mail, refusal, post };
 }

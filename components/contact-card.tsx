@@ -3,7 +3,7 @@
 import { deptLabel } from "@/lib/roadmap/dept";
 import { useState } from "react";
 import { inquiryLetter, letterText } from "@/lib/app/inquiry-letter";
-import { inquiryInputOf, writtenRefusal } from "@/lib/app/inquiry-template";
+import { inquiryInputOf, inquiryLead, writtenRefusal } from "@/lib/app/inquiry-template";
 import { ASK, ASK_LEDGER, BRING } from "@/lib/inquiry";
 import type { Contact } from "@/lib/roadmap";
 import { parsePhones } from "@/lib/phone";
@@ -117,9 +117,11 @@ export function ContactCard({ contact, result, onMemo }: { contact: Contact; res
 function InquirySheet({ open, onClose, dept, contact, result, onMemo }: { open: boolean; onClose: () => void; dept: string; contact: Contact; result: LetterSource; onMemo?: () => void }) {
   const [copied, setCopied] = useState(false);
   const sender = useSender();
-  // 窓口のデータの注記で、FAX もメールも断る窓口（依頼文のボタンを出さない。D7）
+  // 窓口のデータの注記で、FAX もメールも断る窓口（依頼文のボタンを出さない。D7。「窓口のみ」「来庁して」も断ると読む。確かめ直し 6 の 1）
   const refused = writtenRefusal(contact.note);
   const noWritten = refused.fax && refused.mail;
+  // 片方だけ断る・一部の事柄だけ断る窓口は、書類の照会文と同じ説明（注記を引く）をボタンの上に出す。郵送を受ける窓口はそう言う
+  const lead = inquiryLead(dept, contact);
   const copy = async () => {
     // 書類の照会文（標準のひな形・letterText）と同じ文面（前はこのカードだけ古い別の文面だった。D7）
     const text = letterText(inquiryLetter(inquiryInputOf(result, sender, new Date())));
@@ -166,7 +168,7 @@ function InquirySheet({ open, onClose, dept, contact, result, onMemo }: { open: 
         <>
           <p className="mt-5 flex gap-1.5 text-[12px] leading-relaxed text-[#8a4f3a] [@media(max-height:720px)]:mt-3">
             <AlertIcon className="mt-1 h-3.5 w-3.5 shrink-0" />
-            窓口のデータの注記：「{contact.note?.trim().replace(/[。．]$/, "")}」。この窓口は FAX・メールでは答えていないので、依頼文は出しません。窓口へ行くときは、調査メモ（A4。2枚目が窓口での確認メモ）を印刷して持って行けます。
+            窓口のデータの注記：「{contact.note?.trim().replace(/[。．]$/, "")}」。この窓口は FAX・メールでは答えていないので、依頼文は出しません。{lead.post}窓口へ行くときは、調査メモ（A4。2枚目が窓口での確認メモ）を印刷して持って行けます。
           </p>
           {onMemo && (
             <button
@@ -182,7 +184,13 @@ function InquirySheet({ open, onClose, dept, contact, result, onMemo }: { open: 
         </>
       ) : (
         <>
-          <button onClick={copy} className="bg-gold mt-5 [@media(max-height:720px)]:mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[14px] font-semibold text-white">
+          {lead.refusal && (
+            <p className="mt-5 flex gap-1.5 text-[12px] leading-relaxed text-[#8a4f3a] [@media(max-height:720px)]:mt-3">
+              <AlertIcon className="mt-1 h-3.5 w-3.5 shrink-0" />
+              {lead.refusal}
+            </p>
+          )}
+          <button onClick={copy} className={`bg-gold ${lead.refusal ? "mt-3" : "mt-5 [@media(max-height:720px)]:mt-3"} flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[14px] font-semibold text-white`}>
             <CopyIcon className="h-4 w-4" />
             {copied ? "コピーしました" : "FAX・メール用の依頼文をコピー"}
           </button>

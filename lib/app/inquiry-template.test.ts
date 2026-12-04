@@ -176,21 +176,56 @@ describe("電話・FAX の番号", () => {
 
 describe("FAX・メールでは答えない窓口（窓口のデータの注記を読む。D7）", () => {
   const note = (name: string) => MUNICIPALITIES.find((m) => m.name === name)!.contact!.note;
+  // 断る・断らないだけを比べる（一部の事柄だけ・郵送は下の it で）
+  const fm = (n?: string) => {
+    const r = writtenRefusal(n);
+    return { fax: r.fax, mail: r.mail };
+  };
   it("FAX もメールも断る・FAX だけ・メールだけ", () => {
-    expect(writtenRefusal(note("渋谷区"))).toEqual({ fax: true, mail: true });
-    expect(writtenRefusal(note("平塚市"))).toEqual({ fax: true, mail: false });
-    expect(writtenRefusal(note("文京区"))).toEqual({ fax: false, mail: true });
-    expect(writtenRefusal("FAX・郵送・メールでは答えない")).toEqual({ fax: true, mail: true });
-    expect(writtenRefusal("道路種別は窓口のみ（電話・FAX不可）")).toEqual({ fax: true, mail: false });
+    expect(fm(note("渋谷区"))).toEqual({ fax: true, mail: true });
+    expect(fm(note("平塚市"))).toEqual({ fax: true, mail: false });
+    expect(fm(note("文京区"))).toEqual({ fax: false, mail: true });
+    expect(fm("FAX・郵送・メールでは答えない")).toEqual({ fax: true, mail: true });
     // 「は、」「ため、」で切れた句は次の句とつなぐ
-    expect(writtenRefusal("県の道路位置図についての電話・FAX・メールでの問い合わせは、まちがいを招くおそれがあるため、原則として断っている。")).toEqual({ fax: true, mail: true });
+    expect(fm("県の道路位置図についての電話・FAX・メールでの問い合わせは、まちがいを招くおそれがあるため、原則として断っている。")).toEqual({ fax: true, mail: true });
+  });
+  it("「窓口のみ」「窓口だけ」「来庁して」「来所して」は、FAX もメールも断ると読む（確かめ直し 6 の 1。前は断らない・片方だけと読んでいた）", () => {
+    // 前は断らない
+    expect(fm(note("浦安市"))).toEqual({ fax: true, mail: true }); // 道路種別の相談は窓口のみ（電話不可）
+    expect(fm(note("大田区"))).toEqual({ fax: true, mail: true }); // 道路相談は窓口のみ（一般の道路相談は12:00〜13:00）
+    expect(fm(note("青森市"))).toEqual({ fax: true, mail: true }); // 来庁して…窓口で聞く
+    expect(fm(note("名取市"))).toEqual({ fax: true, mail: true }); // 来所して、窓口に備え付けの…
+    expect(fm(note("白石市"))).toEqual({ fax: true, mail: true });
+    // 前は FAX だけ・メールだけ
+    expect(fm(note("船橋市"))).toEqual({ fax: true, mail: true }); // 道路種別は窓口のみ（電話・FAX不可）
+    expect(fm(note("相模原市"))).toEqual({ fax: true, mail: true }); // 道路の扱いは窓口のみ（電話・FAX・郵送不可）
+    expect(fm(note("深谷市"))).toEqual({ fax: true, mail: true }); // 電話・メール不可、窓口のみ
+    expect(fm(note("西宮市"))).toEqual({ fax: true, mail: true }); // 来庁して、直接窓口で問い合わせる
+    expect(fm("道路種別は窓口のみ（電話・FAX不可）")).toEqual({ fax: true, mail: true });
+    expect(writtenRefusal(note("相模原市")).post).toBe(false); // 郵送も断る
+    // 窓口だけの話でも、証明書の申請と交付のこと・来庁するときの予約のことは読まない
+    expect(fm(note("出雲市"))).toEqual({ fax: false, mail: false }); // 申請と交付は窓口だけ
+    expect(fm(note("西脇市"))).toEqual({ fax: false, mail: false }); // 来庁しての相談は Web 予約制
+    // 同じ注記で FAX を断らずに書いていれば、FAX は断ると読まない
+    expect(fm("道路種別は窓口のみ。窓口に来られないときは FAX で受ける")).toEqual({ fax: false, mail: true });
+  });
+  it("一部の事柄だけ断る窓口は、窓口ごと断るとは読まない。郵送を受ける窓口は post", () => {
+    // 墨田区：後退方法や中心線などの詳細だけ（前は FAX もメールも断ると読んでいた）
+    expect(writtenRefusal(note("墨田区"))).toEqual({ fax: false, mail: false, some: { fax: true, mail: true }, post: false });
+    expect(writtenRefusal(note("佐世保市"))).toMatchObject({ fax: false, mail: false, some: { fax: true, mail: true } });
+    expect(writtenRefusal(note("久留米市"))).toMatchObject({ fax: false, mail: false, some: { fax: true, mail: false } });
+    // 三戸町・五所川原市：FAX・メールは断るが、郵送は受ける（「電話のうえ郵送も可」）
+    expect(writtenRefusal(note("三戸町"))).toEqual({ fax: true, mail: true, some: null, post: true });
+    expect(writtenRefusal(note("五所川原市"))).toEqual({ fax: true, mail: true, some: null, post: true });
+    // ページの名前の中の「郵送」は読まない
+    expect(writtenRefusal("FAX では答えない（市「郵送などによる手続き」）").post).toBe(false);
   });
   it("FAX・メールで受ける・答える窓口、市道の窓口のことを書いた文、注記の無い窓口は断らない", () => {
-    expect(writtenRefusal("道路種別は窓口とFAXで答え、電話では答えない（FAXのときは住宅地図などの位置図を添える）")).toEqual({ fax: false, mail: false });
-    expect(writtenRefusal("道路の確認・相談は、窓口とメール・FAX で受ける（誤解を生じるおそれがあるので、電話では受けない）。")).toEqual({ fax: false, mail: false });
-    expect(writtenRefusal("電話は原則不可。メールは地番・地図・公図を添付、回答まで数日。")).toEqual({ fax: false, mail: false });
-    expect(writtenRefusal("道路種別を電話で答えるかどうかは確かめていない。市道の路線名・幅員は道路総務課（072-724-6748。電話・メールでは答えていない）。")).toEqual({ fax: false, mail: false });
-    expect(writtenRefusal(undefined)).toEqual({ fax: false, mail: false });
+    expect(fm("道路種別は窓口とFAXで答え、電話では答えない（FAXのときは住宅地図などの位置図を添える）")).toEqual({ fax: false, mail: false });
+    expect(fm("道路の確認・相談は、窓口とメール・FAX で受ける（誤解を生じるおそれがあるので、電話では受けない）。")).toEqual({ fax: false, mail: false });
+    expect(fm("電話は原則不可。メールは地番・地図・公図を添付、回答まで数日。")).toEqual({ fax: false, mail: false });
+    expect(fm("道路種別を電話で答えるかどうかは確かめていない。市道の路線名・幅員は道路総務課（072-724-6748。電話・メールでは答えていない）。")).toEqual({ fax: false, mail: false });
+    expect(fm(undefined)).toEqual({ fax: false, mail: false });
   });
   it("全部の窓口：断ると読んだ FAX・メールを、同じ注記の中で「で受ける」「で答える」「で照会」「で送る」とは書いていない", () => {
     const pos = { fax: /(FAX|ＦＡＸ|ファクス|ファックス|ファクシミリ)[^。、（]{0,12}(で|か|に)(受け(る|、)|答え(る|、)|照会|問い合わせる|送る|送れば)/i, mail: /メール[^。、（]{0,12}(で|か|に)(受け(る|、)|答え(る|、)|照会|問い合わせる|送る|送れば)/ };
@@ -220,7 +255,28 @@ describe("FAX・メールでは答えない窓口（窓口のデータの注記�
       "文京区 建築指導課 あての照会文です。窓口のデータの注記：「電話・メールでは答えてもらえない」。メールでは答えていません。FAXで送れるかは、先に公式サイトか電話で確かめてください。",
     );
     // 断らない窓口は前のまま
-    expect(inquiryLead("川越市 建築指導課", { note: "電話は代表" })).toEqual({ memo: false, refusal: "", text: "川越市 建築指導課 あての照会文です。中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。" });
+    expect(inquiryLead("川越市 建築指導課", { note: "電話は代表" })).toEqual({ memo: false, refusal: "", post: "", text: "川越市 建築指導課 あての照会文です。中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。" });
     expect(inquiryLead("港区 建築課", { noPhoneInquiry: true }).text).toBe("港区 建築課 あての照会文です。中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。この市区町村は電話では答えてもらえません。");
+  });
+  it("照会文のシートの説明：窓口だけの窓口は「送る」からメール・FAX で送れるとは言わない。一部の事柄だけ・郵送を受ける窓口はそう言う（確かめ直し 6 の 1）", () => {
+    const lead = (name: string, dept = `${name} 建築指導課`) => inquiryLead(dept, MUNICIPALITIES.find((m) => m.name === name)!.contact);
+    // 浦安市「道路種別の相談は窓口のみ（電話不可）」：前は「「送る」からメール・FAX で送れます」
+    for (const name of ["浦安市", "大田区", "船橋市", "相模原市", "深谷市", "西宮市", "青森市", "名取市"]) {
+      const l = lead(name);
+      expect(l.memo, name).toBe(true);
+      expect(l.text, name).not.toMatch(/送れます|メールで送れるか|FAX で送れるか|FAXで送れるか/);
+      expect(l.text, name).toMatch(/この窓口は FAX・メールでは答えていないため/);
+    }
+    // 墨田区：一部の事柄だけ（窓口ごと断るとは言わない。調査メモのボタンも出さない）
+    expect(lead("墨田区")).toMatchObject({
+      memo: false,
+      text: "墨田区 建築指導課 あての照会文です。窓口のデータの注記：「後退方法や中心線などの詳細は電話・メール・FAXでは答えてもらえない。窓口で確認」。注記に書かれた事柄は、FAX・メールでは答えていません。ほかの事柄をFAX・メールで聞けるかは、先に公式サイトか電話で確かめてください。",
+    });
+    // 五所川原市・三戸町：FAX・メールは断るが郵送は受ける
+    const g = lead("五所川原市");
+    expect(g.memo).toBe(true);
+    expect(g.post).toBe("注記では、郵送は受けています（郵送できるものと送り方は、先に公式サイトか電話で確かめてください）。");
+    expect(g.text).toContain(`送っても答えてもらえないことがあります。${g.post}窓口へ行くときは`);
+    expect(lead("相模原市").post).toBe("");
   });
 });
