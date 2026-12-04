@@ -114,6 +114,12 @@ export function createBackStack(env: BackEnv) {
   let listening = false;
   /** ページから物件を開いている（hold）。結果の項目を書く・調べ終わる（release）まで、ページの項目を残す */
   let holding = false;
+  /**
+   * 読み込み直した項目に重ねたものがあった（adopting）。物件の URL なら、その物件を調べ直して結果を出すまで（awaiting）待ち、
+   * 出してから ADOPT_MS の間に画面が開き直したもの（30 分以内のシート）に、その項目を引き継ぐ
+   */
+  let adopting = false;
+  let awaiting = false;
 
   const open = () => layers.filter((l) => !l.closing && !l.absorbed);
   const want = (): Snap => {
@@ -221,6 +227,8 @@ export function createBackStack(env: BackEnv) {
       setPage = set;
       const snap = snapOf(env.history.state);
       page = set ? snap.page : undefined;
+      adopting = !!set && snap.layers > 0;
+      awaiting = false;
       if (set && (snap.layers > 0 || snap.page)) {
         // 読み込み直した：画面が自分で開き直すものを待ってから、開いていないものの項目を外す
         quietUntil = Math.max(quietUntil, env.now() + ADOPT_MS);
@@ -242,10 +250,22 @@ export function createBackStack(env: BackEnv) {
       quietUntil = Math.max(quietUntil, env.now() + HOLD_MS);
     },
     release() {
-      if (!holding) return;
+      if (!holding && !awaiting) return;
       holding = false;
+      // 読み込み直したあとの検索が、結果を出さずに終わった（調べられなかった）：開き直すものは無いので、重ねていた項目を外す
+      awaiting = adopting = false;
       quietUntil = env.now();
       schedule();
+    },
+    /**
+     * 読み込み直した物件を調べ始めた（app/page.tsx）。重ねていたものの項目は、結果を出して画面が開き直すまで残す
+     * （前は起動から 1.5 秒で外していて、調べるのが遅いと、開き直したシートが物件の項目を書き換え、「戻る」で物件ごと閉じていた）
+     */
+    expectResult() {
+      if (!adopting) return;
+      awaiting = true;
+      quietUntil = Math.max(quietUntil, env.now() + HOLD_MS);
+      schedule(HOLD_MS, true);
     },
     /** いまの項目（読み込み直した・戻った先の page） */
     current(): Snap {
@@ -264,7 +284,16 @@ export function createBackStack(env: BackEnv) {
      */
     async write(step: "push" | "replace" | "none", url: string) {
       await this.settled();
-      if (step === "none") return;
+      const adopt = adopting && step === "none";
+      adopting = awaiting = false;
+      if (step === "none") {
+        // 読み込み直した物件の結果（同じ URL）：ここから ADOPT_MS の間に画面が開き直したものに、重ねていた項目を引き継ぐ
+        if (adopt) {
+          quietUntil = env.now() + ADOPT_MS;
+          schedule(ADOPT_MS, true);
+        }
+        return;
+      }
       for (const l of layers) l.absorbed = true;
       holding = false;
       quietUntil = env.now() + AFTER_WRITE_MS;

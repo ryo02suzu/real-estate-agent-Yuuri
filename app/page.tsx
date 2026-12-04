@@ -228,6 +228,8 @@ export default function Home() {
         window.history.replaceState(window.history.state, "", pageUrl(window.location, buildHash({ q, ll }, window.location.hash)));
         atUrl.current = window.location.href;
       }
+      // 読み込み直した物件の画面で重ねて開いていたもの（シートなど）の「戻る」の項目は、結果を出して開き直すまで残す（lib/app/back-stack.ts）
+      if (q || ll) backStack().expectResult();
       if (q) void search(q, false);
       else if (ll) void run({ ll, plain: true }, false);
       return !!(q || ll);

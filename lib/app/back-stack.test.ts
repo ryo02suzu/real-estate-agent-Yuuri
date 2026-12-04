@@ -212,6 +212,69 @@ describe("createBackStack", () => {
     void p;
   });
 
+  it("物件の画面でシートを開いたまま読み込み直し、調べ直すのが遅くても、開き直したシートがその項目を引き継ぐ（「戻る」で物件へ）", async () => {
+    const { h, back, layer } = setup("/");
+    await back.write("push", "/#q=a");
+    await tick(AFTER_WRITE_MS + 50);
+    back.gesture();
+    layer("report");
+    await tick();
+    expect(h.entries.length).toBe(3);
+    // 読み込み直し：物件を調べ直す（3 秒かかる）
+    const again = createBackStack({ history: h.history, listen: h.listen, now: () => Date.now(), later: (f, ms) => setTimeout(f, ms), cancel: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) });
+    again.bindPage(() => {});
+    again.expectResult();
+    await tick(3000);
+    // 調べている間は、シートの項目を外さない（前は 1.5 秒で外し、あとで開いたシートが物件の項目を書き換えていた）
+    expect(h.index).toBe(2);
+    await again.write("none", "/#q=a");
+    await tick(300);
+    // 結果を出してから開き直したシート
+    const sheet = again.addLayer(() => sheet.remove());
+    await tick(ADOPT_MS + 100);
+    expect(h.index).toBe(2);
+    expect(snapOf(h.history.state)).toEqual({ layers: 1 });
+    // 「戻る」でシートだけ閉じて、物件の項目へ
+    h.back();
+    await tick();
+    expect(h.index).toBe(1);
+    expect(h.url()).toBe("/#q=a");
+    expect(snapOf(h.history.state)).toEqual({ layers: 0 });
+  });
+
+  it("読み込み直した物件を調べられなかったら（release）、重ねていた項目を外す。開き直さなければ、結果から ADOPT_MS で外す", async () => {
+    /** 物件の画面でシートを積んでから読み込み直したことにして、作り直した仕組みを返す */
+    const reloaded = async () => {
+      const { h, back, layer } = setup("/");
+      await back.write("push", "/#q=a");
+      await tick(AFTER_WRITE_MS + 50);
+      back.gesture();
+      layer("report");
+      await tick();
+      expect(h.index).toBe(2);
+      const again = createBackStack({ history: h.history, listen: h.listen, now: () => Date.now(), later: (f, ms) => setTimeout(f, ms), cancel: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) });
+      again.bindPage(() => {});
+      return { h, again };
+    };
+    const a = await reloaded();
+    a.again.release(); // 起動したとき（まだ調べていない）の release では何もしない
+    a.again.expectResult();
+    await tick(2500);
+    expect(a.h.index).toBe(2);
+    a.again.release();
+    await tick();
+    expect(a.h.index).toBe(1);
+    // 結果は出たが、シートは開き直さない（30 分を過ぎた）
+    const b = await reloaded();
+    b.again.expectResult();
+    await tick(2000);
+    await b.again.write("none", "/#q=a");
+    await tick(ADOPT_MS - 200);
+    expect(b.h.index).toBe(2);
+    await tick(400);
+    expect(b.h.index).toBe(1);
+  });
+
   it("物件の項目を書く：重ねたもの（地球の演出・地図で選ぶ）の項目は結果の項目に書き換え、古い項目を残さない", async () => {
     const { h, back, open, layer } = setup("/");
     back.gesture();
