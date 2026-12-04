@@ -32,8 +32,8 @@ export function LocationPicker({
   onClose,
   onPick,
 }: {
-  /** 最初に表示する地点（無ければ日本の全体） */
-  start?: { lat: number; lng: number };
+  /** 最初に表示する地点（無ければ日本の全体）。zoom・name は、見つからなかった住所の市区町村・都道府県を出して開くとき（物件の場所ではない） */
+  start?: { lat: number; lng: number; zoom?: number; name?: string };
   /** 現在地から開いたとき（ホームの「現在地で調べる」）。青い点と誤差の円を出し、見出しと案内を変える。位置は送らない（町名は国土地理院に聞く） */
   here?: { lat: number; lng: number; accuracy?: number };
   /** 「この場所で調べる」を押して読んでいる間（板に「調べています…」。読み終わると結果の帯につながる） */
@@ -86,12 +86,15 @@ export function LocationPicker({
   }, [onClose]);
 
   const zoomedIn = !!center && center.zoom >= MIN_ZOOM;
+  // 開いたあと地図を動かした（市区町村を出して開いたときの案内を、動かしたら外す）
+  const moved = !!center && !!start && (Math.abs(center.lat - start.lat) > 1e-4 || Math.abs(center.lng - start.lng) > 1e-4 || (start.zoom !== undefined && Math.abs(center.zoom - start.zoom) > 0.05));
   return (
     <div className="picker-map app-touch fixed inset-0 z-50 flex flex-col bg-[#e8eef5]" role="dialog" aria-modal="true" aria-label="地図で物件の場所を選ぶ">
       <div className="relative min-h-0 flex-1">
         <MapPanel
           mode="crosshair"
           point={start}
+          startZoom={start?.zoom}
           me={here}
           initial={WITH_PARCELS}
           parcel={under?.status === "lot" ? under.parcel : undefined}
@@ -119,9 +122,11 @@ export function LocationPicker({
             <p className="leading-none" style={{ fontSize: 12, color: LIGHT }}>
               {here && zoomedIn
                 ? `青い点が現在地${here.accuracy ? `（誤差 約${Math.max(5, Math.round(here.accuracy / 5) * 5)}m）` : ""}。印を物件に合わせて`
-                : zoomedIn
-                  ? "地図を動かして、印の先を物件に合わせてください"
-                  : "地図を拡大して、物件の場所に印を合わせてください"}
+                : start?.name && !moved
+                  ? `${start.name}の地図です。印を物件に合わせてください`
+                  : zoomedIn
+                    ? "地図を動かして、印の先を物件に合わせてください"
+                    : "地図を拡大して、物件の場所に印を合わせてください"}
             </p>
             <p className="mt-[8px] flex h-[24px] items-center gap-[8px] font-semibold leading-none" style={{ fontSize: 16, color: TEXT, viewTransitionName: "place-title" }}>
               <span className="min-w-0 truncate">{zoomedIn ? place || "…" : "　"}</span>

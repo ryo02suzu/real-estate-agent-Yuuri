@@ -1273,7 +1273,20 @@ describe("lookup", () => {
 
     it("町名が見つからず市の中心にしか当たらなければ「見つからない」（市の中心を物件の場所として出さない）", async () => {
       stubGsi({ "茨城県つくば市さくらの森15番10": ["茨城県つくば市"] }, { results: { muniCd: "08220", lv01Nm: "研究学園一丁目" } });
-      expect(await lookup("茨城県つくば市さくらの森15番10", noParcels)).toEqual({ status: "not_found", miss: { typed: "さくらの森", found: "つくば市", kind: "city" } });
+      // 地図で場所を選ぶ画面は、当たった市の中心を出して開く（物件の場所としては出さない。MF-07）
+      expect(await lookup("茨城県つくば市さくらの森15番10", noParcels)).toEqual({
+        status: "not_found",
+        miss: { typed: "さくらの森", found: "つくば市", kind: "city" },
+        area: { lat: 36.0, lng: 140.0, name: "つくば市", zoom: 14 },
+      });
+    });
+
+    it("別の町に当たって選べる町も無いときは、市区町村までをもう一度聞いて、その中心を地図で選ぶ画面に出す（MF-07）", async () => {
+      const asked = stubGsi({ "東京都渋谷区ミチル町1-2-3": ["東京都渋谷区道玄坂一丁目"], 東京都渋谷区: ["東京都渋谷区"] }, { results: { muniCd: "13113", lv01Nm: "道玄坂一丁目" } });
+      const r = await lookup("東京都渋谷区ミチル町1-2-3", noParcels);
+      if (r.status === "not_found" || r.status === "choose") expect(r.area).toEqual({ lat: 36.0, lng: 140.0, name: "渋谷区", zoom: 14 });
+      else expect.unreachable(r.status);
+      expect(asked).toContain("東京都渋谷区");
     });
 
     it("名前のつながらない別の町に当たったら、同じ市の町から選んでもらう（町名だけ置き換えた住所）", async () => {

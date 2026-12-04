@@ -135,6 +135,7 @@ import {
   UndoToast,
 } from "./favorites";
 import { flightReady, prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
+import { PREF_VIEW, prefOfLabel } from "./flight-wait";
 import { shouldFly } from "./flight-plan";
 import type { FlightTarget } from "./globe-flight";
 import type GlobeFlightView from "./globe-flight";
@@ -299,7 +300,8 @@ export function MobileApp(props: MobileAppProps) {
     if (error) announce(error);
   }, [error]);
   const [picker, setPicker] = useState<{
-    start?: { lat: number; lng: number };
+    /** zoom・name：見つからなかった住所の市区町村・都道府県を出して開く（物件の場所ではない） */
+    start?: { lat: number; lng: number; zoom?: number; name?: string };
     /** 現在地から開いたとき（青い点） */
     here?: { lat: number; lng: number; accuracy?: number };
     busy?: boolean;
@@ -587,11 +589,18 @@ export function MobileApp(props: MobileAppProps) {
 
   const openMap = () => {
     const r = shown?.result;
+    // 見つからない・候補から選ぶ画面：分かった市区町村（無ければ入れた都道府県）を出して開く（前は日本の全体から拡大していた）
+    const pref = shown && r && (r.status === "not_found" || r.status === "choose") ? prefOfLabel(shown.query) : null;
+    const view = pref ? PREF_VIEW[pref] : undefined;
     setPicker({
       start:
         r && (r.status === "ok" || r.status === "unsupported")
           ? { lat: r.lat, lng: r.lng }
-          : undefined,
+          : r && (r.status === "not_found" || r.status === "choose") && r.area
+            ? r.area
+            : pref && view
+              ? { lat: view[1], lng: view[0], zoom: 9, name: pref }
+              : undefined,
     });
   };
   /**
@@ -1422,7 +1431,9 @@ export function MobileApp(props: MobileAppProps) {
             onPick={(lat, lng) => {
               // 物件の画面の「場所を直す」から開いた地図を、動かさずに確定した：直しではないので、地図を閉じるだけ（前は、道路の筆の上の
               // ままの点を「直した場所」として覚え、次からは住所検索をせずにその点を出していた）
-              if (picker.start && !picker.here && unmovedPlace(picker.start, { lat, lng })) {
+              // （市区町村・都道府県を出して開いたとき（zoom あり）は、物件の場所ではないので比べない）
+              const prop = picker.start && !picker.start.zoom ? picker.start : undefined;
+              if (prop && !picker.here && unmovedPlace(prop, { lat, lng })) {
                 setPicker(null);
                 flash("場所を動かしていないので、そのままにしました");
                 return;
@@ -1430,7 +1441,7 @@ export function MobileApp(props: MobileAppProps) {
               setPicker({ start: picker.start, here: picker.here, busy: true });
               setPage("home");
               // 物件の画面の「場所を直す」から開いた地図で選んだら、その物件の場所の直し（現在地から開いたときは違う）
-              onPickPoint(lat, lng, picker.start && !picker.here ? "fix" : undefined);
+              onPickPoint(lat, lng, prop && !picker.here ? "fix" : undefined);
             }}
           />
         )}

@@ -13,11 +13,18 @@ export { geocode, geocodeCandidates, GeocoderUnavailable, isApproximate, Reverse
 export { toWebMercator } from "./vendors";
 export { changedMarks, type AddressFix, type AddressMiss } from "./address-fix";
 
+/**
+ * 町名が見つからなかったとき、地図で場所を選ぶ画面を開く所（分かった市区町村の中心。物件の場所ではない）。
+ * name は市区町村の名前（「渋谷区の地図で場所を選ぶ」）、zoom は開くズーム
+ */
+export type LookupArea = { lat: number; lng: number; name: string; zoom: number };
+
 export type LookupResult =
   | {
       status: "not_found";
       /** 入れた町名が見つからず、市区町村の中心にしか当たらなかった（その中心を物件の場所として出さない） */
       miss?: AddressMiss;
+      area?: LookupArea;
     } // 住所が見つからない
   | {
       status: "choose";
@@ -28,6 +35,7 @@ export type LookupResult =
       omitted?: true;
       /** 入れた町名が見つからず、名前のつながらない別の町に当たった（その町を物件の場所として出さず、同じ市区町村の町から選んでもらう） */
       miss?: AddressMiss;
+      area?: LookupArea;
     } // 同名の場所が複数（都道府県から入れ直すか、候補から選ぶ）
   | { status: "unsupported"; lat: number; lng: number; muniCd: string; matchedAddress: string } // 未対応の市町村
   | {
@@ -95,6 +103,23 @@ function withoutVerifiedMiss<T extends { miss?: AddressMiss }>(notes: T, sub: Ad
   const rest = { ...notes };
   delete rest.miss;
   return rest;
+}
+
+/**
+ * 町名が見つからなかった住所の、市区町村の中心（地図で場所を選ぶ画面を開く所）。市区町村の中心に当たった（city）ならその点、
+ * 別の町に当たった（town）なら、その住所の市区町村までをもう一度聞く（国土地理院へ送るのは、入れた住所に含まれていた市区町村の名前だけ）。
+ * 聞けなければ、当たった町の点を少し引いて出す
+ */
+async function missArea(miss: AddressMiss, geo: GeocodeResult, name: string, search: (q: string) => Promise<GeocodeResult[]>): Promise<LookupArea | null> {
+  if (miss.kind === "city") return { lat: geo.lat, lng: geo.lng, name, zoom: 14 };
+  const full = geo.matchedAddress.normalize("NFKC");
+  const i = full.indexOf(name);
+  if (i >= 0) {
+    const muni = full.slice(0, i + name.length);
+    const hit = (await search(muni).catch(() => []))[0];
+    if (hit && hit.matchedAddress.normalize("NFKC") === muni) return { lat: hit.lat, lng: hit.lng, name, zoom: 14 };
+  }
+  return { lat: geo.lat, lng: geo.lng, name, zoom: 13 };
 }
 
 export async function lookup(
@@ -177,7 +202,11 @@ export async function lookup(
   // （地球から降りる演出がその場所へ寄り、別の場所の用途地域・ハザード・地番を出してしまう）。別の町なら、同じ市区町村の町から選んでもらう
   if (said?.miss && missIsElsewhere(said.miss)) {
     const choices = missChoices(address, said.miss, candidates);
-    return choices.length ? { status: "choose", candidates: choices, near: true, miss: said.miss } : { status: "not_found", miss: said.miss };
+    // 地図で場所を選ぶときは、分かった市区町村を出して開く（前は日本の全体から拡大していた）
+    const area = await missArea(said.miss, geo, municipality.name, search);
+    signal?.throwIfAborted();
+    const at = area ? { area } : {};
+    return choices.length ? { status: "choose", candidates: choices, near: true, miss: said.miss, ...at } : { status: "not_found", miss: said.miss, ...at };
   }
   let parcelMiss: Extract<LookupResult, { status: "ok" }>["parcelMiss"];
   // 住居表示（「1番」「1番1号」）まで一致した住所は、ふつうは地番ではないので探さない。町・大字まで、または「354番地」までの一致なら、

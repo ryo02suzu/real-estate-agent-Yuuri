@@ -19,6 +19,22 @@ describe("町名が見つからないときの画面", () => {
     expect(html).toContain("地図で場所を選ぶ");
   });
 
+  it("スマホ：見つからない画面で、入れた字のまま直して調べ直せる欄と、分かった市区町村の名前を添えた地図のボタン（MF-07）", () => {
+    const html = renderToStaticMarkup(
+      <NotOkPage
+        query="渋谷区ミチル町1-2-3"
+        result={{ status: "not_found", miss: { typed: "ミチル町", found: "渋谷区", kind: "city" }, area: { lat: 35.66, lng: 139.7, name: "渋谷区", zoom: 14 } }}
+        onPick={noop}
+        onMap={noop}
+        onBack={noop}
+      />,
+    );
+    expect(html).toMatch(/<input[^>]*aria-label="住所・地番を入れ直す"[^>]*value="渋谷区ミチル町1-2-3"|<input[^>]*value="渋谷区ミチル町1-2-3"[^>]*aria-label="住所・地番を入れ直す"/);
+    expect(html).toContain("調べる");
+    expect(html).toContain("渋谷区の地図で場所を選ぶ");
+    expect(html).toContain("町名を確かめて下の欄で入れ直すか");
+  });
+
   it("スマホ：別の町に当たったときは候補から選ぶ（候補・地図で選ぶ・同じ場所とは限らないこと）", () => {
     const html = renderToStaticMarkup(
       <NotOkPage

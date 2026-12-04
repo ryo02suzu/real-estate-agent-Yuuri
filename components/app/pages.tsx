@@ -3,12 +3,13 @@
 // 住所が見つからない・候補から選ぶ・未対応の市区町村のときの画面。ホームと同じ見た目（白い角丸のカード・端末の字・iPhone の大きさの段階）。
 // 検索する前のホームは components/app/home.tsx、物件の画面は components/app/mobile-app.tsx と r-*.tsx
 import { ArrowLeft, ChevronRight, Map as MapIcon, MapPin, Search, TriangleAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { LookupResult } from "@/lib/roadmap";
 import { AREA_LABEL } from "@/lib/roadmap/regions";
 import { CARD, HEAD, LIGHT, Note, Primary, shortAddress, TEXT } from "./r-ui";
 import { TileMap } from "./tile-map";
 import { NAVY } from "./ui";
+import { ScaledInput } from "./frame";
 
 /** 上の欄（戻る・見出し・副題） */
 function Top({ title, sub, onBack, backLabel = "ホームに戻る" }: { title: string; sub?: string; onBack: () => void; backLabel?: string }) {
@@ -48,8 +49,33 @@ function Empty({ icon, title, body, children }: { icon: ReactNode; title: string
 
 const DISCLAIMER = "地図・データは参考情報です。MICHILUは判定をしません。重要事項説明などの最終確認は、必ず役所の窓口・公的な資料で行ってください。";
 /** 入れた町名が見つからなかったとき（市区町村の中心や別の町を、物件の場所として出さない） */
-const MISS_BODY = "国土地理院の住所のデータに、この町名がありませんでした（新しい町名や字の名前は、まだ入っていないことがあります）。町名を確かめて入れ直すか、地図で物件の場所を選んでください。";
+const MISS_BODY = "国土地理院の住所のデータに、この町名がありませんでした（新しい町名や字の名前は、まだ入っていないことがあります）。町名を確かめて下の欄で入れ直すか、地図で物件の場所を選んでください。";
 const MISS_NOTE = "候補は、国土地理院が返した同じ市区町村の町です。入れた町と同じ場所とは限りません。";
+
+/** 見つからなかった住所を、その場で直して調べ直す欄（入れた字から始める。前はホームへ戻って打ち直していた） */
+function RetypeBox({ query, onPick }: { query: string; onPick: (address: string) => void }) {
+  const [q, setQ] = useState(query);
+  return (
+    <form
+      role="search"
+      className="mb-[10px] flex h-[48px] items-center rounded-[14px] bg-[#eef3fa] pl-[12px] pr-[4px]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const v = q.trim();
+        if (v) onPick(v);
+      }}
+    >
+      <Search size={18} strokeWidth={1.8} absoluteStrokeWidth color={LIGHT} className="shrink-0" />
+      <ScaledInput value={q} onChange={setQ} size={16} className="ml-[8px] mr-[4px]" label="住所・地番を入れ直す" autoComplete="off" placeholder="住所・地番を入れ直す" />
+      <button type="submit" disabled={!q.trim()} className="press flex h-[40px] shrink-0 items-center rounded-[10px] px-[14px] font-semibold leading-none active:bg-[#e6ecf4]" style={{ fontSize: 15, color: NAVY }}>
+        調べる
+      </button>
+    </form>
+  );
+}
+
+/** 地図で場所を選ぶボタンの字（分かった市区町村があれば、その名前を添える。そこを出して開く） */
+const mapLabel = (r: { area?: { name: string } }) => (r.area ? `${r.area.name}の地図で場所を選ぶ` : "地図で場所を選ぶ");
 
 /** 住所が見つからない・候補が複数・未対応の市区町村 */
 export function NotOkPage({ query, result, onPick, onMap, onBack, backLabel, banner }: { query: string; result: Exclude<LookupResult, { status: "ok" }>; onPick: (address: string) => void; onMap: () => void; onBack: () => void; backLabel?: string; banner?: ReactNode }) {
@@ -64,8 +90,9 @@ export function NotOkPage({ query, result, onPick, onMap, onBack, backLabel, ban
             title={result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : "入れ方を変えると見つかることがあります"}
             body={result.miss ? MISS_BODY : "都道府県・市区町村から入力してください。建物名や部屋番号は外すと見つかりやすくなります。地番は「松戸市古ヶ崎四丁目3556-1」のように、町名のあとに地番を続けます。"}
           >
+            <RetypeBox key={query} query={query} onPick={onPick} />
             <Primary onClick={onMap} icon={<MapIcon size={18} strokeWidth={1.8} absoluteStrokeWidth />}>
-              地図で場所を選ぶ
+              {mapLabel(result)}
             </Primary>
           </Empty>
           <Note className="mt-[10px]">{DISCLAIMER}</Note>
@@ -108,8 +135,9 @@ export function NotOkPage({ query, result, onPick, onMap, onBack, backLabel, ban
           </ul>
           {result.miss && (
             <div className="mt-[12px]">
+              <RetypeBox key={query} query={query} onPick={onPick} />
               <Primary onClick={onMap} icon={<MapIcon size={18} strokeWidth={1.8} absoluteStrokeWidth />}>
-                地図で場所を選ぶ
+                {mapLabel(result)}
               </Primary>
             </div>
           )}

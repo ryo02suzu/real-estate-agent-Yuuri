@@ -212,6 +212,8 @@ export type MapPlace = { key: string; name: string; sub?: string; kind: "station
 export type LiveMapProps = {
   /** 物件の位置。無ければ日本の全体（北海道〜九州）を表示する */
   point?: Point;
+  /** point を出すズーム（無ければ 17。スマホの「地図で場所を選ぶ」で、見つからなかった住所の市区町村を出すとき） */
+  startZoom?: number;
   /** PDF の分割図の市で、物件が載っている図（範囲の枠を重ねる） */
   sheet?: SheetHit;
   /** 地番で見つけた筆・地図で選んだ地点の筆（強調する） */
@@ -293,6 +295,7 @@ function fitLandPrice(map: MapLibreMap, [plng, plat]: [number, number], point?: 
 
 export default function LiveMap({
   point,
+  startZoom,
   sheet,
   parcel,
   mode = "pin",
@@ -396,7 +399,7 @@ export default function LiveMap({
         container: container.current,
         style: gsiStyle("pale", fill && line ? { fill, line } : undefined),
         ...(point
-          ? { center: [point.lng, point.lat] as [number, number], zoom: 17 }
+          ? { center: [point.lng, point.lat] as [number, number], zoom: startZoom ?? 17 }
           : narrowView(container.current)
             ? { center: JAPAN_CENTER, zoom: 5 }
             : { bounds: JAPAN_BOUNDS, fitBoundsOptions: { padding: pad } }),
