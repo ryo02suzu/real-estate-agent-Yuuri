@@ -7,6 +7,7 @@ import { deptLabel } from "@/lib/roadmap/dept";
 import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ASK, BRING } from "@/lib/inquiry";
+import { otherLawsText } from "@/lib/draft";
 import type { LookupResult, MapKind } from "@/lib/roadmap";
 import { buildingSummary } from "@/lib/roadmap/building";
 import { BUILDING_CREDIT } from "@/lib/roadmap/building-data";
@@ -384,6 +385,11 @@ function Memo({
                 <div className="flex gap-2 py-0.5">
                   <dt className="w-[7.5em] shrink-0 text-[10.5px] text-[#7a6a55]">埋蔵文化財</dt>
                   <dd className="min-w-0 flex-1 font-semibold">{isekiLine(isekiFor(m, result.lat, result.lng))}</dd>
+                </div>
+                {/* MICHILU が調べていない法令（重説の下書きと同じ。D22） */}
+                <div className="flex gap-2 py-0.5">
+                  <dt className="w-[7.5em] shrink-0 text-[10.5px] text-[#7a6a55]">ほかの法令</dt>
+                  <dd className="min-w-0 flex-1">{otherLawsText()}などは MICHILU では調べていません（役所で確認）</dd>
                 </div>
               </dl>
               <p className="mt-1 text-[9px] leading-[1.5] text-[#7a6a55]">

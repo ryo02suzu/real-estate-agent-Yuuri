@@ -135,6 +135,10 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(short).not.toContain("■ 確認先のリンク");
     expect(short).toContain("※出典：");
   });
+  it("詳しくの法令の章の終わりに、MICHILU が調べていない法令を書く。要点には出さない（D22）", () => {
+    expect(full).toContain("・このほかの法令：景観法・生産緑地法・土壌汚染対策法・航空法・国土利用計画法・道路法（道路予定区域など）・建築協定などは調べていません【要確認】\n　※役所で確認（一覧は宅地建物取引業法施行令3条）");
+    expect(short).not.toContain("このほかの法令");
+  });
   it("詳しく：法令・地番（所在をまとめた隣地）・確認先のリンク・出典まで", () => {
     expect(full).toContain("■ 法令上の制限（参考）");
     expect(full).toContain("■ 謄本・公図用の地番");

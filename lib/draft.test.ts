@@ -173,6 +173,12 @@ describe("重説・物件概要の下書き", () => {
     // 埋蔵文化財は都市計画が読めなくても、確かめる窓口と遺跡地図を出す（千代田区は都の地図。地点では開けない）
     expect(text).toContain("文化財保護法（埋蔵文化財包蔵地）：要確認（包蔵地（遺跡）に入るかは千代田区の教育委員会（文化財の担当）で確認）");
     expect(text).toContain("遺跡地図：東京都遺跡地図（https://tokyo-iseki.metro.tokyo.lg.jp/）");
+    // その他の法令の欄の終わりに、MICHILU が調べていない法令を書く（D22。宅地建物取引業法施行令3条1項の各号）
+    const other = buildDraft({ ...base, approximate: true }).find((x) => x.title === "その他の法令に基づく制限（参考）")!.rows;
+    const last = other[other.length - 1];
+    expect(last).toMatchObject({ label: "このほかの法令（MICHILU では調べていないもの）", value: "要確認", check: true });
+    expect(last.area).toBeUndefined();
+    expect(last.note).toBe("景観法・生産緑地法・土壌汚染対策法・航空法・国土利用計画法・道路法（道路予定区域など）・建築協定など。重要事項説明で説明する法令の一覧は宅地建物取引業法施行令3条。役所で確認");
     // 上下水道・ガスは、台帳の地図が無くても確かめる先を出す（千代田区は照会先を調べてあるので、水道局・下水道局の名前とページ）
     expect(text).toContain("■飲用水・ガス・排水施設（参考）");
     expect(text).toContain("飲用水（上水道）：要確認（前面道路の配水管・口径・引込み管の有無は、東京都水道局で確認）");

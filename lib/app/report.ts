@@ -30,6 +30,7 @@ import { contactName, noContactText, UTILITIES_CHECKED, utilitiesFor } from "../
 import { ROAD_CREDIT, STATION_CREDIT, stationLine, type StationWalk } from "../roadmap/walk";
 import { zoningRows, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import { ZONING_CREDIT } from "../roadmap/zoning-data";
+import { OTHER_LAWS_LIST, otherLawsText } from "../draft";
 import { RECORD_ITEMS, RECORD_TOPICS, type PropertyRecords } from "../records";
 import { compactParcels, half, jaDate, type Doc, type DocItem, type DocSection } from "./doc";
 import { ratioHint } from "./ratio-hint";
@@ -206,6 +207,8 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     }
     const iseki = isekiFor(m, result.lat, result.lng);
     if (full) items.push({ label: "埋蔵文化財", text: isekiLine(iseki), tone: "check", link: iseki.map ? { label: iseki.map.ref ? "遺跡の位置（参考の地図）" : "埋蔵文化財の地図", url: iseki.map.url } : undefined });
+    // MICHILU が調べていない法令（重説の下書き・調査メモと同じ。D22）
+    if (full) items.push({ label: "このほかの法令", text: `${otherLawsText()}などは調べていません`, tone: "check", note: `役所で確認（一覧は${OTHER_LAWS_LIST}）` });
     if (items.length) sections.push({ title: "法令上の制限（参考）", items });
   }
 

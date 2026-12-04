@@ -70,6 +70,19 @@ export const PENDING_SECTION = "読み込み中だった項目";
 
 const CHECK = "要確認";
 
+/**
+ * MICHILU が調べていない、重要事項説明の「法令に基づく制限」の主なもの（D22）。重説で説明する制限（宅地建物取引業法35条1項2号）の
+ * うち政令で定めるものは、宅地建物取引業法施行令3条1項の各号（e-Gov 法令 API v2 で、令和8年4月1日施行の版を 2026-12-04 に確かめた：
+ * 景観法 7号・生産緑地法 5号・土壌汚染対策法 57号・航空法 53号・国土利用計画法 54号・道路法 48号（91条1項の道路予定区域など）・
+ * 建築基準法 2号（75条の建築協定））。MICHILU が国のデータで読む都市計画・盛土規制法・砂防などの区域・自然公園・農地・森林・文化財の
+ * ほかにも、こういう法令があることを、書類の終わりに書く（全部は挙げない。「など」）。区域に入るかどうかは言わない
+ */
+export const OTHER_LAWS_UNCHECKED = ["景観法", "生産緑地法", "土壌汚染対策法", "航空法", "国土利用計画法", "道路法（道路予定区域など）", "建築協定"] as const;
+/** 調べていない法令の並び（「景観法・生産緑地法・…・建築協定」） */
+export const otherLawsText = (): string => OTHER_LAWS_UNCHECKED.join("・");
+/** 重説で説明する法令の一覧の在りか（宅地建物取引業法施行令3条） */
+export const OTHER_LAWS_LIST = "宅地建物取引業法施行令3条";
+
 /** 重要事項説明書（法令上の制限・道路・災害）と販売図面（物件概要）の欄の並びの下書き */
 export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, schools, stations, pois, confirmed, failed, pending }: DraftInput = {}): DraftSection[] {
   const m = result.municipality;
@@ -228,6 +241,9 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
   const ik = isekiFor(m, result.lat, result.lng);
   other.push({ label: "文化財保護法（埋蔵文化財包蔵地）", value: CHECK, note: `包蔵地（遺跡）に入るかは${ik.office}で確認${ik.note ? `。${ik.note}` : ""}`, check: true });
   if (ik.map) other.push({ label: ik.map.ref ? "遺跡の位置（参考）" : "遺跡地図", value: `${ik.map.name}${ik.map.at ? "（物件の場所で開く）" : ""}`, note: ik.map.url });
+  // MICHILU が調べていない法令（D22）。前はこの欄が文化財で終わり、ほかの法令は無いように読めた。区域に入るかは言わないので area は
+  // 付けない（物件概要書の Excel には載せない。2026-11-22 の決め「無いところはいらない」）
+  other.push({ label: "このほかの法令（MICHILU では調べていないもの）", value: CHECK, note: `${otherLawsText()}など。重要事項説明で説明する法令の一覧は${OTHER_LAWS_LIST}。役所で確認`, check: true });
   sections.push({ title: "その他の法令に基づく制限（参考）", rows: other });
 
   // 敷地と道路との関係

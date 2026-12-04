@@ -192,6 +192,11 @@ describe("下書き（buildDraft）からの通し", () => {
   const { parts, credits } = overviewParts(draft);
   const part = (re: RegExp) => parts.find((p) => re.test(p.title))!;
 
+  it("下書きの「このほかの法令（MICHILU では調べていないもの）」は物件概要書に載せない（区域に入るものだけ。2026-11-22 の決め。D22）", () => {
+    expect(draft.find((x) => /^その他の法令/.test(x.title))!.rows.some((r) => /^このほかの法令/.test(r.label))).toBe(true);
+    expect(JSON.stringify(parts)).not.toContain("このほかの法令");
+  });
+
   /** 所在（地番）の欄の内容と、物件の名前（表題・ファイルの名前） */
   const lotOf = (parcels: NonNullable<Parameters<typeof buildDraft>[1]>["parcels"], over: Partial<typeof base> = {}) => {
     const d = buildDraft({ ...base, ...over }, { parcels });
