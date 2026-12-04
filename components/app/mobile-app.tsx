@@ -114,7 +114,7 @@ import { ActionBar, type BarAction } from "./action-bar";
 import { noteMapOpen, roadMapKind, useMapOpened } from "@/lib/app/map-visit";
 // 前回開いていたシートを戻す期限（公式道路図・電話から戻ったときのため。それより古ければタブとスクロール位置だけ）。確認の記録の
 // シートも同じ書き方・同じ時間で戻す（lib/app/record-resume.ts。PC と同じ）
-import { recordSheetName, RESUME_SHEET_MS, resumeRecordTopic } from "@/lib/app/record-resume";
+import { docSheetName, recordSheetName, REPORT_SHEET, RESUME_SHEET_MS, resumeRecordTopic, resumeSheetName, TODO_SHEET } from "@/lib/app/record-resume";
 import {
   MapAppsSheet,
   pickSections,
@@ -1752,7 +1752,10 @@ function PropertyView({
   const [recordTopic, setRecordTopic] = useState<RecordTopic | null>(() => (resume ? (resumeRecordTopic(resume.sheet, resume.at) ?? null) : null));
   const statuses = topicStatuses(result, data, records, offline);
   const [mapApps, setMapApps] = useState(false);
-  const [triage, setTriage] = useState(false);
+  // レポート・書類・次にやることのシートも、30 分以内なら開き直す（iPad を回して PC の画面になって戻したとき・タブが読み込み直されたとき。
+  // MF-11。lib/app/record-resume.ts）
+  const reopen = resume ? resumeSheetName(resume.sheet, resume.at) : undefined;
+  const [triage, setTriage] = useState(reopen === TODO_SHEET);
   // レポートのシートを結果の文面の画面で開くか（書類・出力のページで「結果の文面」を選んだとき）
   const [reportText, setReportText] = useState(false);
   // 結果の文面の長さ（要点・詳しく。端末に覚える）
@@ -1771,12 +1774,18 @@ function PropertyView({
       // 保存できない端末では、開いている間だけ覚える
     }
   };
-  const [draft, setDraft] = useState(false);
-  const [guide, setGuide] = useState(false);
+  const [draft, setDraft] = useState(reopen === docSheetName("draft"));
+  const [guide, setGuide] = useState(reopen === docSheetName("guide"));
   // 役所の照会文・謄本用の地番の一覧（文面のシート）・調査メモの印刷の確認（components/app/doc-sheets.tsx）
-  const [inquiry, setInquiry] = useState(false);
-  const [parcelsDoc, setParcelsDoc] = useState(false);
-  const [memo, setMemo] = useState(false);
+  const [inquiry, setInquiry] = useState(reopen === docSheetName("inquiry"));
+  const [parcelsDoc, setParcelsDoc] = useState(reopen === docSheetName("parcels"));
+  const [memo, setMemo] = useState(reopen === docSheetName("memo"));
+  // レポートのシートは MobileApp が持つので、出てから開き直す
+  useEffect(() => {
+    if (reopen === REPORT_SHEET) queueMicrotask(() => setReport(true));
+    // 開いたとき 1 回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [full, setFull] = useState<MapOpen | null>(null);
   // 見出しの「推定の位置」の説明を出しているか
   const [about, setAbout] = useState(false);
@@ -2130,7 +2139,11 @@ function PropertyView({
   }, []);
   // 再開のために、開いているタブ・シートと止まったときのスクロール位置を残す（この物件の鍵があるときだけ）
   // 開いているシート（確認の記録のシートは「record:road」。lib/app/record-resume.ts）
-  const detailKind = recordTopic ? recordSheetName(recordTopic) : detail?.kind;
+  // （レポート・書類・次にやることも。開いているのは 1 つ：書類はレポートから開くとレポートに代わる）
+  const detailKind = recordTopic
+    ? recordSheetName(recordTopic)
+    : (detail?.kind ??
+      (inquiry ? docSheetName("inquiry") : parcelsDoc ? docSheetName("parcels") : memo ? docSheetName("memo") : draft ? docSheetName("draft") : guide ? docSheetName("guide") : triage ? TODO_SHEET : report ? REPORT_SHEET : undefined));
   const ll = plainPoint(query, result) ? `${result.lat},${result.lng}` : "";
   useEffect(() => {
     if (!pid) return;
@@ -2145,7 +2158,13 @@ function PropertyView({
     });
   }, [pid, title, myKey, ll, tab, detailKind, scroller]);
   // 物件を閉じたら（戻る・ほかの物件）、残した記録のシートを消す（PC と同じ。調べ直したときにひとりでに開かないように）
-  useEffect(() => () => dropResumeRecordSheet(pid), [pid]);
+  // （iPad を回して PC の画面になったときは消さない。戻したときに開き直す。MF-11）
+  useEffect(
+    () => () => {
+      if (!matchMedia("(min-width: 1024px)").matches) dropResumeRecordSheet(pid);
+    },
+    [pid],
+  );
   // スクロール中は下部操作バーを薄くし、止まったら戻す（止まった位置を再開のために残す）
   const [scrolling, setScrolling] = useState(false);
   useEffect(() => {

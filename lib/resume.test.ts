@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { closesWithProperty, docSheetName, RESUME_SHEET_MS, resumeSheetName } from "./app/record-resume";
 import { dropResumeRecordSheet, latestResume, loadResume, RESUME_DAYS, saveResume } from "./resume";
 
 const store = new Map<string, string>();
@@ -34,6 +35,18 @@ describe("調査の再開", () => {
     dropResumeRecordSheet("a:x");
     expect(loadResume("a:x")?.sheet).toBe("roads");
     expect(() => dropResumeRecordSheet("a:none")).not.toThrow();
+  });
+  it("レポート・書類・次にやることのシートも、物件を閉じたら消す（回したときは消さずに開き直す。MF-11）", () => {
+    for (const sheet of ["report", "doc:inquiry", "todo"]) {
+      saveResume({ pid: "a:x", label: "x", historyKey: "x", tab: "basic", sheet, scroll: 0 });
+      expect(resumeSheetName(loadResume("a:x")?.sheet, loadResume("a:x")!.at)).toBe(sheet);
+      // 30 分を過ぎたら開き直さない
+      expect(resumeSheetName(sheet, Date.now() - RESUME_SHEET_MS - 1)).toBeUndefined();
+      dropResumeRecordSheet("a:x");
+      expect(loadResume("a:x")?.sheet).toBeUndefined();
+    }
+    expect(closesWithProperty("roads")).toBe(false);
+    expect(docSheetName("parcels")).toBe("doc:parcels");
   });
   it("鍵の無い物件は残さない", () => {
     saveResume({ pid: "", label: "", historyKey: "", tab: "basic", scroll: 0 });

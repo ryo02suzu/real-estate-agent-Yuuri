@@ -1,5 +1,6 @@
 // 調査の再開：物件ごとに、開いていたタブ・開いていたシート・スクロール位置を端末の localStorage に残す（サーバーには送らない）。
 // 公式道路図や電話から戻ったとき、履歴から開いたときに、前回見ていた所から続けられる。ホームの「続きから」は直近7日の物件
+import { closesWithProperty } from "./app/record-resume";
 const KEY = "michilu:resume";
 /** 覚えておく物件の数 */
 const MAX = 50;
@@ -67,14 +68,14 @@ export function latestResume(now = Date.now()): Resume | undefined {
 }
 
 /**
- * 物件を閉じたとき（戻る・ほかの物件を調べる）：残した確認の記録のシート（「record:road」）だけを消す（PC と同じ。10）。
- * タブ・スクロール位置・ほかのシートは今までどおり残す
+ * 物件を閉じたとき（戻る・ほかの物件を調べる）：残した確認の記録のシート（「record:road」）と、レポート・書類・次にやることのシート
+ * （lib/app/record-resume.ts の closesWithProperty）を消す（PC と同じ。10）。タブ・スクロール位置・ほかのシートは今までどおり残す
  */
 export function dropResumeRecordSheet(pid: string): void {
   if (!pid) return;
   const all = load();
   const r = all[pid];
-  if (!r?.sheet?.startsWith("record:")) return;
+  if (!closesWithProperty(r?.sheet)) return;
   all[pid] = { ...r, sheet: undefined };
   save(all);
 }
