@@ -39,6 +39,8 @@ export const GESTURE_MS = 4000;
 export const AFTER_WRITE_MS = 1000;
 /** 読み込み直したとき、重ねていたものを画面が自分で開き直すのを待つ長さ（30 分以内のシートの開き直し） */
 export const ADOPT_MS = 1500;
+/** ページから物件を開くとき、結果の項目を書くまで、ページの項目をそのまま残す長さの上限（調べられなかったときは release で終わる） */
+export const HOLD_MS = 30000;
 /** go() のあと popstate が来なかったときに待つのをやめる長さ（行き先が無いときは来ない） */
 const POP_WAIT_MS = 700;
 
@@ -110,6 +112,8 @@ export function createBackStack(env: BackEnv) {
   let traversing: unknown = null;
   let waiters: (() => void)[] = [];
   let listening = false;
+  /** ページから物件を開いている（hold）。結果の項目を書く・調べ終わる（release）まで、ページの項目を残す */
+  let holding = false;
 
   const open = () => layers.filter((l) => !l.closing && !l.absorbed);
   const want = (): Snap => {
@@ -217,7 +221,7 @@ export function createBackStack(env: BackEnv) {
       setPage = set;
       const snap = snapOf(env.history.state);
       page = set ? snap.page : undefined;
-      if (set && snap.layers > 0) {
+      if (set && (snap.layers > 0 || snap.page)) {
         // 読み込み直した：画面が自分で開き直すものを待ってから、開いていないものの項目を外す
         quietUntil = Math.max(quietUntil, env.now() + ADOPT_MS);
         schedule(ADOPT_MS, true);
@@ -227,6 +231,20 @@ export function createBackStack(env: BackEnv) {
     pageChanged(p: string | undefined) {
       if ((p ?? "") === (page ?? "")) return;
       page = p;
+      schedule();
+    },
+    /**
+     * ページ（お気に入り・書類・出力など）から物件を開く：画面は先にホーム（調べています）にしても、結果の項目はページの項目の上に
+     * 積む（「戻る」でそのページへ）。調べ終わったら release
+     */
+    hold() {
+      holding = true;
+      quietUntil = Math.max(quietUntil, env.now() + HOLD_MS);
+    },
+    release() {
+      if (!holding) return;
+      holding = false;
+      quietUntil = env.now();
       schedule();
     },
     /** いまの項目（読み込み直した・戻った先の page） */
@@ -248,6 +266,7 @@ export function createBackStack(env: BackEnv) {
       await this.settled();
       if (step === "none") return;
       for (const l of layers) l.absorbed = true;
+      holding = false;
       quietUntil = env.now() + AFTER_WRITE_MS;
       const st = env.history.state;
       const d = depthOf(st);

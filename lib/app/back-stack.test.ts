@@ -272,4 +272,29 @@ describe("createBackStack", () => {
     await g;
     expect(h.index).toBe(0);
   });
+
+  it("ページから物件を開く（hold）：画面は先にホームでも、結果はページの項目の上に積む。調べられなかったら（release）ページの項目を外す", async () => {
+    const { h, back, setPage } = setup("/");
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    back.hold();
+    setPage(undefined);
+    await tick(500);
+    expect(snapOf(h.history.state)).toEqual({ page: "favorites", layers: 0 });
+    await back.write("push", "/#q=a");
+    await tick(AFTER_WRITE_MS + 50);
+    expect(h.entries.map((e) => e.url)).toEqual(["/", "/", "/#q=a"]);
+    h.back();
+    await tick();
+    expect(snapOf(h.history.state)).toEqual({ page: "favorites", layers: 0 });
+    // 調べられなかった
+    back.hold();
+    setPage(undefined);
+    await tick(500);
+    expect(h.index).toBe(1);
+    back.release();
+    await tick();
+    expect(h.index).toBe(0);
+  });
 });

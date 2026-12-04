@@ -266,6 +266,10 @@ type AppSheet = "help" | "cities" | "sources" | "install" | "storage" | "sender"
 /** ホームの最近の検索 ⇄ 履歴のつながる動き（morphTo）で、行・板・検索欄のほかに名前を付ける所（ロゴの帯・ページの名前） */
 const MORPH_SHELL: ReadonlySet<string> = new Set(["app-brand", "page-title"]);
 
+const NAV_KEYS: readonly NavKey[] = ["home", "history", "favorites", "docs", "account"];
+/** 「戻る」の項目に書いたページの名前（無い・知らない名前はホーム＝検索の画面） */
+const navOf = (p: string | undefined): NavKey => (NAV_KEYS as readonly string[]).includes(p ?? "") ? (p as NavKey) : "home";
+
 export function MobileApp(props: MobileAppProps) {
   const {
     shown,
@@ -363,6 +367,22 @@ export function MobileApp(props: MobileAppProps) {
     };
   }, [back]);
   useBackLayer(favAll, () => setFavAll(false), back);
+  // 下のメニューのページ（履歴・お気に入り・書類・出力・その他）も「戻る」の項目にする。戻った・進んだ先の項目のページを出し、
+  // 読み込み直したら、その項目のページを出し直す
+  useEffect(() => {
+    const snap = back.bindPage((p) => setPage(navOf(p)));
+    if (snap.page) queueMicrotask(() => setPage(navOf(snap.page)));
+    return () => {
+      back.bindPage(null);
+    };
+  }, [back]);
+  useEffect(() => {
+    back.pageChanged(page === "home" ? undefined : page);
+  }, [back, page]);
+  // ページから物件を開いて、調べ終わった（調べられなかったときも、ページの項目を残すのをやめる）
+  useEffect(() => {
+    if (!loading) back.release();
+  }, [back, loading]);
   const unread = useUnreadNews();
   const offline = useOffline();
   const standalone = useStandalone();
@@ -394,21 +414,41 @@ export function MobileApp(props: MobileAppProps) {
     ? `${shown.query}|${shown.result.status}|${"lat" in shown.result ? `${shown.result.lat},${shown.result.lng}` : ""}`
     : "";
   useEffect(() => {
+    // 出すページは、いまの「戻る」の項目のもの（新しく調べた物件の項目はホーム。「戻る」で履歴などのページの項目へ戻ったときは、そのページ）
+    const landed = navOf(back.current().page);
     // 履歴から開いた物件から戻った（物件の画面が閉じた）ときは、出たときの履歴へ戻る（絞り込み・位置は HistoryPage が戻す）
     if (!resultKey && backTo.current === "history") {
       const snap = histSnap.current;
       backTo.current = null;
       histSnap.current = null;
       queueMicrotask(() => {
-        setHistRestore(snap);
+        if (landed === "history") setHistRestore(snap);
         setFromHistory(false);
-        setPage("history");
+        setPage(landed);
       });
       return;
     }
-    queueMicrotask(() => setPage("home"));
+    queueMicrotask(() => setPage(landed));
     scroller.current?.scrollTo(0, 0);
-  }, [resultKey]);
+  }, [resultKey, back]);
+  // 物件の画面の上にページを開いて「戻る」（検索のタブ）で物件へ戻ったら、開く前の位置へ（前はいちばん上へ戻っていた）
+  const propTop = useRef({ key: "", top: 0 });
+  useEffect(() => {
+    const sc = scroller.current;
+    if (!sc || page !== "home" || !resultKey) return;
+    const save = () => {
+      propTop.current = { key: resultKey, top: sc.scrollTop };
+    };
+    sc.addEventListener("scroll", save, { passive: true });
+    return () => sc.removeEventListener("scroll", save);
+  }, [page, resultKey]);
+  useLayoutEffect(() => {
+    const sc = scroller.current;
+    const t = propTop.current;
+    if (sc && page === "home" && resultKey && t.key === resultKey && t.top > 0) sc.scrollTo(0, t.top);
+    // ページが変わったときだけ（resultKey は見ない。新しく調べた物件は、上の効果がいちばん上へ送る）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
   // 物件を開けなかったら（見つからない等）、頼まれていたレポートも開かない
   const status = shown?.result.status;
   useEffect(() => {
@@ -649,12 +689,15 @@ export function MobileApp(props: MobileAppProps) {
     setReport(false);
     setMenu(false);
     takeOff(h.address.replace(/^地番\s*/, ""));
+    if (page !== "home") back.hold();
     setPage("home");
     onPickHistory(h);
   };
   const pickRecent = (h: HistoryItem) => {
     forgetBack();
     if (page === "home" && !shown) takeOff(h.address.replace(/^地番\s*/, ""));
+    // お気に入り・書類・出力などのページから開いた：結果はそのページの項目の上に積む（「戻る」でそのページへ）
+    if (page !== "home") back.hold();
     setPage("home");
     onPickHistory(h);
   };
@@ -668,12 +711,16 @@ export function MobileApp(props: MobileAppProps) {
     histSnap.current = snap;
     setFromHistory(true);
     setHistRestore(null);
-    if (takeOff(h.address.replace(/^地番\s*/, ""))) setPage("home");
-    else setOpening(historyKey(h));
+    // 履歴のページは、結果を出すまでそのまま（結果の項目を履歴の項目の上に積む。「戻る」で履歴へ）
+    if (!takeOff(h.address.replace(/^地番\s*/, ""))) setOpening(historyKey(h));
     onPickHistory(h);
   };
-  /** 物件の画面の「戻る」。検索する前のホームに戻る */
+  /** 物件の画面の「戻る」。検索する前のホームに戻る。履歴から開いた物件は、端末の「戻る」と同じく、ひとつ前の履歴の項目へ */
   const backHome = () => {
+    if (fromHistory) {
+      void back.go(-1);
+      return;
+    }
     setPage("home");
     props.onHome();
   };
