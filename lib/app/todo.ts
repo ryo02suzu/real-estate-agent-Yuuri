@@ -34,6 +34,9 @@ export function groupOf(id: string): TodoGroupKey {
       return "life";
     case "site":
       return "site";
+    case "road-ledger":
+      // 道路台帳は市区町村の道路管理の担当課（D8）
+      return "city";
     default:
       // road・chosei・toshi・iseki・building など
       return "city";

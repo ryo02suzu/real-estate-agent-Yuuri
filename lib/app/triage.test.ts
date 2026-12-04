@@ -4,6 +4,7 @@ import type { HazardReport } from "../roadmap/hazard";
 import { HAZARDS } from "../roadmap/hazard";
 import type { Parcel } from "../roadmap/parcel";
 import type { Zoning, ZoningStatus } from "../roadmap/zoning";
+import { ASK, ASK_LEDGER } from "../inquiry";
 import { triageLines, triageOf, warnCountText, type TriageInput } from "./triage";
 
 const m = findMunicipality("13113")!; // 渋谷区
@@ -402,9 +403,13 @@ describe("次にやること", () => {
   it("道路・謄本・ハザード・上下水道・現地は必ず入り、優先の順に並ぶ。物件の注意に合わせて聞くことが増える", () => {
     const t = triageOf(loaded());
     const ids = t.actions.map((a) => `${a.priority}:${a.id}`);
-    expect(ids.slice(0, 7)).toEqual(["1:road", "1:touki", "1:hazard", "1:utility", "1:building", "1:site", "2:toshi"]);
+    // 道路台帳は道路のすぐ後。都市計画は注意（防火地域・高度地区・地区計画）があるので必ず（D8）
+    expect(ids.slice(0, 8)).toEqual(["1:road", "1:road-ledger", "1:touki", "1:toshi", "1:hazard", "1:utility", "1:building", "1:site"]);
     const road = t.actions.find((a) => a.id === "road")!;
     expect(road.what[0]).toContain("セットバック");
+    // 道路種別の窓口で聞くことは 3 つ（公道か私道か・認定幅員は道路台帳へ）
+    expect(road.what.slice(-3)).toEqual([...ASK]);
+    expect(road.what.join("")).not.toContain("私道");
     expect(road.where).toBe("渋谷区 都市整備部 建築課 調査係");
     expect(road.phone).toBe("03-3463-2734");
     expect(road.how).toContain("電話・FAX・メールでは答えてもらえない");
@@ -422,6 +427,28 @@ describe("次にやること", () => {
     expect(hazard.what.at(-1)).toContain("洪水の浸水想定区域（0.5〜3m）");
     const b = t.actions.find((a) => a.id === "building")!;
     expect(b.what.at(-1)).toContain("耐震診断");
+  });
+
+  it("道路台帳のやること：いつも道路のすぐ後に必ず。道路管理の担当課・公道か私道か・認定幅員・道路台帳のリンクだけ（D8）", () => {
+    for (const t of [triageOf(loaded()), triageOf(loaded({ zoning: { status: "loading" }, roads: { status: "error" } }))]) {
+      const i = t.actions.findIndex((a) => a.id === "road-ledger");
+      expect(t.actions[i - 1].id).toBe("road");
+      const a = t.actions[i];
+      expect(a).toMatchObject({ priority: 1, title: "道路台帳で公道・私道と認定幅員を確かめる", where: "渋谷区の道路管理の担当課", what: [...ASK_LEDGER] });
+      expect(a.how).toContain("宅地建物取引業法35条1項3号");
+      expect(a.links).toEqual(base.links.filter((l) => l.kind === "public_road").map((l) => ({ label: l.label, url: l.url })));
+      // 道路種別の地図は道路のやることのまま（道路台帳の地図は入れない）
+      expect(t.actions.find((x) => x.id === "road")!.links!.some((l) => a.links!.some((k) => k.url === l.url))).toBe(false);
+    }
+  });
+
+  it("都市計画のやることは「念のため」にしない：都市計画の注意か読めていないデータがあれば必ず、無ければこの物件で必要（D8）", () => {
+    const plain: Zoning = { youto: [{ name: "第一種住居地域", code: 5, bcr: 60, far: 200 }], youtoNear: [], senbiki: "市街化区域", tokei: true, jyuntoshi: false, koudoti: false, others: [] };
+    const pr = (over: Partial<TriageInput>) => triageOf(loaded(over)).actions.find((a) => a.id === "toshi")!.priority;
+    expect(pr({ zoning: { status: "ok", zoning: plain, st } })).toBe(2);
+    expect(pr({ zoning: { status: "ok", zoning: { ...plain, bouka: "防火地域" }, st } })).toBe(1);
+    expect(pr({ zoning: { status: "loading" } })).toBe(1);
+    expect(pr({ zoning: { status: "error" } })).toBe(1);
   });
 
   it("市街化調整区域なら「建てられるか」を先に確かめる項目が入る", () => {

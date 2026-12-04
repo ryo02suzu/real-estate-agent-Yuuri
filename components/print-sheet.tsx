@@ -6,7 +6,7 @@
 import { deptLabel } from "@/lib/roadmap/dept";
 import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ASK, BRING } from "@/lib/inquiry";
+import { ASK, ASK_LEDGER, BRING } from "@/lib/inquiry";
 import { otherLawsText } from "@/lib/draft";
 import type { LookupResult, MapKind } from "@/lib/roadmap";
 import { buildingSummary } from "@/lib/roadmap/building";
@@ -511,7 +511,8 @@ function Memo({
       ) : (
       <Block title="窓口で聞くこと・回答メモ">
         <ol className="space-y-1">
-          {ASK.map((a, i) => (
+          {/* 道路台帳で聞くこと（公道か私道か・認定幅員）も続けて（D8） */}
+          {[...ASK, ...ASK_LEDGER].map((a, i) => (
             <li key={a} className="break-inside-avoid">
               <p className="text-[10.5px]">
                 {i + 1}. {a}

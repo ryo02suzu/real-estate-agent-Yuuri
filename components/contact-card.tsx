@@ -4,7 +4,7 @@ import { deptLabel } from "@/lib/roadmap/dept";
 import { useState } from "react";
 import { inquiryLetter, letterText } from "@/lib/app/inquiry-letter";
 import { inquiryInputOf, writtenRefusal } from "@/lib/app/inquiry-template";
-import { ASK, BRING } from "@/lib/inquiry";
+import { ASK, ASK_LEDGER, BRING } from "@/lib/inquiry";
 import type { Contact } from "@/lib/roadmap";
 import { parsePhones } from "@/lib/phone";
 import { useSender } from "@/lib/sender";
@@ -148,6 +148,16 @@ function InquirySheet({ open, onClose, dept, contact, result, onMemo }: { open: 
         {ASK.map((a, i) => (
           <li key={a} className="flex gap-2">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-mint text-[11px] text-brand">{i + 1}</span>
+            {a}
+          </li>
+        ))}
+      </ol>
+      {/* 公道か私道か・認定幅員は、道路管理の担当課の道路台帳で（建築の担当と同じ窓口のこともある。D8） */}
+      <h4 className="mb-1.5 mt-4 text-[13px] font-semibold text-ink [@media(max-height:720px)]:mt-2.5 [@media(max-height:720px)]:mb-1">道路台帳（道路管理の担当課）で聞くこと</h4>
+      <ol className="space-y-1.5 text-[13px] text-ink [@media(max-height:720px)]:space-y-0.5 [@media(max-height:720px)]:text-[12px]">
+        {ASK_LEDGER.map((a, i) => (
+          <li key={a} className="flex gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-mint text-[11px] text-brand">{ASK.length + i + 1}</span>
             {a}
           </li>
         ))}

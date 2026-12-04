@@ -41,7 +41,8 @@ describe("照会の文面：差し込み", () => {
     expect(m.text).toContain("差出人=株式会社テスト不動産\n担当：営業部 山田\n電話：03-1111-2222　メール：info@example.co.jp\n");
     expect(m.text).toContain("会社名=株式会社テスト不動産\n担当者=営業部 山田\n電話=03-1111-2222\nメール=info@example.co.jp\n");
     expect(m.text).toContain("聞くこと=(1) 前面道路の建築基準法上の種別");
-    expect(m.text).toContain("\n(5) 公道（市道など）か私道か\n");
+    // (4) は道路管理の担当が別なら課を聞き、(5) は区道・町道も挙げる（D7）
+    expect(m.text).toContain("\n(4) 道路の幅員（認定幅員・現況幅員）と、道路境界の確定の有無（道路管理のご担当が別の場合は、ご担当の課をお教えください）\n(5) 公道（区道・市道・町道など）か私道か\n");
     expect(m.text).toMatch(/回答欄=道路の種別：□42条1項1号.*\n幅員：.*\n後退（セットバック）：.*\n位置指定道路：.*\n道路の別：.*\nご回答日：.*\nご担当者：$/);
     // 字下げした行に書くと、2行目からも同じ字下げ
     expect(mergeTemplate("　{{聞くこと}}", values).text.split("\n")).toEqual(values.聞くこと.split("\n").map((x) => `　${x}`));

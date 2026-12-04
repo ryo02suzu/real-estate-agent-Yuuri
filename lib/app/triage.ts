@@ -13,7 +13,7 @@
 // （2026-11-29 のパッケージ 3 で防火地域・盛土規制法の区域・都市計画道路を要確認にしたが、44 の決めと合わないので戻した。都市計画道路は
 // データの線が計画線（両側の線）で、地点が計画線の中かを 1 本の線までの距離では決められないので、要確認のまま（201 の C））
 import { deptLabel } from "../roadmap/dept";
-import { ASK, BRING } from "../inquiry";
+import { ASK, ASK_LEDGER, BRING } from "../inquiry";
 import type { LookupResult } from "../roadmap";
 import type { BuildingResult } from "../roadmap/building";
 import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
@@ -522,6 +522,20 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
     });
   }
 
+  // 1b. 道路台帳：公道か私道か・認定幅員・道路の境界（D8）。重説の「私道に関する負担に関する事項」（宅地建物取引業法35条1項3号
+  // 「当該契約が建物の貸借の契約以外のものであるときは、私道に関する負担に関する事項」。e-Gov 法令 API v2・令和8年4月1日施行の版を
+  // 2026-12-04 に確かめた）は、売買ではいつも説明するので必ず（priority 1）。建築の担当で聞く道路種別とは窓口が別のことが多い。
+  // 確かめた結果の欄は持たない（道路の確認の記録の 4 つの項目は変えない。リーダーの決め）ので、済みの印だけ
+  out.push({
+    id: "road-ledger",
+    priority: 1,
+    title: "道路台帳で公道・私道と認定幅員を確かめる",
+    where: dept(m, "道路管理"),
+    what: [...ASK_LEDGER],
+    how: "公道か私道かは、重要事項説明の「私道に関する負担」（宅地建物取引業法35条1項3号）に関わります。道路台帳・認定路線図をネットで見られる市区町村もあります（下のリンク）。建築の担当と同じ窓口のこともあります。",
+    links: result.links.filter((l) => l.kind === "public_road").map((l) => ({ label: l.label, url: l.url })),
+  });
+
   // 2. 市街化調整区域：建てられるかを先に
   if (has("senbiki"))
     out.push({
@@ -562,6 +576,9 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
   {
     const z = input.zoning.status === "ok" ? input.zoning : undefined;
     const needs = !z || ["outside", "plan-road", "plan-road-nodata", "youto-near", "chikukei", "chikukei-nodata", "koudoti", "ratio", "youto-nodata"].some(has);
+    // 重説の数値は市区町村の都市計画図で確かめるので「念のため」（3）にはしない。データを読めていない・都市計画の注意（防火地域・
+    // 用途地域の境目など）があれば必ず（1）、無ければこの物件で必要（2）（D8。前は注意があっても 3 のことがあり、最後に回っていた）
+    const zoningFirst = !z || issues.some((i) => i.topic === "zoning");
     if (needs) {
       const what: string[] = [];
       // まだ読み込み中のときは「読めなかった」と言わない（読み込み中のままコピーしたときも、そのとおりに書く）
@@ -575,8 +592,8 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
       if (has("chikukei")) what.push("地区計画の内容（用途・高さ・壁面の位置・最低敷地面積・届出）");
       if (has("chikukei-nodata")) what.push("地区計画の区域に入るかと、その内容（国のデータに区域が無い）");
       if (has("outside")) what.push("都市計画区域の外での建築の扱い");
-      out.push({ id: "toshi", priority: !z || has("ratio") || has("youto-nodata") ? 1 : 2, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what, how: "都市計画図（縦覧）か窓口。多くの市は都市計画情報をネットでも公開しています。" });
-    } else out.push({ id: "toshi", priority: 3, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what: ["用途地域・建ぺい率・容積率・防火地域の指定値（データは概ねの位置。重説の数値は市の都市計画図で）"] });
+      out.push({ id: "toshi", priority: zoningFirst ? 1 : 2, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what, how: "都市計画図（縦覧）か窓口。多くの市は都市計画情報をネットでも公開しています。" });
+    } else out.push({ id: "toshi", priority: zoningFirst ? 1 : 2, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what: ["用途地域・建ぺい率・容積率・防火地域の指定値（データは概ねの位置。重説の数値は市の都市計画図で）"] });
   }
 
   // 5. 盛土規制法・土砂災害等の区域・自然公園など。区域のデータを読めなかったときも、その区域を確かめる項目を残す（前は読めなかった
