@@ -257,8 +257,8 @@ export default function Home() {
   async function backHome() {
     const back = backStack();
     await back.settled();
-    const depth = back.depth();
-    if (depth > 0) await back.go(-depth);
+    // 数は、閉じる「戻る」が終わってから数え直す（≡ を閉じる「戻る」と入れ違うと、行き先の無い数だけ戻ろうとして止まっていた）
+    if (back.depth() > 0) await back.go(() => -back.depth());
     else {
       await back.write("replace", pageUrl(window.location, buildHash({}, window.location.hash)));
       atUrl.current = window.location.href;
