@@ -7,6 +7,7 @@
 // 幅393ptの絵の寸法で描き、画面の幅に合わせて拡大・縮小する（components/app/zoom.ts）。下から出す画面（シート）は拡大・縮小しない
 import {
   ChevronLeft,
+  ChevronRight,
   CircleHelp,
   Hand,
   Maximize2,
@@ -188,11 +189,13 @@ import {
   HeroChip,
   PlaceBanner,
   PropertyHero,
+  tabNeighbors,
   tabOf,
   TABS,
   TabSegments,
   type TabKey,
 } from "./result-head";
+import { GPill } from "./g-ui";
 import { AccountPage, TabBanner } from "./tab-pages";
 import { HistoryBackdrop, HistoryPage, historyPhoto, historyTop, HistoryUndoToast, type HistorySnapshot } from "./history";
 import { LaunchIntro } from "./launch";
@@ -2213,6 +2216,8 @@ function PropertyView({
 
   // 道路のタブへ切り替えたあとに送る位置の元（タブの中身が描けてから送る。8）
   const roadReveal = useRef<{ base: number } | null>(null);
+  // タブの終わりの「‹ 前：…」「次：… ›」
+  const adj = tabNeighbors(tab);
   const changeTab = (t: TabKey) => {
     if (t === tab) return;
     setTab(t);
@@ -2762,6 +2767,22 @@ function PropertyView({
           {tab === "hazard" && <HazardTab {...props} />}
           {tab === "around" && <AroundTab {...props} />}
           {tab === "price" && <PriceTab {...props} />}
+          {/* タブの終わりから、前・次のタブへ（上のタブまで指を伸ばさなくてよい。押せる所は上下に広げて 44px） */}
+          <div className="mt-[18px] flex items-center justify-between gap-[8px]">
+            {adj.prev ? (
+              <GPill onClick={() => changeTab(adj.prev!.key)} label={`前のタブ（${adj.prev.long}）へ`} icon={<ChevronLeft size={15} strokeWidth={2} absoluteStrokeWidth />} className="relative after:absolute after:inset-x-0 after:-inset-y-[4px] after:content-['']">
+                前：{adj.prev.long}
+              </GPill>
+            ) : (
+              <span />
+            )}
+            {adj.next && (
+              <GPill onClick={() => changeTab(adj.next!.key)} label={`次のタブ（${adj.next.long}）へ`} className="relative after:absolute after:inset-x-0 after:-inset-y-[4px] after:content-['']">
+                次：{adj.next.long}
+                <ChevronRight size={15} strokeWidth={2} absoluteStrokeWidth />
+              </GPill>
+            )}
+          </div>
         </div>
       </div>
       {barSlot &&

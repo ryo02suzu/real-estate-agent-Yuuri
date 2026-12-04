@@ -21,6 +21,12 @@ export const TABS: { key: TabKey; label: string; long: string }[] = [
   { key: "price", label: "相場", long: "相場・取引事例" },
 ];
 
+/** 前と次のタブ（タブの終わりの「‹ 前：道路」「次：法令・規制 ›」。最初のタブは次だけ、最後のタブは前だけ） */
+export function tabNeighbors(tab: TabKey): { prev?: (typeof TABS)[number]; next?: (typeof TABS)[number] } {
+  const i = TABS.findIndex((t) => t.key === tab);
+  return { ...(i > 0 ? { prev: TABS[i - 1] } : {}), ...(i >= 0 && i < TABS.length - 1 ? { next: TABS[i + 1] } : {}) };
+}
+
 /** 前に開いていたタブ（前の版の「基本」「取引」も読む） */
 export function tabOf(key: string | undefined): TabKey | undefined {
   if (key === "deals") return "price";

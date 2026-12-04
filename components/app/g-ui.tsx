@@ -220,7 +220,7 @@ export function GMain({ icon, title, sub, onClick, href }: { icon: ReactNode; ti
 }
 
 /** 小さな丸いボタン（絞り込み・外の地図など）。on で白く光る */
-export function GPill({ children, onClick, href, icon, on = false, className = "" }: { children: ReactNode; onClick?: () => void; href?: string; icon?: ReactNode; on?: boolean; className?: string }) {
+export function GPill({ children, onClick, href, icon, on = false, className = "", label }: { children: ReactNode; onClick?: () => void; href?: string; icon?: ReactNode; on?: boolean; className?: string; /** 読み上げの名前（見えている字と違う言い方にするとき） */ label?: string }) {
   const cls = `press flex h-[36px] shrink-0 items-center gap-[5px] rounded-full px-[12px] font-semibold leading-none ${className}`;
   const style: CSSProperties = on ? { fontSize: 13, background: "rgba(255,255,255,0.94)", color: "#1b3f73", boxShadow: "0 4px 14px rgba(5,15,35,0.22)" } : { fontSize: 13, color: "rgba(255,255,255,0.92)", ...TILE };
   return href ? (
@@ -230,7 +230,7 @@ export function GPill({ children, onClick, href, icon, on = false, className = "
       <ExternalLink size={12} strokeWidth={1.9} absoluteStrokeWidth className="opacity-70" />
     </a>
   ) : (
-    <button onClick={onClick} className={cls} style={style}>
+    <button onClick={onClick} className={cls} style={style} aria-label={label}>
       {icon}
       {children}
     </button>
