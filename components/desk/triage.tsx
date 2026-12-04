@@ -8,7 +8,7 @@ import { useState } from "react";
 import { half } from "@/lib/app/doc";
 import { TRIAGE_NOTE, triageLines, type Action, type Issue, type Triage } from "@/lib/app/triage";
 import { RESULT_FIELDS } from "@/lib/app/todo";
-import { noteMapOpen } from "@/lib/app/map-visit";
+import { actionMapKind, noteMapOpen } from "@/lib/app/map-visit";
 import { placeSuffix } from "@/lib/roadmap/geocode";
 import type { RecordTopic } from "@/lib/records";
 import type { Ok } from "../app/use-property";
@@ -20,6 +20,9 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
   const warns = triage.issues.filter((i) => i.level === "warn");
   const checks = triage.issues.filter((i) => i.level === "check");
   const left = triage.actions.filter((a) => !checklist.done.has(a.id)).length;
+  // 道路種別の図がネットに無い市町村（非公開・区域外・調査中）。やることのリンクの地図は参考の地図として覚える（lib/app/map-visit.ts）
+  const coverage = result.municipality.coverage;
+  const offline = coverage === "none" || coverage === "outside" || coverage === "unknown";
   // 新しい版が出た・ログインが切れたと分かったら、読めなかったデータの行でそう言う（ボタンは「ページを読み込み直す」）
   const reload = useReloadNeeded();
   const [copied, setCopied] = useState(false);
@@ -87,7 +90,7 @@ export function TriageOverlay({ result, triage, checklist, title, onClose, onRec
       </p>
       <div className="desk-list">
         {triage.actions.map((a) => (
-          <ActionRow key={a.id} action={a} done={checklist.done.has(a.id)} onToggle={() => checklist.toggle(a.id)} onRecord={onRecord} pid={pid} />
+          <ActionRow key={a.id} action={a} done={checklist.done.has(a.id)} onToggle={() => checklist.toggle(a.id)} onRecord={onRecord} pid={pid} offline={offline} />
         ))}
       </div>
       <div className="desk-btnrow mt-4 items-center" role="group" aria-label="確かめた結果を記録する">
@@ -123,13 +126,12 @@ function IssueRow({ issue: i }: { issue: Issue }) {
   );
 }
 
-function ActionRow({ action: a, done, onToggle, onRecord, pid }: { action: Action; done: boolean; onToggle: () => void; onRecord: (t: RecordTopic) => void; pid: string }) {
+function ActionRow({ action: a, done, onToggle, onRecord, pid, offline }: { action: Action; done: boolean; onToggle: () => void; onRecord: (t: RecordTopic) => void; pid: string; offline: boolean }) {
   const [open, setOpen] = useState(false);
   const id = `desk-act-${a.id}`;
   // このやることで確かめた結果を書く確認の記録の項目（道路 → 道路。書く欄の無いやることは無し。R4）
   const topic = RESULT_FIELDS[a.id]?.[0]?.topic;
-  // 道路・ハザードマップのやることの地図を開いたら覚える（「確かめた結果を記録」の方法の初めの値。lib/app/map-visit.ts）
-  const kind = a.id === "road" || a.id === "hazard" ? a.id : undefined;
+  // 道路・ハザードマップのやることの地図を開いたら、地図の種類で覚える（「確かめた結果を記録」の方法の初めの値。lib/app/map-visit.ts の actionMapKind）
   return (
     <div className={`desk-check${done ? " done" : ""}`}>
       <input id={id} type="checkbox" checked={done} onChange={onToggle} aria-describedby={`${id}-w`} />
@@ -167,7 +169,17 @@ function ActionRow({ action: a, done, onToggle, onRecord, pid }: { action: Actio
                   </a>
                 )}
                 {a.links?.map((l) => (
-                  <a key={l.url} className="btn small" href={l.url} target="_blank" rel="noreferrer" onClick={kind && (() => noteMapOpen(pid, l, kind))}>
+                  <a
+                    key={l.url}
+                    className="btn small"
+                    href={l.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => {
+                      const kind = actionMapKind(a.id, l, offline);
+                      if (kind) noteMapOpen(pid, l, kind);
+                    }}
+                  >
                     {l.label}
                     <ExternalLink size={12} aria-hidden />
                   </a>

@@ -29,7 +29,7 @@ import {
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { buildTodo, defaultMethod, fieldValue, RESULT_FIELDS, resultChips, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sourceOnMethod, withUnit, type ResultField, type TodoGroupKey, type TodoItem } from "@/lib/app/todo";
-import { noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
+import { actionMapKind, noteMapOpen, useMapOpened } from "@/lib/app/map-visit";
 import { docText } from "@/lib/app/doc";
 import { todoDoc } from "@/lib/app/report";
 import { TRIAGE_NOTE, warnCountText, type Action, type Issue, type Triage } from "@/lib/app/triage";
@@ -233,6 +233,7 @@ function TodoBody({ result, triage, done, onToggle, pid, label, records, onRecor
                     pid={pid}
                     label={label}
                     city={m.name}
+                    offline={m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown"}
                     onToggle={toggle}
                     onOpen={toggleRow}
                     onRecords={onRecords}
@@ -490,6 +491,8 @@ type RowProps = {
   label: string;
   /** 市区町村の名前（公式サイトの出典を「さいたま市 指定道路図」と書く） */
   city: string;
+  /** 道路種別の図がネットに無い市町村（非公開・区域外・調査中）。道路のやることのリンクの地図は参考の地図として覚える */
+  offline: boolean;
   onToggle: (id: string) => void;
   onOpen: (id: string) => void;
   onRecords: (r: PropertyRecords) => void;
@@ -498,7 +501,7 @@ type RowProps = {
   photos?: SitePhotosState;
 };
 
-function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid, label, city, onToggle, onOpen, onRecords, onSaved, photos }: RowProps) {
+function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid, label, city, offline, onToggle, onOpen, onRecords, onSaved, photos }: RowProps) {
   const a = item.action;
   const results = resultChips(a.id, records);
   const shown = item.issues.slice(0, 2);
@@ -567,7 +570,7 @@ function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid
       <Expand open={open}>
         <div>
           <div className="pb-3.5 pl-[52px] pr-3">
-            <Details action={a} issues={item.issues} pid={pid} />
+            <Details action={a} issues={item.issues} pid={pid} offline={offline} />
             <ResultEditor key={`${a.id}:${gen}`} action={a} done={done} records={records} hints={hints} pid={pid} label={label} city={city} onToggle={onToggle} onRecords={onRecords} onSaved={onSaved} />
             {photos && <SitePhotos photos={photos} />}
           </div>
@@ -578,9 +581,9 @@ function TodoRow({ item, index, done, open, gen, pop, flash, records, hints, pid
 }
 
 /** 開いた行の中：確かめること・問題・やり方・持ち物・リンク */
-function Details({ action: a, issues, pid }: { action: Action; issues: Issue[]; pid: string }) {
-  // 道路・ハザードマップのやることの地図を開いたら覚える（戻ってきて下の「確かめた結果」を書くときの方法の初めの値。lib/app/map-visit.ts）
-  const kind = a.id === "road" || a.id === "hazard" ? a.id : undefined;
+function Details({ action: a, issues, pid, offline }: { action: Action; issues: Issue[]; pid: string; offline: boolean }) {
+  // 道路・ハザードマップのやることの地図を開いたら、地図の種類で覚える（戻ってきて下の「確かめた結果」を書くときの方法の初めの値。
+  // 道路種別の図の無い市町村の地図・国のわがまちハザードマップは参考の地図。lib/app/map-visit.ts の actionMapKind）
   return (
     <div className="text-[13px] leading-[1.6] text-[#2c3a52]">
       {issues.length > 0 && (
@@ -621,7 +624,10 @@ function Details({ action: a, issues, pid }: { action: Action; issues: Issue[]; 
               href={l.url}
               target="_blank"
               rel="noreferrer"
-              onClick={kind && (() => noteMapOpen(pid, l, kind))}
+              onClick={() => {
+                const kind = actionMapKind(a.id, l, offline);
+                if (kind) noteMapOpen(pid, l, kind);
+              }}
               className="press inline-flex min-h-[34px] max-w-full items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12.5px] font-semibold leading-[1.35] shadow-[0_1px_3px_rgba(20,45,85,0.1)]"
               style={{ color: NAVY }}
             >

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearMapVisits, hazardMapKind, MAP_VISIT_MS, mapOpenedFor, noteMapOpen, roadMapKind } from "./map-visit";
+import { actionMapKind, clearMapVisits, hazardMapKind, MAP_VISIT_MS, mapOpenedFor, noteMapOpen, roadMapKind } from "./map-visit";
 import { KASANERU_NAME, WAGAMACHI_NAME, wagamachiUrl } from "../roadmap/hazard";
 
 describe("公式の地図を開いたこと（lib/app/map-visit.ts。このタブのメモリの中だけ）", () => {
@@ -63,5 +63,18 @@ describe("公式の地図を開いたこと（lib/app/map-visit.ts。このタ�
     expect(mapOpenedFor(A, ["road", "reference"], 30)).toBeUndefined();
     noteMapOpen(A, city, hazardMapKind(city), 40);
     expect(mapOpenedFor(A, ["hazard"], 50)?.label).toBe("さいたま市のハザードマップ（洪水・内水）");
+  });
+  it("次にやることの行のリンクは、やることの印ではなく地図の種類で覚える（確かめ直し 4 の D）", () => {
+    const road = { url: "https://www.sonicweb-asp.jp/saitama/map?theme=th_31", label: "指定道路図（位置指定道路のみ）" };
+    expect(actionMapKind("road", road, false)).toBe("road");
+    // 道路種別の図がネットに無い市町村（非公開・区域外・調査中）の地図・市道の地図は参考の地図
+    expect(actionMapKind("road", road, true)).toBe("reference");
+    expect(actionMapKind("road", { ...road, kind: "public_road" }, false)).toBe("reference");
+    // わがまちハザードマップ（国の一覧）は参考、市区町村のハザードマップはハザードマップ
+    expect(actionMapKind("hazard", { url: wagamachiUrl("11107") }, false)).toBe("hazard_reference");
+    expect(actionMapKind("hazard", { url: "https://www.city.saitama.lg.jp/006/014/008/003/005/p004283.html" }, true)).toBe("hazard");
+    // ほかのやることのリンク（登記・文化財など）は覚えない
+    expect(actionMapKind("touki", { url: "https://www1.touki.or.jp/" }, false)).toBeUndefined();
+    expect(actionMapKind("iseki", road, false)).toBeUndefined();
   });
 });

@@ -28,6 +28,17 @@ export const roadMapKind = (link: { kind?: string }, offline: boolean): MapKind 
  */
 export const hazardMapKind = (link: { url: string }): MapKind => (/^https:\/\/disaportal\.gsi\.go\.jp\//.test(link.url) ? "hazard_reference" : "hazard");
 
+/**
+ * 次にやることの行のリンク（PC の要注意点と次にやること・スマホのやることのシート）で開いた地図の種類。道路のやることは roadMapKind、
+ * ハザードマップのやることは hazardMapKind、ほかのやることのリンクは覚えない（undefined）。前はやることの印で決め、道路種別の図が
+ * ネットに無い市町村（offline）の地図も道路種別の図、国のわがまちハザードマップも市区町村のハザードマップとして覚えていた
+ */
+export function actionMapKind(action: string, link: { url: string; kind?: string }, offline: boolean): MapKind | undefined {
+  if (action === "road") return roadMapKind(link, offline);
+  if (action === "hazard") return hazardMapKind(link);
+  return undefined;
+}
+
 /** 開いた地図（物件の鍵ごと。lib/property-id.ts） */
 export type MapVisit = { pid: string; url: string; label: string; kind: MapKind; at: number };
 
