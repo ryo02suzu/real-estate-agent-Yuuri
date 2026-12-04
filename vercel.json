@@ -48,7 +48,7 @@
       ]
     },
     {
-      "source": "/opening3/(.*)",
+      "source": "/opening4/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

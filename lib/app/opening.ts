@@ -1,7 +1,7 @@
-// PC のオープニング映像（PC の画面だけ。スマホでは出さない）の決まりごと。映像は scripts/pc-opening3 で Blender から作る。
-// 構成「梓川を駆け抜ける」（約21秒・音なし。第3版）：10 月下旬の朝、大正池のすぐ上流から梓川の上 7〜10m を上流へ駆け抜ける
-// （両岸に金のカラマツと暗い緑のモミ、川原の石、朝もや）→ 森の上へ上がりながら穂高へ向きを変える → 穂高へ近づき、カメラを
-// 上げて穂高の上の空へ → ロゴ（出し方「朝日の光から生まれる」）→ 白い雲の中へ → PC のホーム。
+// PC のオープニング映像（PC の画面だけ。スマホでは出さない）の決まりごと。映像は持ち主が作った動画（2026-11-28「opening moovie」。
+// 約30.5秒・音なし）：雲の上の朝日 → 滝の谷 → 森 → 滝 → 湖と象 → 草原と鹿 → 白い鳥 → 雪山と湖。MICHILU で手を入れたのは、
+// 最後の雪山の場面の傾き（山の頂と湖に映った頂を縦にそろえるため 10° 回し、回して空いた左上の空を周りの空の色でなじませ、
+// 15% 大きく映す。鳥が画面を横切る 16〜19.5 秒で少しずつ）と、最後の 1 秒で白へ溶かすことだけ（scripts/owner-opening の level.py・encode.sh）。
 // ロゴは映像に入れず、アプリが映像の上に描く（どの画面の大きさでもくっきり）。映像の時刻に合わせて動かすので、読み込みで
 // 映像が止まればロゴも止まる。ここには、いつ流すか・ロゴの部品をいつどう見せるか（映像の秒の関数）を置く（テストできるように）。
 import logo from "./opening-logo.json";
@@ -10,17 +10,17 @@ import logo from "./opening-logo.json";
 export const OPENING_BIG_SCREEN = "(min-width: 1200px) and (min-resolution: 1.5dppx), (min-width: 2100px)";
 
 export const OPENING = {
-  /** 映像の長さ（秒）。最後のコマは END_COLOR の白い雲 */
-  duration: 21.1,
+  /** 映像の長さ（秒）。最後の 1 秒で END_COLOR の白へ溶ける */
+  duration: 30.5,
   /** ロゴを置く位置の基準の大きさ（映像は 2560×1440。縦横の比は同じなので、1920×1080 に縮めた画素で決める） */
   frame: { w: 1920, h: 1080 },
-  /** ロゴの真ん中と幅（上の大きさの画素）。穂高の稜線の上の空（文字ができる 18〜19 秒ごろ、ロゴの下の稜線は y≈300〜315） */
-  logo: { cx: 960, cy: 180, w: 600 },
-  /** 光の点がまたたく秒（峰のすぐ上の空で）。カメラが上を向いて稜線が下がっていくのに合わせ、円弧・山・文字が稜線の上にできる */
-  logoStart: 16.9,
-  /** ロゴが白い雲に溶けて消える間（秒） */
-  logoOut: [20.35, 21.05] as const,
-  /** 最後の白（映像の最後のコマと同じ色。ここからホームへ溶ける。path の END_WHITE） */
+  /** ロゴの真ん中と幅（上の大きさの画素）。雪山と、湖に映った雪山のあいだの湖の上（持ち主のおまかせで決めた。上の空は山の頂がある） */
+  logo: { cx: 960, cy: 800, w: 560 },
+  /** 光の点がまたたく秒。鳥が遠くへ去り、雪山と湖の場面が落ち着いてから（約 3 秒で出しきる） */
+  logoStart: 22.5,
+  /** ロゴが白へ溶けて消える間（秒）。映像が白へ溶ける 29.5〜30.5 秒に合わせる */
+  logoOut: [29.4, 30.3] as const,
+  /** 最後の白（映像の最後のコマと同じ色。ここからホームへ溶ける） */
   endColor: "#f3f1ec",
   /** 読み込みが遅く、この秒数たっても流れ始めないときは流さない（ホームを待たせない） */
   startTimeout: 4.0,
@@ -30,26 +30,25 @@ export const OPENING = {
    * （media を見ない古いブラウザーは一番上）。?v= は映像を作り直したら変える（vercel.json で長く覚えさせるため）
    */
   sources: [
-    { src: "/opening3/opening-av1.webm?v=2026112205", type: 'video/webm; codecs="av01.0.12M.10"', media: OPENING_BIG_SCREEN },
-    { src: "/opening3/opening-av1-1080.webm?v=2026112205", type: 'video/webm; codecs="av01.0.08M.10"', media: undefined },
-    { src: "/opening3/opening-hevc.mp4?v=2026112205", type: 'video/mp4; codecs="hvc1.2.4.L150.B0"', media: undefined },
-    { src: "/opening3/opening.mp4?v=2026112205", type: 'video/mp4; codecs="avc1.640029"', media: undefined },
+    { src: "/opening4/opening-av1.webm?v=2026120401", type: 'video/webm; codecs="av01.0.12M.10"', media: OPENING_BIG_SCREEN },
+    { src: "/opening4/opening-av1-1080.webm?v=2026120401", type: 'video/webm; codecs="av01.0.08M.10"', media: undefined },
+    { src: "/opening4/opening-hevc.mp4?v=2026120401", type: 'video/mp4; codecs="hvc1.2.4.L150.B0"', media: undefined },
+    { src: "/opening4/opening.mp4?v=2026120401", type: 'video/mp4; codecs="avc1.640029"', media: undefined },
   ],
 } as const;
 
-/** 映像（public/opening3/）が入っているか。入っていないあいだは流さない（読めない映像で一瞬暗くならないように） */
+/** 映像（public/opening4/）が入っているか。入っていないあいだは流さない（読めない映像で一瞬暗くならないように） */
 export const OPENING_READY = true;
 
 export const OPENING_SESSION_KEY = "michilu:opening-played";
 /** 流さない設定（あとで設定の画面から変えられるようにする。今は "off" のときだけ流さない） */
 export const OPENING_PREF_KEY = "michilu:opening";
 
-/** 出典（映像に使ったデータ。映像の右下に出し、地理院タイル一覧へのリンクを付ける） */
-export const OPENING_CREDIT = {
-  text: "映像：国土地理院 地理院タイル（標高タイル・全国最新写真（シームレス））を加工して作成（Blender）",
-  sub: "木・岩・草・地面の質感・空：Poly Haven（CC0）",
-  href: "https://maps.gsi.go.jp/development/ichiran.html",
-} as const;
+/**
+ * 出典（映像に人のデータを使ったときだけ、映像の右下に出す）。今の映像は持ち主が作ったもので、前の版の国土地理院の地理院タイル・
+ * Poly Haven は使っていないので出さない（使っていないものを出典に書かない）。作った道具の決まりで表示が要るとわかったら、ここに書く
+ */
+export const OPENING_CREDIT: { text: string; sub?: string; href: string } | null = null;
 
 /**
  * オープニングを流すか。流さないのは：動きを減らす設定（端末・アプリ）、物件のリンクから開いた（すぐ物件を見たい）、
@@ -69,10 +68,10 @@ export function shouldPlayOpening(o: {
 
 /**
  * 映像の 1 コマ（OPENING.frame）を画面いっぱいに（はみ出す所を切って）置いたときの、拡大率とずれ。
- * 横長の画面で上下を切るときは、上（空とロゴ）を多く残し、下（手前の森と川）を多く切る（CSS の object-position と同じ COVER_Y）。
- * ロゴは映像の上の方（穂高の稜線の上の空）にあるので、上はほとんど切らない（ブラウザーの枠で縦が縮んだ窓でも切れない）
+ * 横長の画面で上下を切るときは、上を 45%・下を 55% 切る（CSS の object-position と同じ COVER_Y）。上には雪山の頂（y≈67）、
+ * 下の湖の上にはロゴ（y≈700〜900）があるので、縦が縮んだ窓（1920×940 など）でも両方が残るように、真ん中より少し上を残す
  */
-export const COVER_Y = 0.15;
+export const COVER_Y = 0.45;
 export function coverRect(vw: number, vh: number): { scale: number; x: number; y: number } {
   const { w, h } = OPENING.frame;
   const scale = Math.max(vw / w, vh / h);

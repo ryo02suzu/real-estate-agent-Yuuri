@@ -34,7 +34,7 @@ describe("映像を画面いっぱいに置く", () => {
     expect(tall.y).toBeCloseTo(0);
     expect(tall.x).toBeLessThan(0);
   });
-  it("ロゴの箱は、映像の中の決まった所（穂高の稜線の上の空）で、どの画面でも切れない", () => {
+  it("ロゴの箱は、映像の中の決まった所（雪山と映りのあいだの湖の上）で、ふつうの画面と縦が縮んだ窓では切れない", () => {
     // 画面そのものの大きさと、ブラウザーの枠で縦が縮んだ窓（1920×1080 の画面・拡大 125%・150% のノート PC など）
     for (const [w, h] of [
       [1024, 640],
@@ -49,11 +49,15 @@ describe("映像を画面いっぱいに置く", () => {
     ]) {
       const b = logoBox(w, h);
       expect(b.left).toBeGreaterThan(0);
-      expect(b.top).toBeGreaterThan(h * 0.03);
+      expect(b.top).toBeGreaterThan(h * 0.45);
       expect(b.left + b.width).toBeLessThan(w);
-      expect(b.top + b.height).toBeLessThan(h * 0.6);
+      expect(b.top + b.height).toBeLessThan(h * 0.98);
       expect(b.height / b.width).toBeCloseTo(logo.height / logo.width, 3);
     }
+  });
+  it("縦が縮んだ窓（1920×940）でも、雪山の頂（映像の y≈67）は切れない", () => {
+    const c = coverRect(1920, 940);
+    expect(c.y + 67 * c.scale).toBeGreaterThan(0);
   });
 });
 
@@ -90,7 +94,7 @@ describe("ロゴの出し方（朝日の光から生まれる）", () => {
     expect(f.glint.opacity).toBe(0);
     expect(f.all).toBe(1);
   });
-  it("最後は白い雲へ溶けて消える", () => {
+  it("最後は白へ溶けて消える", () => {
     expect(logoFrame(OPENING.logoOut[1]).all).toBe(0);
     expect(logoFrame(OPENING.logoOut[1]).backdrop).toBe(0);
     expect(OPENING.logoOut[1]).toBeLessThanOrEqual(OPENING.duration);

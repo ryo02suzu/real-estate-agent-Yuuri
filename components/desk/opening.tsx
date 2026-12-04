@@ -189,12 +189,14 @@ export function DeskOpening({
       >
         スキップ
       </button>
-      <p className="desk-opening-credit" onPointerDown={(e) => e.stopPropagation()}>
-        <a href={OPENING_CREDIT.href} target="_blank" rel="noreferrer">
-          {OPENING_CREDIT.text}
-        </a>
-        <span>{OPENING_CREDIT.sub}</span>
-      </p>
+      {OPENING_CREDIT ? (
+        <p className="desk-opening-credit" onPointerDown={(e) => e.stopPropagation()}>
+          <a href={OPENING_CREDIT.href} target="_blank" rel="noreferrer">
+            {OPENING_CREDIT.text}
+          </a>
+          {OPENING_CREDIT.sub ? <span>{OPENING_CREDIT.sub}</span> : null}
+        </p>
+      ) : null}
     </div>
   );
 }
