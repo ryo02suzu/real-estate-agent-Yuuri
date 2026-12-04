@@ -242,7 +242,8 @@ export function PlaceBanner({ warn, short, children, onFix, fixLabel = "場所�
   return (
     <div className="mx-[14px] mt-[10px] flex items-start gap-[8px] rounded-[16px] px-[12px] py-[8px]" style={{ background: warn ? "rgba(255,183,94,0.12)" : "rgba(116,187,255,0.12)", border: `1px solid ${warn ? "rgba(255,183,94,0.3)" : "rgba(116,187,255,0.28)"}`, color: warn ? "#ffd3a0" : "#cfe5ff" }}>
       {warn ? <TriangleAlert size={15} strokeWidth={1.8} absoluteStrokeWidth className="mt-[6px] shrink-0" /> : <Info size={15} strokeWidth={1.8} absoluteStrokeWidth className="mt-[6px] shrink-0" />}
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="min-w-0 flex-1 py-[4px] text-left leading-[1.45]" style={{ fontSize: 12.5 }}>
+      {/* 押せる所は上下に広げる（見た目はそのまま。指で 44px） */}
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="relative min-w-0 flex-1 py-[4px] text-left leading-[1.45] after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']" style={{ fontSize: 12.5 }}>
         {open ? (
           children
         ) : (
@@ -252,7 +253,7 @@ export function PlaceBanner({ warn, short, children, onFix, fixLabel = "場所�
           </span>
         )}
       </button>
-      <button onClick={onFix} className="press mt-[0px] shrink-0 rounded-full border border-current px-[10px] py-[6px] font-semibold leading-none" style={{ fontSize: 12 }}>
+      <button onClick={onFix} className="press relative mt-[0px] shrink-0 rounded-full border border-current px-[10px] py-[6px] font-semibold leading-none after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']" style={{ fontSize: 12 }}>
         {fixLabel}
       </button>
     </div>

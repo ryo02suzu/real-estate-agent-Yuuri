@@ -212,6 +212,7 @@ import { clearShell, fitNames, nameShell, scrollArea } from "./vt";
 import { statusBarColor } from "@/lib/app/status-bar";
 import { applyAppZoom } from "./zoom";
 import { revealTarget } from "./road-reveal";
+import { placeLine } from "@/lib/app/place-line";
 import { BackContext, useBackLayer } from "./back-layer";
 import { backStack } from "@/lib/app/back-stack";
 
@@ -3213,6 +3214,17 @@ function PlaceNote({
         : `「${place.q}」は、前に地図で選んだ場所（${placeDate(place.at)}）で出しています。`}
     </PlaceBanner>
   );
+  // 注意が無いときも、何を元に出しているかの 1 行と「場所を直す」を出す（あとから注意の帯が差し込まれて画面がずれない。
+  // 注意が来たら、この行がその場で注意に変わる。lib/app/place-line.ts）。覚えた場所で出しているときは、その一言（memo）が代わり
+  if (!text && !memo) {
+    const line = placeLine({
+      picked: !!picked,
+      lot: parcel ? registryChiban(parcel.chibanRaw) : undefined,
+      checking: !picked && !parcel && !approximate && data.parcels.status === "loading",
+    });
+    short = line.short;
+    text = line.text;
+  }
   if (!text) return memo || null;
   // 地番が見つからない・地番の地図データが無いときは、帯の下に「地番の確かめ方」（帯は開け閉めのボタンなので、その中には入れない）
   const howto = !!parcelMiss && !parcelMiss.away && parcelMiss.reason !== "error";
