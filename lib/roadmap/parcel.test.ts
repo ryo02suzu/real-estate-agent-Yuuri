@@ -1586,13 +1586,14 @@ describe("隣の筆", () => {
   it("隣の筆のうち、地番のある筆に 30 筆以上接する細長い筆だけを「道路などの可能性」にする（D14）", async () => {
     const K = "渋谷区_神南_１丁目__";
     // 物件の筆 34-1（左下）。上に接する細長い筆 51-3 は、上側に 40 筆の宅地が並ぶ。右に接する 34-2 は、ほか 2 筆にしか接しない
-    const lots = Array.from({ length: 40 }, (_, i) => ({ kuiki: K, chiban: `60-${i + 1}`, polygon: box(SX, SY, 0.02 + i * 0.02, 0.32, 0.02, 0.05) }));
+    // （51-3 は幅 0.03 タイル＝約15m の細長い筆）
+    const lots = Array.from({ length: 40 }, (_, i) => ({ kuiki: K, chiban: `60-${i + 1}`, polygon: box(SX, SY, 0.02 + i * 0.02, 0.28, 0.02, 0.05) }));
     const src = fakeSource({
       [`${SX},${SY}`]: [
         { kuiki: K, chiban: "34-1", polygon: box(SX, SY, 0.1, 0.2, 0.05, 0.05) },
         { kuiki: K, chiban: "34-2", polygon: box(SX, SY, 0.15, 0.2, 0.05, 0.05) },
         { kuiki: K, chiban: "34-3", polygon: box(SX, SY, 0.2, 0.2, 0.05, 0.05) },
-        { kuiki: K, chiban: "51-3", polygon: box(SX, SY, 0.02, 0.25, 0.8, 0.07) },
+        { kuiki: K, chiban: "51-3", polygon: box(SX, SY, 0.02, 0.25, 0.8, 0.03) },
         ...lots,
       ],
     });
@@ -1604,6 +1605,42 @@ describe("隣の筆", () => {
     expect([...(await roadLikeNeighbors(target!, near, src))]).toEqual([`${K}|51-3`]);
     // 数えるのは max 筆まで（0 なら何も見ない）。分からないときは道路と言わない
     expect((await roadLikeNeighbors(target!, near, src, 0)).size).toBe(0);
+  });
+
+  it("隣地が 30 筆以上でも、細長くない大きな四角い土地（平均の幅 25m より広い）は道路などにしない（確かめ直し 6 の 2。川越市郭町1丁目1 など）", async () => {
+    const K = "川越市_郭町_１丁目__";
+    // 物件の筆 2-1 の上に、約150m 四方の筆 1。筆 1 の上の辺に 40 筆が並ぶ
+    const lots = Array.from({ length: 40 }, (_, i) => ({ kuiki: K, chiban: `5-${i + 1}`, polygon: box(SX, SY, 0.1 + i * 0.0075, 0.55, 0.0075, 0.03) }));
+    const src = fakeSource({
+      [`${SX},${SY}`]: [{ kuiki: K, chiban: "2-1", polygon: box(SX, SY, 0.15, 0.2, 0.05, 0.05) }, { kuiki: K, chiban: "1", polygon: box(SX, SY, 0.1, 0.25, 0.3, 0.3) }, ...lots],
+    });
+    const [w, s, e, n] = tileBounds(SX, SY);
+    const target = await parcelAt(s + (n - s) * 0.22, w + (e - w) * 0.17, src);
+    expect(target?.chiban).toBe("2-1");
+    const near = await adjacentParcels(target!, src);
+    expect(near.map((x) => x.chiban)).toEqual(["1"]);
+    expect((await roadLikeNeighbors(target!, near, src)).size).toBe(0);
+  });
+
+  it("2 つのタイルにまたがる細長い筆は、両方のタイルで数える（どの物件から見ても同じ。確かめ直し 6 の 2）", async () => {
+    const K = "渋谷区_宇田川町___";
+    // 細長い筆 97-3 が左のタイルの右寄りから右のタイルへ続く（のりしろで少しはみ出す）。左のタイルで 20 筆、右のタイルで 20 筆に接する
+    const left = Array.from({ length: 20 }, (_, i) => ({ kuiki: K, chiban: `90-${i + 1}`, polygon: box(SX, SY, 0.55 + i * 0.02, 0.28, 0.02, 0.05) }));
+    const right = Array.from({ length: 20 }, (_, i) => ({ kuiki: K, chiban: `91-${i + 1}`, polygon: box(SX + 1, SY, 0.02 + i * 0.02, 0.28, 0.02, 0.05) }));
+    const src = fakeSource({
+      [`${SX},${SY}`]: [{ kuiki: K, chiban: "94-2", polygon: box(SX, SY, 0.6, 0.2, 0.05, 0.05) }, { kuiki: K, chiban: "97-3", polygon: box(SX, SY, 0.5, 0.25, 0.53, 0.03) }, ...left],
+      [`${SX + 1},${SY}`]: [{ kuiki: K, chiban: "127", polygon: box(SX + 1, SY, 0.3, 0.2, 0.05, 0.05) }, { kuiki: K, chiban: "97-3", polygon: box(SX + 1, SY, -0.03, 0.25, 0.53, 0.03) }, ...right],
+    });
+    for (const [x, fx] of [
+      [SX, 0.62],
+      [SX + 1, 0.32],
+    ]) {
+      const [w, s, e, n] = tileBounds(x, SY);
+      const target = await parcelAt(s + (n - s) * 0.22, w + (e - w) * fx, src);
+      const near = await adjacentParcels(target!, src);
+      expect(near.map((q) => q.chiban)).toContain("97-3");
+      expect([...(await roadLikeNeighbors(target!, near, src))], target!.chiban).toEqual([`${K}|97-3`]);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 // 筆の形から求める面積（図面上の面積）。登記所備付地図の筆は数mずれることがあり、公簿（登記簿）の地積とも違うので、
 // 画面では「図面上の面積・参考」と書き、公簿の地積は登記事項証明書で確かめるよう添える
-import { tileBounds, type LngLat, type Parcel } from "../roadmap/parcel";
+import { tileBounds, type LngLat, type Parcel, type ParcelPiece } from "../roadmap/parcel";
 
 /** 1坪（m²）＝ 400/121 */
 export const TSUBO_M2 = 400 / 121;
@@ -56,6 +56,34 @@ export function parcelAreaM2(parcel: Parcel): number | undefined {
     for (const poly of piece.polygons) poly.forEach((ring, i) => (total += (i === 0 ? 1 : -1) * ringAreaM2(clipRing(ring, bounds))));
   }
   return total > 0 ? total : undefined;
+}
+
+/**
+ * 筆の平均の幅（m）＝ 2 × 面積 ÷ 周りの長さ。長さ L・幅 w の細長い土地ではおよそ w、正方形なら一辺の半分（道路の筆 51-3 は 12m ほど、
+ * 川越市郭町1丁目1 のような大きな四角い土地は 50m 以上）。タイルごとの部分をタイルの範囲で切り抜いて足し、切り抜いてできた辺
+ * （タイルの境目）は周りに入れない（タイルの切れ目で幅が変わらないように）。道路などの隣の筆を見分けるのに使う（lib/roadmap/parcel.ts）
+ */
+export function averageWidthM(pieces: readonly ParcelPiece[]): number | undefined {
+  let area = 0;
+  let perim = 0;
+  for (const piece of pieces) {
+    const b = tileBounds(piece.tile[0], piece.tile[1]);
+    const [w, s, e, n] = b;
+    const kx = 111_320 * Math.cos((((s + n) / 2) * Math.PI) / 180);
+    // 切り抜いてできた辺：両端がタイルの同じ辺の上にある
+    const cut = (p: LngLat, q: LngLat) => (p[0] === w && q[0] === w) || (p[0] === e && q[0] === e) || (p[1] === s && q[1] === s) || (p[1] === n && q[1] === n);
+    for (const poly of piece.polygons)
+      poly.forEach((ring, i) => {
+        const c = clipRing(ring, b);
+        area += (i === 0 ? 1 : -1) * ringAreaM2(c);
+        for (let k = 0; k < c.length; k++) {
+          const p = c[k];
+          const q = c[(k + 1) % c.length];
+          if (!cut(p, q)) perim += Math.hypot((q[0] - p[0]) * kx, (q[1] - p[1]) * 110_950);
+        }
+      });
+  }
+  return area > 0 && perim > 0 ? (2 * area) / perim : undefined;
 }
 
 /** 「約123.45㎡（約37.34坪）」 */

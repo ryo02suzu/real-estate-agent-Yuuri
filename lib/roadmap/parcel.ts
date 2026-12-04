@@ -2,6 +2,7 @@
 // 法務省の登記所備付地図データをベクトルタイル（PMTiles、レイヤ fude、z16 で全件）にしたものを、
 // 国土地理院で調べた町・大字の代表点のまわりから近い順に読み、地番区域と地番が一致する筆を探す。
 // タイルの読み込みは ParcelSource に任せる（実物は parcel-tiles.ts、テストでは作り物を渡す）。
+import { averageWidthM } from "../app/area";
 import { half } from "../app/doc";
 import { kozuMisplaced, type KozuMisplaced, type KozuSet } from "./kozu-data";
 import { SANKO_MARK } from "./sanko-data";
@@ -926,6 +927,12 @@ export const hasPieceMark = (chiban: string) => PIECE_MARK.test(chiban);
 export const ROADLIKE_NEIGHBORS = 30;
 
 /**
+ * 道路などの隣の筆とみなす、筆の平均の幅（2 × 面積 ÷ 周りの長さ。lib/app/area.ts の averageWidthM）の上限（m）。
+ * 道路の筆 51-3 は 12m ほど、隣地が多くても大きな四角い土地（川越市郭町1丁目1：約55m）は道路などとは言わない（確かめ直し 6 の 2）
+ */
+export const ROADLIKE_WIDTH_M = 25;
+
+/**
  * 地点から決めた筆（住所の地点の筆・地図で選んだ地点の筆）が、物件の土地ではなさそうか：道路・水路（地番なし）か、
  * 隣地がとても多い筆（地番の付いた公道など）。住所の点は建物の入口や道路の側に置かれていることがあり、地図で選ぶときも
  * 数mずれると前の道路の筆に乗る。地番で探した筆と、利用者が「この筆で進める」を押した筆（accepted。大きな筆のとき）は物件の筆として扱う。
@@ -1187,37 +1194,83 @@ export async function adjacentParcels(target: Parcel, source: ParcelSource, tole
 }
 
 /**
- * 隣の筆のうち、道路など細長い土地の可能性がある筆（D14）：その筆自身が地番のある筆に ROADLIKE_NEIGHBORS（30）筆以上接している
- * （物件の筆の roadLikeLot と同じ決まり。地番の付いた公道・私道の筆など）。物件の筆のあるタイル（もう読んである）の中だけで数えるので、
- * タイルの端では少なめに数える（少なめでも 30 に届く筆だけを出す。届かなければ出さない＝分からない筆を道路と言わない）。
- * 筆の形はタイルごとに一度だけ読む。max 筆まで見る（ふつうの宅地の隣地は多くても 20 筆ほど）。返すのは「地番区域|登記の地番」
+ * 隣の筆のうち、道路など細長い土地の可能性がある筆（D14）：その筆自身が地番のある筆に ROADLIKE_NEIGHBORS（30）筆以上接していて
+ * （物件の筆の roadLikeLot と同じ数）、しかも細長い（平均の幅が ROADLIKE_WIDTH_M（25m）以下。隣地が多いだけの大きな四角い土地は
+ * ふつうの隣地のまま。確かめ直し 6 の 2）筆。地番の付いた公道・私道の筆など。
+ * 隣の筆の形は、はみ出したタイルも読んで全部集め、接している筆もその筆のあるタイル全部で数える（どの物件から見ても同じ形・同じ数。
+ * 前は物件の筆のあるタイルの中だけで数えていて、タイルの端では同じ筆に付いたり付かなかったりした）。読めないタイルは数えない
+ * （少なめに数える＝分からない筆を道路と言わない）。筆の形はタイルごとに一度だけ読む。max 筆まで見る（ふつうの宅地の隣地は多くても
+ * 20 筆ほど）。1 筆で読むタイルは maxTiles まで。返すのは「地番区域|登記の地番」
  */
-export async function roadLikeNeighbors(target: Parcel, neighbors: Neighbor[], source: ParcelSource, max = 20, toleranceM = 0.5): Promise<Set<string>> {
+export async function roadLikeNeighbors(target: Parcel, neighbors: Neighbor[], source: ParcelSource, max = 20, toleranceM = 0.5, maxTiles = 9): Promise<Set<string>> {
   const out = new Set<string>();
   const numbered = neighbors.filter((n) => isLotChiban(n.chiban)).slice(0, max);
   if (!numbered.length) return out;
   const lat0 = target.point.lat;
   const pad = [toleranceM / (111_320 * Math.cos((lat0 * Math.PI) / 180)), toleranceM / 110_950];
-  // 物件の筆のあるタイルの筆（形と範囲は一度だけ作る）
-  const feats: { key: string; lot: boolean; rings: LngLat[][]; box: [number, number, number, number] }[] = [];
-  const tiles = new Map(target.pieces.map((p) => [p.tile.join(","), p.tile]));
-  for (const [x, y] of tiles.values())
-    for (const f of (await source.tile(x, y)) ?? []) {
-      const rings = f.polygons().flat();
-      if (rings.length) feats.push({ key: `${f.kuiki}|${registryChiban(f.chiban)}`, lot: isLotChiban(f.chiban), rings, box: bboxOf(rings) });
+  // タイルごとの筆（形と範囲は一度だけ作る）
+  type Feat = { key: string; lot: boolean; polygons: Polygon[]; rings: LngLat[][]; box: [number, number, number, number] };
+  const byTile = new Map<string, Promise<Feat[]>>();
+  const featsOf = (x: number, y: number) => {
+    const k = `${x},${y}`;
+    let p = byTile.get(k);
+    if (!p) {
+      p = source
+        .tile(x, y)
+        .catch(() => null)
+        .then((fs) =>
+          (fs ?? []).flatMap((f) => {
+            const polygons = f.polygons();
+            const rings = polygons.flat();
+            return rings.length ? [{ key: `${f.kuiki}|${registryChiban(f.chiban)}`, lot: isLotChiban(f.chiban), polygons, rings, box: bboxOf(rings) }] : [];
+          }),
+        );
+      byTile.set(k, p);
     }
+    return p;
+  };
+  const start = [...new Map(target.pieces.map((p) => [p.tile.join(","), p.tile])).values()];
+  // 隣の筆がはみ出しているタイルを先にまとめて読む（1 筆ずつ順に読むと、タイルの端の物件で 1 秒ほど待つことがあった）
+  const keys = new Set(numbered.map((n) => `${n.kuiki}|${registryChiban(n.chiban)}`));
+  const more = new Map<string, [number, number]>();
+  for (const [x, y] of start)
+    for (const f of await featsOf(x, y))
+      if (keys.has(f.key)) for (const t of neighborsToComplete([{ polygons: f.polygons, tile: [x, y] }])) more.set(t.join(","), t);
+  await Promise.all([...more.values()].slice(0, maxTiles * 2).map(([x, y]) => featsOf(x, y)));
   for (const n of numbered) {
     const key = `${n.kuiki}|${registryChiban(n.chiban)}`;
-    const own = feats.filter((f) => f.key === key);
-    if (!own.length) continue;
-    const rings = own.flatMap((f) => f.rings);
+    // 隣の筆の形を全部集める（物件の筆のタイルから始めて、形がはみ出した方向のタイルを足していく）
+    const pieces: ParcelPiece[] = [];
+    const tiles: [number, number][] = [];
+    const seen = new Set<string>();
+    let queue: [number, number][] = start;
+    while (queue.length && seen.size < maxTiles) {
+      const next: [number, number][] = [];
+      for (const [x, y] of queue) {
+        if (seen.has(`${x},${y}`) || seen.size >= maxTiles) continue;
+        seen.add(`${x},${y}`);
+        const own = (await featsOf(x, y)).filter((f) => f.key === key);
+        if (!own.length) continue;
+        const add = own.map((f) => ({ polygons: f.polygons, tile: [x, y] as [number, number] }));
+        pieces.push(...add);
+        tiles.push([x, y]);
+        next.push(...neighborsToComplete(add));
+      }
+      queue = next;
+    }
+    if (!pieces.length) continue;
+    // 細長くない筆（大きな四角い土地など）は数えない
+    const width = averageWidthM(pieces);
+    if (width === undefined || width > ROADLIKE_WIDTH_M) continue;
+    const rings = pieces.flatMap((p) => p.polygons.flat());
     const b = bboxOf(rings);
     const touching = new Set<string>();
-    for (const f of feats) {
-      if (!f.lot || f.key === key || touching.has(f.key)) continue;
-      if (f.box[0] > b[2] + pad[0] || f.box[2] < b[0] - pad[0] || f.box[1] > b[3] + pad[1] || f.box[3] < b[1] - pad[1]) continue;
-      if (ringsWithin(f.rings, rings, toleranceM, lat0)) touching.add(f.key);
-    }
+    for (const [x, y] of tiles)
+      for (const f of await featsOf(x, y)) {
+        if (!f.lot || f.key === key || touching.has(f.key)) continue;
+        if (f.box[0] > b[2] + pad[0] || f.box[2] < b[0] - pad[0] || f.box[1] > b[3] + pad[1] || f.box[3] < b[1] - pad[1]) continue;
+        if (ringsWithin(f.rings, rings, toleranceM, lat0)) touching.add(f.key);
+      }
     if (touching.size >= ROADLIKE_NEIGHBORS) out.add(key);
   }
   return out;

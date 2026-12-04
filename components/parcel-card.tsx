@@ -64,8 +64,9 @@ export function useParcelInfo(result: Ok): ParcelInfo {
       if (!p) return { status: "none" } as const;
       const kind: ParcelKind = picked ? "picked" : parcel ? "chiban" : "address";
       const neighbors = await adjacentParcels(p, pmtilesParcelSource);
-      // 隣の筆のうち、30 筆以上の筆に接する細長い筆（道路などの可能性。D14）。もう読んだタイルだけで数える。筆自身の隣地がとても多い
-      // とき（物件の外の土地らしい筆。隣地は出さない）と、数えられなかったときは出さない
+      // 隣の筆のうち、30 筆以上の筆に接する細長い筆（道路などの可能性。D14）。隣の筆の形はタイルをまたいでも全部集めて数え、
+      // 平均の幅が 25m より広い大きな土地は入れない（確かめ直し 6 の 2）。筆自身の隣地がとても多いとき（物件の外の土地らしい筆。
+      // 隣地は出さない）と、数えられなかったときは出さない
       const lots = neighbors.filter((n) => isLotChiban(n.chiban)).length;
       const roadLike = lots >= ROADLIKE_NEIGHBORS ? new Set<string>() : await roadLikeNeighbors(p, neighbors, pmtilesParcelSource).catch(() => new Set<string>());
       return { status: "ok", parcel: p, kind, neighbors, codes, roadLike } as const;
