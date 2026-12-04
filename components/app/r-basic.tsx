@@ -10,6 +10,7 @@ import { useState } from "react";
 import { areaLabel, parcelAreaM2 } from "@/lib/app/area";
 import { ratioHint, refLandPoint } from "@/lib/app/ratio-hint";
 import type { Triage } from "@/lib/app/triage";
+import { topActions } from "@/lib/app/todo";
 import { usageShort } from "@/lib/roadmap/building";
 import { bySide, sideText } from "@/lib/app/neighbor-plan";
 import { chibanLabel, isLotChiban, kuikiLabelFrom, parcelHint, pickedChibanText, type Neighbor } from "@/lib/roadmap/parcel";
@@ -271,7 +272,8 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
       <Expand open={open}>
         <div>
           <ul className="flex flex-col gap-[6px] pt-[6px]">
-            {triage.actions.slice(0, 4).map((a) => {
+            {/* つながる問題があるやることを先に 4 件（確かめ直し 6 の 4。lib/app/todo.ts の topActions） */}
+            {topActions(triage).map((a) => {
               const done = checklist.done.has(a.id);
               const p = PRIORITY[a.priority];
               return (
@@ -280,7 +282,7 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
                       （くわしく・確かめた結果を書く）。前は行のどこを押しても印が付き、読もうとして押すと何も記録せずに済みになっていた（D17）。
                       見た目は前と同じ（四角 20px・字の位置も同じ） */}
                   <div className="press-soft flex w-full items-stretch rounded-[14px] text-left" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
-                    <button onClick={() => checklist.toggle(a.id)} aria-pressed={done} aria-label={`${a.title}を済みにする`} className="relative z-[1] -mr-[4px] flex w-[46px] shrink-0 items-start py-[10px] pl-[12px]">
+                    <button onClick={() => checklist.toggle(a.id)} aria-pressed={done} aria-label={done ? `${a.title}の済みを外す` : `${a.title}を済みにする`} className="relative z-[1] -mr-[4px] flex w-[46px] shrink-0 items-start py-[10px] pl-[12px]">
                       <span className="mt-[1px] flex shrink-0 items-center justify-center rounded-[6px] transition-colors duration-200" style={{ width: 20, height: 20, background: done ? "#45d39e" : "transparent", border: `1.5px solid ${done ? "#45d39e" : "rgba(255,255,255,0.45)"}` }}>
                         {done && <Check size={14} strokeWidth={3} absoluteStrokeWidth color="#08261a" className="pv-check" />}
                       </span>

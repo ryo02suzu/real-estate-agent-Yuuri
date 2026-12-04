@@ -1,10 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, actionRecorded, answerPatch, buildTodo, counterBlocks, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
+import { actionOfIssue, actionRecorded, answerPatch, buildTodo, counterBlocks, topActions, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
 const act = (id: string, priority: 1 | 2 | 3 = 1): Action => ({ id, priority, title: id, where: "w", what: [] });
 const iss = (id: string, topic: Issue["topic"], level: Issue["level"] = "warn"): Issue => ({ id, level, topic, title: id, detail: "" });
+
+describe("スマホの概要の次にやること（先頭 4 件。確かめ直し 6 の 4）", () => {
+  it("つながる問題があるやることを先に選び、残りを優先の順で足す。並びはいつもの順（地番 34-1：盛土・ハザードが入り、道路台帳・謄本が外れる）", () => {
+    const t: Triage = {
+      issues: [iss("road-check", "road", "check"), iss("morido", "law"), iss("hazard-flood", "hazard", "check")],
+      actions: [act("road"), act("road-ledger"), act("touki"), act("toshi"), act("morido"), act("hazard"), act("utility", 2), act("site", 2), act("iseki", 2), act("building", 3)],
+      pending: [],
+      failed: [],
+      headline: "",
+    };
+    expect(topActions(t).map((a) => a.id)).toEqual(["road", "road-ledger", "morido", "hazard"]);
+    // 問題のあるやることが 4 つ以上なら、それだけ（道路も問題が無ければ外れる）
+    const many = { ...t, issues: [iss("plan-road", "zoning"), iss("morido", "law"), iss("hazard-flood", "hazard"), iss("off-lot", "place", "check")] };
+    expect(topActions(many).map((a) => a.id)).toEqual(["touki", "toshi", "morido", "hazard"]);
+    // 問題が無ければ優先の順のまま
+    expect(topActions({ ...t, issues: [] }).map((a) => a.id)).toEqual(["road", "road-ledger", "touki", "toshi"]);
+    expect(topActions(t, 10)).toHaveLength(10);
+  });
+});
 
 describe("次にやることの行き先", () => {
   it("法務局・市区町村の窓口・ハザードマップ・県などの担当・水道ガス・現地に分ける", () => {

@@ -98,6 +98,21 @@ export function buildTodo(t: Triage, city: string, pref: string): { groups: Todo
 }
 
 /**
+ * スマホの概要の「次にやること」に出す n 件。つながる問題（要注意・要確認）があるやることを先に選び、残りを優先の順で足す（buildTodo の
+ * まとまりの中と同じ選び方）。並びはいつもの順（道路が先頭）のまま。前は優先の順の先頭 4 件だけで、道路台帳と都市計画（必ず）が
+ * 増えたあと、地番 34-1 では盛土（▲要注意）とハザードが外れていた（確かめ直し 6 の 4）
+ */
+export function topActions(t: Triage, n = 4): Action[] {
+  const linked = new Set(t.issues.map(actionOfIssue));
+  return t.actions
+    .map((a, i) => ({ a, i, special: linked.has(a.id) }))
+    .sort((x, y) => Number(y.special) - Number(x.special) || x.a.priority - y.a.priority || x.i - y.i)
+    .slice(0, n)
+    .sort((x, y) => x.i - y.i)
+    .map((x) => x.a);
+}
+
+/**
  * 確かめた結果を書き込む欄：確認の記録（topic・sub）と、よく使う答えの札。unit は数字の欄の単位（数字だけ書いたら付ける）。
  * short は書いた結果を札で見せるときの頭（無ければ値だけ）
  */
