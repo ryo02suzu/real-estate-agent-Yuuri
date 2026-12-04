@@ -227,7 +227,7 @@ const PRIORITY: Record<1 | 2 | 3, { label: string; bg: string; fg: string }> = {
  * 要注意点と次にやること：要注意・要確認の数と、いちばん上の注意。押すとその場で広がり、次にやること（4つまで）に済んだ印を付けられる
  * （印は「要注意点と次にやること」の画面と同じ。端末に保存）。全部は下の「すべて見る」から
  */
-function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: TabProps["checklist"]; onAll: () => void }) {
+function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: TabProps["checklist"]; /** 「要注意点と次にやること」を開く（focus：開いて光らせるやること） */ onAll: (focus?: string) => void }) {
   const [open, setOpen] = useState(false);
   const warns = triage.issues.filter((i) => i.level === "warn");
   const checks = triage.issues.filter((i) => i.level === "check");
@@ -276,25 +276,32 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
               const p = PRIORITY[a.priority];
               return (
                 <li key={a.id}>
-                  <button onClick={() => checklist.toggle(a.id)} aria-pressed={done} className="press-soft flex w-full items-start gap-[10px] rounded-[14px] px-[12px] py-[10px] text-left" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
-                    <span className="mt-[1px] flex shrink-0 items-center justify-center rounded-[6px] transition-colors duration-200" style={{ width: 20, height: 20, background: done ? "#45d39e" : "transparent", border: `1.5px solid ${done ? "#45d39e" : "rgba(255,255,255,0.45)"}` }}>
-                      {done && <Check size={14} strokeWidth={3} absoluteStrokeWidth color="#08261a" className="pv-check" />}
-                    </span>
-                    <span className="min-w-0 flex-1 leading-[1.45]" style={{ fontSize: 13, color: done ? G.faint : G.text, textDecoration: done ? "line-through" : "none", textDecorationColor: "rgba(255,255,255,0.35)" }}>
-                      <span className="mr-[6px] inline-block rounded-full px-[7px] py-[1px] align-[1px] font-semibold" style={{ fontSize: 10.5, background: p.bg, color: p.fg, textDecoration: "none" }}>
-                        {p.label}
+                  {/* 四角だけが済みの印（押せる所は左の 46px（字の前の余白に 4px 重ねる）・行の高さ）。字を押すと「要注意点と次にやること」でその行を開いて光らせる
+                      （くわしく・確かめた結果を書く）。前は行のどこを押しても印が付き、読もうとして押すと何も記録せずに済みになっていた（D17）。
+                      見た目は前と同じ（四角 20px・字の位置も同じ） */}
+                  <div className="press-soft flex w-full items-stretch rounded-[14px] text-left" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                    <button onClick={() => checklist.toggle(a.id)} aria-pressed={done} aria-label={`${a.title}を済みにする`} className="relative z-[1] -mr-[4px] flex w-[46px] shrink-0 items-start py-[10px] pl-[12px]">
+                      <span className="mt-[1px] flex shrink-0 items-center justify-center rounded-[6px] transition-colors duration-200" style={{ width: 20, height: 20, background: done ? "#45d39e" : "transparent", border: `1.5px solid ${done ? "#45d39e" : "rgba(255,255,255,0.45)"}` }}>
+                        {done && <Check size={14} strokeWidth={3} absoluteStrokeWidth color="#08261a" className="pv-check" />}
                       </span>
-                      {a.title}
-                      <span className="mt-[2px] block truncate" style={{ fontSize: 11, color: G.faint, textDecoration: "none" }}>
-                        {a.where}
+                    </button>
+                    <button onClick={() => onAll(a.id)} aria-haspopup="dialog" className="min-w-0 flex-1 py-[10px] pr-[12px] text-left">
+                      <span className="block min-w-0 leading-[1.45]" style={{ fontSize: 13, color: done ? G.faint : G.text, textDecoration: done ? "line-through" : "none", textDecorationColor: "rgba(255,255,255,0.35)" }}>
+                        <span className="mr-[6px] inline-block rounded-full px-[7px] py-[1px] align-[1px] font-semibold" style={{ fontSize: 10.5, background: p.bg, color: p.fg, textDecoration: "none" }}>
+                          {p.label}
+                        </span>
+                        {a.title}
+                        <span className="mt-[2px] block truncate" style={{ fontSize: 11, color: G.faint, textDecoration: "none" }}>
+                          {a.where}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  </div>
                 </li>
               );
             })}
             <li>
-              <button onClick={onAll} className="press flex h-[42px] w-full items-center justify-center gap-[6px] rounded-[14px] font-semibold" style={{ fontSize: 13, color: "#fff", ...TILE }}>
+              <button onClick={() => onAll()} className="press flex h-[42px] w-full items-center justify-center gap-[6px] rounded-[14px] font-semibold" style={{ fontSize: 13, color: "#fff", ...TILE }}>
                 <ListChecks size={15} strokeWidth={1.9} absoluteStrokeWidth />
                 すべての注意と次にやること{triage.actions.length ? `（残り${left}件）` : ""}
               </button>

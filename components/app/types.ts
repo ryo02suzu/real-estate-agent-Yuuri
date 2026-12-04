@@ -31,8 +31,8 @@ export type TabProps = {
   mapApps: () => void;
   /** 「レポートを作成」（書類・出力） */
   report: () => void;
-  /** 「要注意点と次にやること」の画面 */
-  triage: () => void;
+  /** 「要注意点と次にやること」の画面（focus：開いて光らせるやること。概要の次にやることの字を押したとき） */
+  triage: (focus?: string) => void;
   /** 次にやることの済んだ印（端末に保存） */
   checklist: { done: Set<string>; toggle: (id: string) => void };
   /** 物件の鍵（lib/property-id.ts）と、あなたの確認の記録 */

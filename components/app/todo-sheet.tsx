@@ -90,6 +90,8 @@ type Props = {
   motion: boolean;
   /** 現地の写真メモ（「現地で確かめる」の中。components/app/site-photos.tsx） */
   photos?: SitePhotosState;
+  /** 開いたとき、開いて光らせるやること（概要の次にやることの字を押したとき。n が変わるたびに。D17） */
+  focus?: { id: string; n: number };
 };
 
 const noop = () => () => {};
@@ -112,7 +114,7 @@ export function TodoSheet(props: Props) {
 
 type Tab = "todo" | "issues";
 
-function TodoBody({ result, triage, done, onToggle, pid, label, records, onRecords, hints, motion, photos }: Props) {
+function TodoBody({ result, triage, done, onToggle, pid, label, records, onRecords, hints, motion, photos, focus }: Props) {
   const m = result.municipality;
   const { groups, linked } = useMemo(() => buildTodo(triage, m.name, m.pref), [triage, m.name, m.pref]);
   const byId = useMemo(() => new Map(triage.actions.map((a) => [a.id, a])), [triage.actions]);
@@ -182,6 +184,16 @@ function TodoBody({ result, triage, done, onToggle, pid, label, records, onRecor
       behavior: reducedMotion() ? "auto" : "smooth",
     });
   }, [flash]);
+  // 概要の次にやることの字を押して開いたときは、その行を開いて光らせる（問題から飛ぶときと同じ。押すたび＝n が変わったときだけ。
+  // 開いたあとに行を閉じても開き直さない。D17）
+  const [focusSeen, setFocusSeen] = useState<number | null>(null);
+  if (focus && focus.n !== focusSeen) {
+    setFocusSeen(focus.n);
+    setTab("todo");
+    if (openId !== focus.id) setGen((g) => g + 1);
+    setOpenId(focus.id);
+    setFlash((f) => ({ id: focus.id, n: (f?.n ?? 0) + 1 }));
+  }
   /** 記録できたら、少し見せてから行を閉じる */
   const saved = (id: string) => {
     setTimeout(() => setOpenId((cur) => (cur === id ? null : cur)), reducedMotion() ? 300 : 950);

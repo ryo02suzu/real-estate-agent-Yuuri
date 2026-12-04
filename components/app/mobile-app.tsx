@@ -1756,6 +1756,8 @@ function PropertyView({
   // MF-11。lib/app/record-resume.ts）
   const reopen = resume ? resumeSheetName(resume.sheet, resume.at) : undefined;
   const [triage, setTriage] = useState(reopen === TODO_SHEET);
+  // 開いたとき光らせるやること（概要の次にやることの字を押したとき。n は同じ行をもう一度押したときも光らせるため。D17）
+  const [todoFocus, setTodoFocus] = useState<{ id: string; n: number } | null>(null);
   // レポートのシートを結果の文面の画面で開くか（書類・出力のページで「結果の文面」を選んだとき）
   const [reportText, setReportText] = useState(false);
   // 結果の文面の長さ（要点・詳しく。端末に覚える）
@@ -1876,6 +1878,7 @@ function PropertyView({
     setReport(kind === "copy");
     setReportText(kind === "copy");
     setTriage(kind === "triage");
+    setTodoFocus(null);
     setDraft(kind === "draft");
     setGuide(kind === "guide");
     setMemo(kind === "memo");
@@ -2363,7 +2366,10 @@ function PropertyView({
     expand: (o) => setFull(o ?? {}),
     mapApps: () => setMapApps(true),
     report: () => setReport(true),
-    triage: () => setTriage(true),
+    triage: (focus) => {
+      setTodoFocus((f) => (focus ? { id: focus, n: (f?.n ?? 0) + 1 } : null));
+      setTriage(true);
+    },
     checklist,
     pid,
     records,
@@ -2982,7 +2988,10 @@ function PropertyView({
       {/* 要注意点と次にやること（スマホ。行き先ごと・その場で結果を書く。PC は components/triage-sheet.tsx のまま） */}
       <TodoSheet
         open={triage}
-        onClose={() => setTriage(false)}
+        onClose={() => {
+          setTriage(false);
+          setTodoFocus(null);
+        }}
         result={result}
         triage={data.triage}
         done={checklist.done}
@@ -2997,6 +3006,7 @@ function PropertyView({
         )}
         motion={motion}
         photos={photos}
+        focus={todoFocus ?? undefined}
       />
       {/* 役所の照会文：建築の担当課（分かっていれば窓口の名前）宛ての、日付・差出人・記・回答欄つきの依頼文（FAX は A4 で印刷）。
           物件の筆の地番が分かっていれば入れる。「送る」で、利用者のメール・FAX・電話のアプリを開く（自動では送らない） */}
