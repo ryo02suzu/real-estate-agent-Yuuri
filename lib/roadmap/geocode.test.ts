@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { branchUnmatched, addressNumbers, isApproximate, kyotoChoices, kyotoStreet, kyotoTown, matchedNumbers, numbersAgree, partialMatch, pastedAddress, placeSuffix, senDigits, streetSide, subAreaDropped, subAreaForm, subAreaMatched, subAreaRequery, withoutNumbers, type GeocodeResult } from "./geocode";
+import { splitChiban } from "./parcel";
+import { branchUnmatched, addressNumbers, isApproximate, kyotoChoices, kyotoStreet, kyotoTown, matchedNumbers, numbersAgree, partialMatch, pastedAddress, placeSuffix, spokenNumbers, senDigits, streetSide, subAreaDropped, subAreaForm, subAreaMatched, subAreaRequery, withoutNumbers, type GeocodeResult } from "./geocode";
+
+describe("話し言葉の番号の「の」（spokenNumbers。MF-13）", () => {
+  it("数字にはさまれた「の」を「-」にする（「1の19の11」を町名「1の」と地番 19-11 と読まない）", () => {
+    expect(spokenNumbers("渋谷区神南1の19の11")).toBe("渋谷区神南1-19-11");
+    expect(spokenNumbers("渋谷区神南１の１９の１１")).toBe("渋谷区神南１-１９-１１");
+    // 2 つの組は「391-3」になる（地番として読むのは「の」のときと同じ。splitChiban）
+    expect(spokenNumbers("熊谷市下奈良391の3")).toBe("熊谷市下奈良391-3");
+    expect(splitChiban(spokenNumbers("熊谷市下奈良391の3"))).toEqual(splitChiban("熊谷市下奈良391の3"));
+    // 3 つの組は住居表示（地番として探さない）
+    expect(splitChiban(spokenNumbers("渋谷区神南1の19の11"))).toBeNull();
+  });
+  it("漢数字・町名の「の」はそのまま", () => {
+    expect(spokenNumbers("一宮市一の宮1の2")).toBe("一宮市一の宮1-2");
+    expect(spokenNumbers("千葉市稲毛区園生町の1")).toBe("千葉市稲毛区園生町の1");
+    expect(spokenNumbers("三の丸3")).toBe("三の丸3");
+  });
+});
 
 describe("貼り付けた住所の飾りを外す（pastedAddress）", () => {
   it("郵便番号（〒付き・〒なし・ハイフンなし・全角）を外す", () => {

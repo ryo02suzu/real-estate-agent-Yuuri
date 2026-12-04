@@ -2,7 +2,7 @@
 // 候補ごとに、入れた番号のどこまで国のデータで当たったかを付ける。番・町までしか当たらない候補は「代表点」と書き、正確な位置のように見せない。
 // 2026-11-20 に確かめたこと：国土地理院の住所検索は、住居表示住所（基礎番号の位置）が無い街区では号を返さない
 // （「千代田区丸の内1-9-1」→「丸の内一丁目９番」。住居表示住所の千代田区のデータに、丸の内一丁目は7番と10番の号しか無い）
-import { geocodeCandidates, matchedNumbers, partialMatch } from "./geocode";
+import { geocodeCandidates, matchedNumbers, partialMatch, spokenNumbers } from "./geocode";
 
 export type SuggestLevel = "full" | "block" | "town";
 export type Suggestion = { title: string; level: SuggestLevel; label: string };
@@ -27,6 +27,7 @@ export function suggestLabel(level: SuggestLevel, matchedAddress: string): strin
 
 export async function suggestAddresses(input: string): Promise<Suggestion[]> {
   if (!wantsSuggest(input)) return [];
+  input = spokenNumbers(input);
   const list = await geocodeCandidates(input.trim());
   return list.slice(0, 6).map((c) => {
     const level = suggestLevel(input, c.matchedAddress);

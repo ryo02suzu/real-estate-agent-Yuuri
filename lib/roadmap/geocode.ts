@@ -119,6 +119,15 @@ export function pastedAddress(input: string): string {
   return s.replace(/[\s　]+/g, " ").trim();
 }
 
+/**
+ * 話し言葉の番号の「の」（「神南1の19の11」）を「-」にする（「1の19の11」のまま探すと、「1の」までを町名、「19-11」を地番と
+ * 読んでしまい、見つからなかった）。数字（半角・全角）にはさまれた「の」だけ。漢数字・町名の「の」（「一の宮」）はそのまま。
+ * 2 つの組（「391の3」）は「391-3」になるが、地番として読むのは同じ（lib/roadmap/parcel.ts の splitChiban）
+ */
+export function spokenNumbers(s: string): string {
+  return s.replace(/([0-9０-９])の(?=[0-9０-９])/g, "$1-");
+}
+
 /** 京都市の通り名の住所の向き（「上る」「下る」「西入」「東入」） */
 const KYOTO_DIR = "(?:上る|上ル|上がる|下る|下ル|下がる|西入る|西入ル|西入|東入る|東入ル|東入)";
 const KYOTO_STREET = new RegExp(

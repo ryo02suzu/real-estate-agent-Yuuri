@@ -1088,6 +1088,20 @@ describe("lookup", () => {
     expect(await lookup("存在しない住所")).toEqual({ status: "not_found" });
   });
 
+  it("「神南1の19の11」は「神南1-19-11」として住所検索に聞く（「1の」を町名、19-11 を地番と読まない。MF-13）", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("AddressSearch")) asked.push(decodeURIComponent(url));
+        return { ok: true, json: async () => [] };
+      }),
+    );
+    await lookup("東京都渋谷区神南1の19の11").catch(() => null);
+    expect(asked[0]).toContain("神南1-19-11");
+    expect(asked.some((q) => /q=東京都渋谷区神南1の/.test(q))).toBe(false);
+  });
+
   it("住所検索がどの住所にも0件を返すとき（障害など）は、見つからないとは言わない", async () => {
     stubFetch([], {});
     await expect(lookup("東京都渋谷区神南1-19-11")).rejects.toBeInstanceOf(GeocoderUnavailable);
