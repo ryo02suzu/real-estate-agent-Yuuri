@@ -445,13 +445,25 @@ describe("次にやること", () => {
     }
   });
 
-  it("都市計画のやることは「念のため」にしない：都市計画の注意か読めていないデータがあれば必ず、無ければこの物件で必要（D8）", () => {
+  it("道路台帳のやること：「（下のリンク）」は道路台帳の地図のリンクがある市区町村だけ（確かめ直し 6 の 5）", () => {
+    const how = (links: typeof base.links) => triageOf({ ...loaded(), result: { ...base, links } }).actions.find((a) => a.id === "road-ledger")!;
+    const ledger = { kind: "public_road", label: "道路台帳", url: "https://example.com/ledger" } as (typeof base.links)[number];
+    const withLink = how([...base.links.filter((l) => l.kind !== "public_road"), ledger]);
+    expect(withLink.how).toContain("この市区町村は道路台帳・認定路線図をネットで見られます（下のリンク）。");
+    expect(withLink.links).toEqual([{ label: "道路台帳", url: "https://example.com/ledger" }]);
+    const none = how(base.links.filter((l) => l.kind !== "public_road"));
+    expect(none.links).toEqual([]);
+    expect(none.how).not.toContain("下のリンク");
+    expect(none.how).toContain("道路台帳・認定路線図をネットで見られる市区町村もあります。");
+  });
+
+  it("都市計画のやることは、道路台帳と同じく、重説でいつも説明する事項（35条1項2号）なので注意が無くても必ず（D8。確かめ直し 6）", () => {
     const plain: Zoning = { youto: [{ name: "第一種住居地域", code: 5, bcr: 60, far: 200 }], youtoNear: [], senbiki: "市街化区域", tokei: true, jyuntoshi: false, koudoti: false, others: [] };
-    const pr = (over: Partial<TriageInput>) => triageOf(loaded(over)).actions.find((a) => a.id === "toshi")!.priority;
-    expect(pr({ zoning: { status: "ok", zoning: plain, st } })).toBe(2);
-    expect(pr({ zoning: { status: "ok", zoning: { ...plain, bouka: "防火地域" }, st } })).toBe(1);
-    expect(pr({ zoning: { status: "loading" } })).toBe(1);
-    expect(pr({ zoning: { status: "error" } })).toBe(1);
+    const of = (over: Partial<TriageInput>) => triageOf(loaded(over)).actions.find((a) => a.id === "toshi")!;
+    for (const over of [{ zoning: { status: "ok", zoning: plain, st } }, { zoning: { status: "ok", zoning: { ...plain, bouka: "防火地域" }, st } }, { zoning: { status: "loading" } }, { zoning: { status: "error" } }] as Partial<TriageInput>[]) {
+      expect(of(over).priority).toBe(1);
+      expect(of(over).how).toMatch(/^用途地域・建ぺい率・容積率などは、重要事項説明の「法令に基づく制限」（宅地建物取引業法35条1項2号）で説明します。/);
+    }
   });
 
   it("市街化調整区域なら「建てられるか」を先に確かめる項目が入る", () => {
