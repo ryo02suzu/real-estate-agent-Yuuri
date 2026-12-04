@@ -46,7 +46,7 @@ import {
 import { historyKey, type HistoryItem } from "@/lib/history";
 import { webglAvailable } from "@/lib/map-style";
 import { OFFLINE_NOTE, useOffline } from "../use-offline";
-import { propertyIdOf } from "@/lib/property-id";
+import { normalizeAddress, propertyIdOf } from "@/lib/property-id";
 import {
   loadRecords,
   recordsDoneCount,
@@ -134,7 +134,8 @@ import {
   favoritesTop,
   UndoToast,
 } from "./favorites";
-import { prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
+import { flightReady, prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
+import { shouldFly } from "./flight-plan";
 import type { FlightTarget } from "./globe-flight";
 import type GlobeFlightView from "./globe-flight";
 import { HOME_PHOTO_EVENT, homeTop } from "./home-photo";
@@ -341,6 +342,8 @@ export function MobileApp(props: MobileAppProps) {
   const [leaving, setLeaving] = useState(false);
   // 降りたあと、物件の画面がふわっと出る間
   const [arrive, setArrive] = useState(false);
+  // 地球から降りずに調べた（前に調べた物件・通信が弱いとき）：結果が出たら、物件の画面をふわっと出す（動きの演出がオンのとき）
+  const arriveNext = useRef(false);
   // お気に入りから外した物件（下に「元に戻す」を出す。index は外す前の位置、key は出し直すための印）
   const [undo, setUndo] = useState<{
     item: FavoriteItem;
@@ -430,6 +433,12 @@ export function MobileApp(props: MobileAppProps) {
     }
     queueMicrotask(() => setPage(landed));
     scroller.current?.scrollTo(0, 0);
+    if (resultKey && arriveNext.current) {
+      arriveNext.current = false;
+      queueMicrotask(() => setArrive(true));
+      const t = window.setTimeout(() => setArrive(false), ARRIVE_MS);
+      return () => clearTimeout(t);
+    }
   }, [resultKey, back]);
   // 物件の画面の上にページを開いて「戻る」（検索のタブ）で物件へ戻ったら、開く前の位置へ（前はいちばん上へ戻っていた）
   const propTop = useRef({ key: "", top: 0 });
@@ -688,14 +697,14 @@ export function MobileApp(props: MobileAppProps) {
     setHistRestore(null);
     setReport(false);
     setMenu(false);
-    takeOff(h.address.replace(/^地番\s*/, ""));
+    // 続きからは、前に見ていた物件なので地球から降りない（すぐ物件の画面。flight-plan.ts）
     if (page !== "home") back.hold();
     setPage("home");
     onPickHistory(h);
   };
   const pickRecent = (h: HistoryItem) => {
     forgetBack();
-    if (page === "home" && !shown) takeOff(h.address.replace(/^地番\s*/, ""));
+    // 最近の検索・お気に入りなどの行は、前に調べた物件なので地球から降りない（flight-plan.ts）
     // お気に入り・書類・出力などのページから開いた：結果はそのページの項目の上に積む（「戻る」でそのページへ）
     if (page !== "home") back.hold();
     setPage("home");
@@ -711,8 +720,9 @@ export function MobileApp(props: MobileAppProps) {
     histSnap.current = snap;
     setFromHistory(true);
     setHistRestore(null);
-    // 履歴のページは、結果を出すまでそのまま（結果の項目を履歴の項目の上に積む。「戻る」で履歴へ）
-    if (!takeOff(h.address.replace(/^地番\s*/, ""))) setOpening(historyKey(h));
+    // 履歴のページは、結果を出すまでそのまま（結果の項目を履歴の項目の上に積む。「戻る」で履歴へ）。前に調べた物件なので、
+    // 地球から降りず、押した行に「調べています」を出す（2026-11-21 の決まり。74 の「履歴の行も地球から降りる」はやめた）
+    setOpening(historyKey(h));
     onPickHistory(h);
   };
   /** 物件の画面の「戻る」。検索する前のホームに戻る。履歴から開いた物件は、端末の「戻る」と同じく、ひとつ前の履歴の項目へ */
@@ -724,9 +734,29 @@ export function MobileApp(props: MobileAppProps) {
     setPage("home");
     props.onHome();
   };
-  /** ホーム・履歴から調べるとき、地球から飛ぶ（動きの演出がオンで、動きを減らす設定でなく、WebGL が使えるときだけ）。飛んだかを返す */
+  /**
+   * ホームから新しく調べるとき、地球から飛ぶ（はじめて調べる物件を、動きの演出がオンで、演出の部品がそろっていて通信がよいときだけ。
+   * components/app/flight-plan.ts）。飛んだかを返す
+   */
   const takeOff = (label: string): boolean => {
-    if (!motionOn || reducedMotion() || !webglAvailable()) return false;
+    const conn = typeof navigator !== "undefined" ? (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection : undefined;
+    const prep = flightReady();
+    const seen = history.some((h) => !h.ll && normalizeAddress(h.address) === normalizeAddress(label));
+    const fly = shouldFly({
+      motion: motionOn,
+      reduced: reducedMotion(),
+      webgl: webglAvailable(),
+      ready: prep.ready,
+      prefetchMs: prep.ms,
+      offline,
+      slowLink: !!conn?.saveData || conn?.effectiveType === "2g" || conn?.effectiveType === "slow-2g",
+      seen,
+    });
+    if (!fly) {
+      // 飛ばないときも、物件の画面はふわっと出す（動きの演出がオンのとき）
+      if (motionOn && !reducedMotion()) arriveNext.current = true;
+      return false;
+    }
     flightFrom.current = shown;
     setFlightTarget(null);
     setLeaving(false);
@@ -849,10 +879,18 @@ export function MobileApp(props: MobileAppProps) {
     });
   }, [opening, loading, error]);
   // ホームを開いている間に、地球の演出の部品と、はじめに見える地球の絵を先に読んでおく（押してからの待ちを減らす）
+  // （検索欄を押したら、待たずに読み始める）
   useEffect(() => {
     if (!showHome || !motionOn || reducedMotion()) return;
     const t = window.setTimeout(prefetchFlight, 2500);
-    return () => clearTimeout(t);
+    const onFocus = (e: FocusEvent) => {
+      if (e.target === inputRef.current) prefetchFlight();
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("focusin", onFocus);
+    };
   }, [showHome, motionOn]);
   const failure = error ?? (offline ? OFFLINE : null);
   const homeMessage: HomeMessage = failure
@@ -1312,6 +1350,8 @@ export function MobileApp(props: MobileAppProps) {
             aria-hidden
             className={`fixed inset-0 z-[79] ${leaving ? "flight-out" : "flight-in"}`}
             style={{ backgroundImage: SPACE_BACKGROUND }}
+            // 地球の部品を読んでいる間に触っても飛ばす（演出の画面と同じ。調べるのは続ける）
+            onPointerDown={() => setFlight(null)}
           />
         )}
         {flight && (

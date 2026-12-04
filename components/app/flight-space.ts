@@ -36,22 +36,42 @@ const FIRST_TILES: [number, number, number][] = [
 const WORKER_FILES = ["maplibre-gl-worker.mjs", "maplibre-gl-shared.mjs"];
 
 let warmed = false;
+/** 先読みの結果（演出を出すかに使う。components/app/flight-plan.ts）。ms は先読みにかかった長さ */
+let prepared: { ready: boolean; ms: number | null } = { ready: false, ms: null };
+
+/** 演出の部品・裏方・最初の地球の絵がそろったか、そろうまでの長さ（まだ・失敗なら ready は false） */
+export function flightReady(): { ready: boolean; ms: number | null } {
+  return prepared;
+}
+
+/** 絵を 1 枚読む（届いたら true） */
+function loadImage(src: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = src;
+  });
+}
+
 /** 地球の演出の部品・地図の裏方のファイル（約 0.5MB。はじめて飛ぶときの待ちのいちばん大きいところ）・はじめに見える地球の絵
- *  （夕方のあと・夜は街明かりの絵も）を、先に読んでおく（1回だけ。端末に残るので、飛ぶときは読み直さずに済む） */
+ *  （夕方のあと・夜は街明かりの絵も）を、先に読んでおく（端末に残るので、飛ぶときは読み直さずに済む）。そろったか・かかった長さを
+ *  残す（遅い・そろわないときは飛ばない）。そろわなかったときは、次に呼ばれたときに読み直す */
 export function prefetchFlight(): void {
   if (warmed) return;
   warmed = true;
-  void import("./globe-flight")
-    .then(({ MAPLIBRE_VERSION }) => {
-      for (const f of WORKER_FILES) void fetch(`/maplibre/${MAPLIBRE_VERSION}/${f}`).catch(() => {});
-    })
-    // 先に読めなくても（オフラインなど）、何もしない（飛ぶときに読む。読めなければ演出を飛ばす。mobile-app.tsx の FlightRetry）
-    .catch(() => {});
+  const t0 = performance.now();
+  const parts = import("./globe-flight")
+    .then(({ MAPLIBRE_VERSION }) => Promise.all(WORKER_FILES.map((f) => fetch(`/maplibre/${MAPLIBRE_VERSION}/${f}`).then((r) => r.ok))))
+    .then((oks) => oks.every(Boolean))
+    // 先に読めなくても（オフラインなど）、飛ばないだけ（飛ぶときに読めなければ演出を飛ばす。mobile-app.tsx の FlightRetry）
+    .catch(() => false);
   const sets = LOOKS[flightMood()].lights > 0 ? [NASA_TILES, NASA_NIGHT] : [NASA_TILES];
-  for (const tiles of sets)
-    for (const [z, x, y] of FIRST_TILES) {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.src = tiles.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
-    }
+  const tiles = sets.map((t) => Promise.all(FIRST_TILES.map(([z, x, y]) => loadImage(t.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y))))));
+  void Promise.all([parts, tiles[0]]).then(([ok, day]) => {
+    const ready = ok && day.filter(Boolean).length >= 6;
+    prepared = { ready, ms: Math.round(performance.now() - t0) };
+    if (!ready) warmed = false;
+  });
 }

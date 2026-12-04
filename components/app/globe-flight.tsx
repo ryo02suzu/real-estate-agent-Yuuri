@@ -10,10 +10,11 @@
 // 流れ：地球が現れる（絵がそろうまで最大 1 秒待ち、そろったらふわっと出す）→ 日本へ回る（1.6 秒。この間に描く速さを数え、遅い端末は
 // 軽い版にする：山の立体・雲・山の陰影なし。#fx=lite／#fx=full で決められる）→ 調べている間は、入れた住所の都道府県の上空へ向かう
 // （components/app/flight-wait.ts。読めなければ日本の上空のまま）
-// → 場所が分かったら、雲を抜けて山並みの上へ斜めに降りる（2.1 秒。富士山が近い所では富士山の方を向く）
-// → 真上から見る向きに起きながら土地へ降りる（1.7 秒。物件の画面の模型の最初の見え方に、位置・大きさ・向きをそろえる。
-// components/app/flight-handoff.ts）→ 写真がそろうのを最大 0.9 秒待つ → 印が光る（0.8 秒）→ ふわっと消えるのと同時に、
+// → 場所が分かったら（日本へ回っている途中でも、その場から）、雲を抜けて山並みの上へ斜めに降りる（0.9 秒。富士山が近い所では
+// 富士山の方を向く）→ 真上から見る向きに起きながら土地へ降りる（1.3 秒。物件の画面の模型の最初の見え方に、位置・大きさ・向きを
+// そろえる。components/app/flight-handoff.ts）→ 写真がそろうのを最大 0.4 秒待つ → 印が光る（0.5 秒）→ ふわっと消えるのと同時に、
 // 模型が建物を立ち上げる。見つからない・候補から選ぶ・調べられなかったときは、すぐ消える。
+// 場所が分かってからは、待たせない長さにしている（持ち主の決まり 2026-11-21：長い演出は待ち時間だけ。前は分かってから約 6 秒）。
 // 画面に触れる・スキップボタン・Esc で飛ばす。途中で動きを減らす設定にしたときも止める。
 // 20 秒たっても場所が分からないときも消える（結果の画面がそのまま出る）
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -22,7 +23,7 @@ import { LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cloudPainter, type CloudPainter } from "./flight-clouds";
 import { bearingTo, centerFor, distanceKm, landingFrame, zoomForMpp, type LandingFrame } from "./flight-handoff";
-import { DEM_PROTOCOL, flightMood, flightStyle, GSI_PHOTO, gsiToTerrarium, hazeBackground, LOOKS, terrainExaggeration, type FlightMood } from "./flight-look";
+import { DEM_PROTOCOL, flightMood, flightStyle, GSI_PHOTO, gsiToTerrarium, hazeBackground, LOOKS, type FlightMood } from "./flight-look";
 import { waitViewOf } from "./flight-wait";
 import { useBackLayer } from "./back-layer";
 
@@ -42,9 +43,11 @@ const FUJI = { lat: 35.3606, lng: 138.7274 };
  * settle は真上から土地を見るまで（模型の着地の見え方にそろえる）、sharpen は写真がそろうのを待つ長さの上限、ring は印が光る間。
  * 模型の見え方が降り始めにまだ無かったとき（模型の周りの建物・道路を読んでいる）は、印が光ったあと最大 waitModel 待ち、
  * 届いたら adjust でそこへ滑らせてから消える。giveUp までに場所が分からなければ消える。firstTiles は地球の絵がそろうのを待つ長さの上限
- * （回線が遅いと、絵の無い地球のまま回ってしまう）、warmOver は降り始める前に山並みの上の写真を待つ長さの上限
+ * （回線が遅いと、絵の無い地球のまま回ってしまう）。
+ * 場所が分かってからの長さ（descend から fade まで）は、合わせて約 3.2 秒まで（2026-11-21 の決まり。前は 2.1・1.7・0.9・0.8・1.4 秒と、
+ * 降り始める前に山並みの上の写真を最大 0.9 秒待っていた。演出は通信のよいときだけ出すので、その待ちはやめた。flight-plan.ts）
  */
-const T = { firstTiles: 2000, turn: 1600, wait: 5200, warmOver: 900, descend: 2100, settle: 1700, sharpen: 900, ring: 800, adjust: 600, waitModel: 1400, fade: 450, giveUp: 20000 };
+const T = { firstTiles: 2000, turn: 1600, wait: 5200, descend: 900, settle: 1300, sharpen: 400, ring: 500, adjust: 600, waitModel: 600, fade: 450, giveUp: 20000 };
 
 /**
  * 重さの選び方。#fx=lite／#fx=full で決められる（確かめる用）。決めていなければ、地球が日本へ回る間の描く速さで決める
@@ -134,35 +137,12 @@ function warmPhotos(lat: number, lng: number, zoom: number): void {
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) get(z, Math.floor(p.x) + dx, Math.floor(p.y) + dy);
 }
 
-/**
- * 山並みの上（降り始めの見え方）の写真を先に読む：土地のまわり 3×3 枚（ズーム 10。1 枚 100KB ほど。降りるときに地図が読むものと同じ）。
- * 全部届くか失敗したら終わる。写真が届く前に降りると、写真の無い所が遠景用の淡い色だけになり、灰色の画面のまま拡大していくように見えた
- * （本番を 4G くらいの回線で確かめたとき）
- */
-function warmOver(lat: number, lng: number): Promise<void> {
-  const r = (lat * Math.PI) / 180;
-  const n = 2 ** 10;
-  const x = Math.floor(((lng + 180) / 360) * n);
-  const y = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
-  const tasks: Promise<unknown>[] = [];
-  for (let dy = -1; dy <= 1; dy++)
-    for (let dx = -1; dx <= 1; dx++) {
-      const url = GSI_PHOTO.replace("{z}", "10").replace("{x}", String(x + dx)).replace("{y}", String(y + dy));
-      tasks.push(
-        fetch(url, { mode: "cors" })
-          .then((res) => res.blob())
-          .catch(() => null),
-      );
-    }
-  return Promise.all(tasks).then(() => undefined);
-}
-
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 /** 山並みの上までの降り方（はじめはゆっくり、途中で速く、最後は滑るように止まる。真ん中で速さが途切れない） */
 const glide = (t: number) => (t < 0.5 ? 2 ** 1.4 * t ** 2.4 : 1 - (2 - 2 * t) ** 2.4 / 2);
 
-/** 山並みの上（1つめの降り方の終わり）：ズーム・見下ろす角度（山の上に空が見える角度） */
-const OVER = { zoom: 9.6, pitch: 70 };
+/** 山並みの上（1つめの降り方の終わり）：ズーム・見下ろす角度（山の上に空が見える角度。短く降りるので、前の 70° より浅く） */
+const OVER = { zoom: 9.6, pitch: 55 };
 /** 模型の見え方が分からないときの降りきったところ（真上から、北を上に） */
 const FALLBACK = { zoom: 16.2, bearing: 0, y: 0.42 };
 /** 遅い端末とみなす描く速さ（1秒あたりの枚数。地球が日本へ回る間に数える） */
@@ -348,7 +328,8 @@ export default function GlobeFlight({
   }, [overJapan, target, stage, label]);
 
   // 場所が分かったら降りる（見つからないときは、すぐ消える）。
-  // ① 山並みの上へ：斜めに見下ろしながら、雲を抜けて土地の上空へ（富士山が近い所では富士山の方を向く。山は立体）
+  // ① 山並みの上へ：斜めに見下ろしながら、雲を抜けて土地の上空へ（富士山が近い所では富士山の方を向く。日本へ回っている途中なら、
+  //    回るのをやめてその場から。短く降りるので山の立体は出さない：細かい標高が届くまで描けない所が出る）
   // ② 土地の上へ：真上から見下ろす向きに起きながら降りて、物件の画面の模型の最初の見え方（位置・大きさ・向き）にぴったり合わせる
   // ③ 写真がそろうのを少し待って、印を光らせる → 消えると同時に模型が建物を立ち上げる
   useEffect(() => {
@@ -357,7 +338,7 @@ export default function GlobeFlight({
       queueMicrotask(() => finish(false));
       return;
     }
-    if (!m || done.current || !target || !overJapan || descending.current) return;
+    if (!m || done.current || !target || !visible || descending.current) return;
     descending.current = true;
     queueMicrotask(() => setStage("descend"));
     const here: [number, number] = [target.lng, target.lat];
@@ -365,30 +346,13 @@ export default function GlobeFlight({
     const fuji = distanceKm(target, FUJI);
     const facing = fuji > 6 && fuji < 190 ? bearingTo(target, FUJI) : (first?.bearing ?? 340);
     warmPhotos(target.lat, target.lng, first ? zoomForMpp(first.mpp, target.lat) : FALLBACK.zoom);
-    const over = warmOver(target.lat, target.lng);
-    // 山の立体は、山並みが見えてくるところ（ズーム 6）から入れて、山並みの上を過ぎたら外す（真上から降りるときは要らない。
-    // 細かい標高が届くまで地図が描けない所が出るのを避ける）
-    let terrainOn = false;
-    const onMove = () => {
-      if (terrainOn || lite.current || m.getZoom() < 6) return;
-      terrainOn = true;
-      try {
-        m.setTerrain({ source: "dem", exaggeration: terrainExaggeration(OVER.zoom) });
-      } catch {
-        // 立体にできないときは、平らなまま降りる
-      }
-    };
-    // 山並みの上の写真が届くまで少し待ってから降りる（最大 T.warmOver。届かなくても降りる。待っている間に飛ばしたら何もしない）
     let started = false;
     const go = () => {
       if (started || done.current) return;
       started = true;
-      m.on("move", onMove);
       m.flyTo({ center: here, zoom: OVER.zoom, pitch: OVER.pitch, bearing: facing, duration: T.descend, curve: 1.5, easing: glide, essential: true });
       m.once("moveend", () => {
-        m.off("move", onMove);
         if (done.current) return;
-        if (terrainOn) m.setTerrain(null);
         /** 降りきったところ（模型の着地の見え方。まだ無いときは真上・北が上・画面の上から 42%） */
         const endOf = (frame: LandingFrame | null) => {
           const box = m.getContainer().getBoundingClientRect();
@@ -433,9 +397,8 @@ export default function GlobeFlight({
         });
       });
     };
-    void over.then(go);
-    later(T.warmOver, go);
-  }, [target, overJapan, finish, later]);
+    go();
+  }, [target, visible, finish, later]);
 
   const known = !!target && target !== "none";
   const lights = LOOKS[mood].lights;
