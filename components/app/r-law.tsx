@@ -5,7 +5,7 @@
 // どれも目安で、この土地に建てられるかの判断ではない（「役所・建築士で確認」）
 import { deptLabel } from "@/lib/roadmap/dept";
 import { ChevronRight, Phone } from "lucide-react";
-import { buildingNotes } from "@/lib/app/legal";
+import { buildingNotes, notePreview } from "@/lib/app/legal";
 import { ratioHint } from "@/lib/app/ratio-hint";
 import { parsePhones } from "@/lib/phone";
 import { houreiGroups } from "@/lib/roadmap/hourei";
@@ -153,7 +153,7 @@ export function LawTab({ result, data, open }: TabProps) {
           icon={<AlertFill size={16} color={warnNotes.length ? "#ffb57a" : "#fff"} />}
           iconBg={warnNotes.length ? "rgba(255,183,94,0.18)" : "rgba(255,255,255,0.1)"}
           title="建築時の注意点"
-          sub={notes.length ? `${notes.length}件：${notes.slice(0, 3).map((n) => n.title).join("・")}` : zoning.status === "loading" ? WAIT : zoning.status === "error" ? "都市計画のデータを読み込めず" : "都市計画のデータなし（窓口で確認）"}
+          sub={notes.length ? `${notes.length}件：${notePreview(notes).map((n) => n.title).join("・")}` : zoning.status === "loading" ? WAIT : zoning.status === "error" ? "都市計画のデータを読み込めず" : "都市計画のデータなし（窓口で確認）"}
           right={warnNotes.length ? <span style={{ color: G.warn }}>要注意 {warnNotes.length}</span> : undefined}
           minH={56}
           onClick={notes.length ? () => open("notes") : undefined}

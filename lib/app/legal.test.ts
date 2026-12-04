@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Zoning, ZoningStatus } from "../roadmap/zoning";
-import { buildingNotes, roadNarrowerThan4, roadWidthOf, shadeRule, slopeRule, zoneGroup } from "./legal";
+import { buildingNotes, notePreview, roadNarrowerThan4, roadWidthOf, shadeRule, slopeRule, zoneGroup } from "./legal";
 
 const zoning = (over: Partial<Zoning> = {}): Zoning => ({ youto: [], youtoNear: [], tokei: true, jyuntoshi: false, koudoti: false, others: [], ...over });
 
@@ -177,5 +177,22 @@ describe("法令・規制の一般的なルールの目安", () => {
     // 区域の中（準都市計画区域も）と、区域の外と言えないとき（データが無い）は今までどおり
     expect(buildingNotes({ zoning: zoning({ tokei: false, jyuntoshi: true }), outside: true }).find((n) => n.title === "高さの制限")!.body).toMatch(/^斜線制限：/);
     expect(buildingNotes({ zoning: empty }).find((n) => n.title === "高さの制限")!.body).toMatch(/^斜線制限：/);
+  });
+  it("短い一覧（スマホの法令のタブ）は、要注意の数に入る注意を先に出す（確かめ直し 4 の C。渋谷区神南で「要注意 2」の防火地域が一覧に出なかった）", () => {
+    const st: ZoningStatus = { city: "渋谷区", asOf: null, layers: { tokei: 1, youto: 1, douro: 0, chikukei: 0 } };
+    const notes = buildingNotes({
+      zoning: zoning({ youto: [{ name: "商業地域", code: 10, bcr: 80, far: 500 }], senbiki: "市街化区域", bouka: "防火地域" }),
+      st,
+      morido: { area: { kind: "宅地造成等工事規制区域", pref: "13" } as never, authority: "東京都" },
+    });
+    // 並びのままの先頭 3 件（前の一覧）には防火地域が入らない
+    expect(notes.slice(0, 3).map((n) => n.title)).not.toContain("防火地域での建築制限");
+    const shown = notePreview(notes).map((n) => n.title);
+    expect(shown).toEqual(["宅地造成等工事規制区域", "防火地域での建築制限", "都市計画道路のデータが無い"]);
+    expect(notePreview(notes).filter((n) => n.warn).length).toBe(notes.filter((n) => n.warn).length);
+    // 数えない注意だけのときは今の並び
+    const plain = buildingNotes({ zoning: zoning({}), st });
+    expect(notePreview(plain)).toEqual(plain.slice(0, 3));
+    expect(notePreview([])).toEqual([]);
   });
 });

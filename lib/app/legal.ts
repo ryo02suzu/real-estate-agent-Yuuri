@@ -190,3 +190,10 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
 
   return [...warn, ...base];
 }
+
+/**
+ * 短い一覧（スマホの法令のタブの「建築時の注意点」の行の「N件：…・…・…」）に出す注意：要注意の数に入る注意（warn）を先に、ほかは
+ * 今の並びのまま n 件。前は並びのまま先頭の 3 件で、「要注意 2」と数えた防火地域が一覧に出ず、数えない「都市計画道路のデータが無い」
+ * などが先に出ていた
+ */
+export const notePreview = (notes: readonly Note[], n = 3): Note[] => [...notes.filter((x) => x.warn), ...notes.filter((x) => !x.warn)].slice(0, n);
