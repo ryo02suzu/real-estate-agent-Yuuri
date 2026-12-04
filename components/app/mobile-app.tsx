@@ -79,7 +79,7 @@ import { PARCEL_DATA } from "@/lib/roadmap/parcel-data";
 import { altsNote, awayLabel, awayNote, elsewhereNote } from "@/lib/roadmap/parcel-sub";
 import { buildReport, type ReportDetail } from "@/lib/app/report";
 import { docText } from "@/lib/app/doc";
-import { inquiryDeptOf, inquiryInputOf } from "@/lib/app/inquiry-template";
+import { inquiryDeptOf, inquiryInputOf, inquiryLead } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { useAutoRetry } from "@/lib/app/reload";
 import { itemList } from "@/lib/app/load-words";
@@ -2890,6 +2890,10 @@ function PropertyView({
             setDetail(null);
             setRecordTopic(t);
           }}
+          onMemo={() => {
+            setDetail(null);
+            openDoc("memo");
+          }}
           pid={pid}
         />
         <RecordSheet
@@ -3018,7 +3022,9 @@ function PropertyView({
       <InquirySheet
         open={inquiry}
         onClose={() => setInquiry(false)}
-        lead={`${inquiryDept} あての照会文です。中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。${result.contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`}
+        // FAX・メールでは答えない窓口は、注記を引いて、調査メモを持って行けると言う（D7。lib/app/inquiry-template.ts の inquiryLead）
+        lead={inquiryLead(inquiryDept, result.contact).text}
+        onMemo={inquiryLead(inquiryDept, result.contact).memo ? () => openDoc("memo") : undefined}
         input={inquiryInputOf(result, sender, new Date())}
         pref={m.pref}
         contact={result.contact}

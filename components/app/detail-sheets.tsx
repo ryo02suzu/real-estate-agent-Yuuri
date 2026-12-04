@@ -83,6 +83,7 @@ export function DetailSheet({
   statuses,
   onRecord,
   pid,
+  onMemo,
 }: {
   kind: SheetKind | null;
   arg?: number;
@@ -97,6 +98,8 @@ export function DetailSheet({
   onRecord?: (topic: RecordTopic) => void;
   /** 物件の鍵（lib/property-id.ts）。ハザードマップを開いたことを覚える（lib/app/map-visit.ts） */
   pid?: string;
+  /** 調査メモを開く（問い合わせ先の「窓口で聞くこと」で、FAX・メールでは答えない窓口のとき。D7） */
+  onMemo?: () => void;
 }) {
   if (!kind) return null;
   const m = result.municipality;
@@ -198,7 +201,7 @@ export function DetailSheet({
     case "contact":
       // 問い合わせ先の無い市町村は今は無い（R10 で日向市に足した）。無くなったときも行き止まりにしない
       body = result.contact ? (
-        <ContactCard contact={result.contact} city={m.name} address={result.matchedAddress} />
+        <ContactCard contact={result.contact} result={result} onMemo={onMemo} />
       ) : (
         <p className="text-[13px] text-muted">MICHILU には、この市町村の窓口がまだ登録されていません。市役所・町村役場の代表電話で、建築基準法の道路の種別を扱う担当を聞いてください。</p>
       );

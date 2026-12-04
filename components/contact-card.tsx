@@ -2,17 +2,27 @@
 
 import { deptLabel } from "@/lib/roadmap/dept";
 import { useState } from "react";
-import { ASK, BRING, buildInquiryText } from "@/lib/inquiry";
+import { inquiryLetter, letterText } from "@/lib/app/inquiry-letter";
+import { inquiryInputOf, writtenRefusal } from "@/lib/app/inquiry-template";
+import { ASK, BRING } from "@/lib/inquiry";
 import type { Contact } from "@/lib/roadmap";
 import { parsePhones } from "@/lib/phone";
+import { useSender } from "@/lib/sender";
 import { AlertIcon, ChevronRightIcon, CopyIcon, MailIcon, NoteIcon, PhoneIcon } from "./icons";
 import { Sheet } from "./sheet";
 
-/** 問い合わせ先。部署名などの表と、ワンタップで発信できる電話ボタン */
-export function ContactCard({ contact, city, address }: { contact: Contact; city: string; address: string }) {
+/** 照会文を作る材料（物件の画面の結果。lib/app/inquiry-template.ts の inquiryInputOf） */
+type LetterSource = Parameters<typeof inquiryInputOf>[0];
+
+/**
+ * 問い合わせ先。部署名などの表と、ワンタップで発信できる電話ボタン。onMemo：調査メモを開く（FAX・メールでは答えない窓口で、
+ * 依頼文の代わりに出す。D7）
+ */
+export function ContactCard({ contact, result, onMemo }: { contact: Contact; result: LetterSource; onMemo?: () => void }) {
   const [memo, setMemo] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const phones = contact.phone ? parsePhones(contact.phone) : [];
+  const city = result.municipality.name;
   // 県の出先機関（「千葉県 ○○土木事務所」など）は市町村名を付けない
   const dept = deptLabel(city, contact.dept);
   return (
@@ -92,7 +102,7 @@ export function ContactCard({ contact, city, address }: { contact: Contact; city
           )}
         </div>
       )}
-      <InquirySheet open={memo} onClose={() => setMemo(false)} address={address} dept={dept} />
+      <InquirySheet open={memo} onClose={() => setMemo(false)} dept={dept} contact={contact} result={result} onMemo={onMemo} />
       <Sheet title="問い合わせの注意" open={noteOpen} onClose={() => setNoteOpen(false)}>
         <p className="text-[13px] leading-relaxed text-ink">{dept}</p>
         <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-[#8a4f3a]">
@@ -104,10 +114,15 @@ export function ContactCard({ contact, city, address }: { contact: Contact; city
   );
 }
 
-function InquirySheet({ open, onClose, address, dept }: { open: boolean; onClose: () => void; address: string; dept: string }) {
+function InquirySheet({ open, onClose, dept, contact, result, onMemo }: { open: boolean; onClose: () => void; dept: string; contact: Contact; result: LetterSource; onMemo?: () => void }) {
   const [copied, setCopied] = useState(false);
+  const sender = useSender();
+  // 窓口のデータの注記で、FAX もメールも断る窓口（依頼文のボタンを出さない。D7）
+  const refused = writtenRefusal(contact.note);
+  const noWritten = refused.fax && refused.mail;
   const copy = async () => {
-    const text = buildInquiryText(address, dept);
+    // 書類の照会文（標準のひな形・letterText）と同じ文面（前はこのカードだけ古い別の文面だった。D7）
+    const text = letterText(inquiryLetter(inquiryInputOf(result, sender, new Date())));
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -137,11 +152,33 @@ function InquirySheet({ open, onClose, address, dept }: { open: boolean; onClose
           </li>
         ))}
       </ol>
-      <button onClick={copy} className="bg-gold mt-5 [@media(max-height:720px)]:mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[14px] font-semibold text-white">
-        <CopyIcon className="h-4 w-4" />
-        {copied ? "コピーしました" : "FAX・メール用の依頼文をコピー"}
-      </button>
-      <p className="mt-2 text-[11px] text-muted">住所と聞くことを入れた文面です。地番と会社名を書き足して使ってください。</p>
+      {noWritten ? (
+        <>
+          <p className="mt-5 flex gap-1.5 text-[12px] leading-relaxed text-[#8a4f3a] [@media(max-height:720px)]:mt-3">
+            <AlertIcon className="mt-1 h-3.5 w-3.5 shrink-0" />
+            窓口のデータの注記：「{contact.note?.trim().replace(/[。．]$/, "")}」。この窓口は FAX・メールでは答えていないので、依頼文は出しません。窓口へ行くときは、調査メモ（A4。2枚目が窓口での確認メモ）を印刷して持って行けます。
+          </p>
+          {onMemo && (
+            <button
+              onClick={() => {
+                onClose();
+                onMemo();
+              }}
+              className="bg-gold mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[14px] font-semibold text-white">
+              <NoteIcon className="h-4 w-4" />
+              調査メモを開く
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <button onClick={copy} className="bg-gold mt-5 [@media(max-height:720px)]:mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-[14px] font-semibold text-white">
+            <CopyIcon className="h-4 w-4" />
+            {copied ? "コピーしました" : "FAX・メール用の依頼文をコピー"}
+          </button>
+          <p className="mt-2 text-[11px] text-muted">書類の「照会文」（標準）と同じ文面です（住所・地番・差出人入り。分からない所は空欄）。</p>
+        </>
+      )}
     </Sheet>
   );
 }

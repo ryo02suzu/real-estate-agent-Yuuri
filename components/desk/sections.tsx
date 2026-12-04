@@ -300,7 +300,7 @@ function Road({ ctx }: { ctx: SectionCtx }) {
       )}
       {result.contact && (
         <div className="mt-3">
-          <ContactCard contact={result.contact} city={m.name} address={result.matchedAddress} />
+          <ContactCard contact={result.contact} result={result} onMemo={() => ctx.openDocs("memo")} />
         </div>
       )}
       <Row>

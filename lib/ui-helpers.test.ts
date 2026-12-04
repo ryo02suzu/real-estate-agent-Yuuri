@@ -430,13 +430,3 @@ describe("buildSummary の学区", () => {
     expect(text).toContain("指定校は教育委員会で確認を");
   });
 });
-
-describe("buildInquiryText", () => {
-  it("宛先・所在地・聞くことを入れた依頼文を作る", async () => {
-    const { buildInquiryText, ASK } = await import("./inquiry");
-    const t = buildInquiryText("埼玉県熊谷市宮町二丁目47番地", "熊谷市 建築審査課");
-    expect(t.startsWith("熊谷市 建築審査課 御中")).toBe(true);
-    expect(t).toContain("所在地：埼玉県熊谷市宮町二丁目47番地");
-    expect(t).toContain(`1. ${ASK[0]}`);
-  });
-});

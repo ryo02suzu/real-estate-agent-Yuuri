@@ -95,6 +95,8 @@ type InquiryProps = {
   contact?: Contact;
   note?: string;
   extra?: ReactNode;
+  /** 調査メモを開く（FAX・メールでは答えない窓口のとき、説明の下に出す。lib/app/inquiry-template.ts の inquiryLead。D7） */
+  onMemo?: () => void;
 };
 
 /**
@@ -123,7 +125,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "send", label: "送る" },
 ];
 
-function InquiryBody({ onClose, lead, input, pref, contact, note, extra }: InquiryProps) {
+function InquiryBody({ onClose, lead, input, pref, contact, note, extra, onMemo }: InquiryProps) {
   const settings = useInquirySettings();
   const [pick, setPick] = useState(settings.pick);
   const [tab, setTab] = useState<Tab>("letter");
@@ -211,6 +213,15 @@ function InquiryBody({ onClose, lead, input, pref, contact, note, extra }: Inqui
             {tab === "letter" ? (
               <>
                 <p className="shrink-0 text-[12px] leading-[1.6] text-muted dense:leading-[1.5]">{lead}</p>
+                {/* 押せる高さは 44px、見た目の札は 34px（下の「ひな形を作る・直す」と同じ形） */}
+                {onMemo && (
+                  <button onClick={onMemo} className="group flex h-[44px] shrink-0 items-center self-start outline-none">
+                    <span className="inline-flex h-[34px] items-center gap-1 rounded-full border border-dashed border-[#b9c6d8] px-3 text-[12.5px] font-semibold group-focus-visible:ring-2 group-focus-visible:ring-[#2f7cf6] group-focus-visible:ring-offset-1" style={{ color: NAVY }}>
+                      <Printer className="h-3.5 w-3.5" />
+                      調査メモを開く
+                    </span>
+                  </button>
+                )}
                 <TemplateChips list={settings.list} pick={tpl.id} onPick={choose} onEdit={() => setEdit(true)} />
                 {extra && <div className="-mt-1 shrink-0">{extra}</div>}
                 {unknown.length > 0 && <p className="mt-1.5 shrink-0 rounded-xl bg-[#fff4e5] px-3 py-1.5 text-[11.5px] leading-[1.5] text-[#7a5a2a] [overflow-wrap:anywhere]">入らない項目：{unknown.join("・")}（書いたまま残ります。「ひな形を作る・直す」で直せます）</p>}

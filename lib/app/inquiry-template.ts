@@ -266,3 +266,68 @@ export function faxMailTo(format: string, fax: string): { ok: true; to: string }
   if (!isPhoneDigits(d)) return { ok: false, reason: "FAX 番号を、0 から始まる 10〜11 桁で入れてください（ハイフンはあってもかまいません）" };
   return { ok: true, to: f.split(FAX_TOKEN).join(d) };
 }
+
+/** FAX の言い方（窓口のデータの注記） */
+const FAX_WORD = /FAX|ＦＡＸ|ファクス|ファックス|ファクシミリ/i;
+/** メールの言い方（電子メール・メールなど） */
+const MAIL_WORD = /メール/;
+/** 断る言い方（答えない・受け付けていない・応じない・不可・断っている など） */
+const REFUSE_WORD = /答えない|答えてもらえない|答えていない|一切答え|回答していない|回答しない|受け付けていない|受け付けない|受けていない|受けない|応じていない|応じない|不可|断って|断る/;
+
+/**
+ * 窓口のデータの注記（Contact.note）から、道路種別などの照会を FAX・メールでは受けない窓口かを読む（D7）。文（。と（ ）で切る）の中を
+ * 「、」で分けた句ごとに、断る言い方（答えない・応じない・不可・断っている など）の前に FAX・メールの言い方がある句だけを、断ると読む。
+ * 「は、」「ため、」「ので、」で切れた句は次の句とつなぐ（「…メールでの問い合わせは、…おそれがあるため、原則として断っている」）。
+ * 「窓口とFAXで答え、電話では答えない」「メール・FAX で受ける（…電話では受けない）」は断らない。市道の路線名・幅員の窓口（道路管理の課）
+ * のことを書いた文（括弧の外の「。」まで）は、照会文の宛先（建築の窓口）の話ではないので読まない。読めない言い方は断らないと読む
+ * （照会文のシートの説明が今までのままになるだけ。注記の字はそのまま見せる）。法令の判断ではなく、注記の字を読むだけ
+ */
+export function writtenRefusal(note?: string): { fax: boolean; mail: boolean } {
+  const out = { fax: false, mail: false };
+  if (!note) return out;
+  // 括弧の外の「。」で文に分ける（括弧の中の「。」では切らない）
+  const top: string[] = [""];
+  let depth = 0;
+  for (const ch of note) {
+    if (ch === "（" || ch === "(") depth++;
+    else if ((ch === "）" || ch === ")") && depth > 0) depth--;
+    if (ch === "。" && depth === 0) top.push("");
+    else top[top.length - 1] += ch;
+  }
+  const parts = top.filter((t) => !/市道|認定道路/.test(t)).flatMap((t) => t.split(/[。（）()]/));
+  for (const sentence of parts) {
+    const clauses: string[] = [];
+    for (const c of sentence.split("、")) {
+      const last = clauses.length - 1;
+      if (last >= 0 && /(は|ため|ので)$/.test(clauses[last])) clauses[last] += `、${c}`;
+      else clauses.push(c);
+    }
+    for (const c of clauses) {
+      const at = c.search(REFUSE_WORD);
+      if (at < 0) continue;
+      const before = c.slice(0, at);
+      if (FAX_WORD.test(before)) out.fax = true;
+      if (MAIL_WORD.test(before)) out.mail = true;
+    }
+  }
+  return out;
+}
+
+/**
+ * 照会文のシート・PC の書類の照会文の上の説明（D7）。窓口のデータの注記で FAX・メールを断る窓口は、注記をそのまま引いて、
+ * 送っても答えてもらえないことがあると書き、調査メモ（2枚目が窓口での確認メモ）を持って行けることを言う（memo：「調査メモを開く」を出す）。
+ * FAX だけ・メールだけを断る窓口は、もう一方で送れるかを先に確かめるよう言う（電話で答えない窓口は「公式サイトで」だけ）。
+ * 断らない窓口は前のまま。refusal：断る窓口のときの、宛先の後ろの文（PC の書類の照会文の上の説明に使う。断らない窓口は空）
+ */
+export function inquiryLead(dept: string, contact?: { note?: string; noPhoneInquiry?: boolean }): { text: string; memo: boolean; refusal: string } {
+  const r = writtenRefusal(contact?.note);
+  const head = `${dept} あての照会文です。`;
+  if (!r.fax && !r.mail) return { text: `${head}中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "" };
+  const quote = `窓口のデータの注記：「${contact!.note!.trim().replace(/[。．]$/, "")}」。`;
+  const where = contact?.noPhoneInquiry ? "公式サイトで" : "公式サイトか電話で";
+  const refusal =
+    r.fax && r.mail
+      ? `${quote}この窓口は FAX・メールでは答えていないため、送っても答えてもらえないことがあります。窓口へ行くときは、調査メモ（A4。2枚目が窓口での確認メモ）を印刷して持って行けます。`
+      : `${quote}${r.fax ? "FAX" : "メール"}では答えていません。${r.fax ? "メール" : "FAX"}で送れるかは、先に${where}確かめてください。`;
+  return { text: head + refusal, memo: r.fax && r.mail, refusal };
+}

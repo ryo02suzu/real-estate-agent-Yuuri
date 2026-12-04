@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { confirmedItems } from "@/lib/app/confirmed";
 import { docText, type Doc } from "@/lib/app/doc";
 import { inquiryLetter, letterText } from "@/lib/app/inquiry-letter";
-import { inquiryDeptOf, inquiryInputOf, inquiryValues, mergeTemplate, STANDARD_ID } from "@/lib/app/inquiry-template";
+import { inquiryDeptOf, inquiryInputOf, inquiryLead, inquiryValues, mergeTemplate, STANDARD_ID } from "@/lib/app/inquiry-template";
 import { parcelDoc } from "@/lib/app/parcel-doc";
 import { buildReport, todoDoc, type ReportDetail } from "@/lib/app/report";
 import { resultChips } from "@/lib/app/todo";
@@ -106,6 +106,8 @@ export function DocsOverlay({ kind, setKind, result, data, records, checklist, t
   const tpl = templateOf(settings, settings.pick);
   const standard = tpl.id === STANDARD_ID;
   const letter = inquiryLetter(input);
+  // 照会文の説明（FAX・メールでは答えない窓口は、注記を引いて調査メモを持って行けると言う。D7）
+  const lead = inquiryLead(inquiryDeptOf(result), result.contact);
   const letterBody = standard ? letterText(letter) : mergeTemplate(tpl.body, inquiryValues(input).values).text;
   const draftSections = buildDraft(result, { ...loadedData, confirmed: confirmedItems(records) });
   let doc: Doc | null = null;
@@ -196,10 +198,22 @@ export function DocsOverlay({ kind, setKind, result, data, records, checklist, t
             )}
             {kind === "inquiry" && (
               <div className="max-w-[760px]">
-                <p className="desk-small mt-0 mb-2">
-                  {inquiryDeptOf(result)} あての照会文です（使うひな形：{tpl.name.trim() || "名前なし"}）。役所によって照会の受け方（窓口のみ・FAX・メール・決まった様式）が違います。先に電話か公式サイトで確かめてください。
-                  {result.contact?.noPhoneInquiry && "この市区町村は電話では答えてもらえません。"}
-                </p>
+                {/* FAX・メールを断る窓口は、注記と、送っても答えてもらえないこと・もう一方を先に確かめること（D7）。断らない窓口は前のまま */}
+                {lead.refusal ? (
+                  <p className="desk-small mt-0 mb-2">
+                    {inquiryDeptOf(result)} あての照会文です（使うひな形：{tpl.name.trim() || "名前なし"}）。{lead.refusal}
+                    {lead.memo && (
+                      <button type="button" className="btn small ml-1.5" onClick={() => setKind("memo")}>
+                        調査メモを開く
+                      </button>
+                    )}
+                  </p>
+                ) : (
+                  <p className="desk-small mt-0 mb-2">
+                    {inquiryDeptOf(result)} あての照会文です（使うひな形：{tpl.name.trim() || "名前なし"}）。役所によって照会の受け方（窓口のみ・FAX・メール・決まった様式）が違います。先に電話か公式サイトで確かめてください。
+                    {result.contact?.noPhoneInquiry && "この市区町村は電話では答えてもらえません。"}
+                  </p>
+                )}
                 <div className="paper">{standard ? <LetterView letter={letter} /> : <TextLetter text={letterBody} />}</div>
               </div>
             )}
@@ -236,7 +250,15 @@ export function DocsOverlay({ kind, setKind, result, data, records, checklist, t
         <InquirySheet
           open={sendOpen}
           onClose={() => setSendOpen(false)}
-          lead={`${inquiryDeptOf(result)} あての照会文です。中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。${result.contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`}
+          lead={lead.text}
+          onMemo={
+            lead.memo
+              ? () => {
+                  setSendOpen(false);
+                  setKind("memo");
+                }
+              : undefined
+          }
           input={input}
           pref={result.municipality.pref}
           contact={result.contact}

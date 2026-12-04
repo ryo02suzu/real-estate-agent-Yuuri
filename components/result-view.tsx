@@ -215,11 +215,7 @@ function Found({
     </p>
   );
   const contact = result.contact && (
-    <ContactCard
-      contact={result.contact}
-      city={m.name}
-      address={result.matchedAddress}
-    />
+    <ContactCard contact={result.contact} result={result} />
   );
   // 印刷・PDF 保存用の調査メモ（画面には出ない。iPhone の共有 → プリントでも同じメモになる）
   const print = <PrintSheet result={result} zoning={zoning} parcels={parcels} roads={roads} hazard={hazard} building={building} landPrice={landPrice} schools={schools} stations={stations} pois={pois} />;
@@ -1047,7 +1043,7 @@ function DesktopFound({ query, result, onPick }: { query: string; result: Extrac
         </div>
       </div>
 
-      {result.contact && <ContactCard contact={result.contact} city={m.name} address={result.matchedAddress} />}
+      {result.contact && <ContactCard contact={result.contact} result={result} />}
       <PrintSheet result={result} zoning={zoning} parcels={parcels} roads={roads} hazard={hazard} building={building} landPrice={landPrice} schools={schools} stations={stations} pois={pois} triage={triage} />
     </div>
   );

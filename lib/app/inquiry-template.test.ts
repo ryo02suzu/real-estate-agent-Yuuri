@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findMunicipality } from "../roadmap";
+import { MUNICIPALITIES } from "../roadmap/municipalities";
 import { CHIBAN_BLANK, inquiryLetter, letterText } from "./inquiry-letter";
 import {
   FIELD_KEYS,
@@ -10,6 +11,7 @@ import {
   fieldToken,
   inquiryDeptOf,
   inquiryInputOf,
+  inquiryLead,
   inquiryValues,
   isEmail,
   mailtoUrl,
@@ -19,6 +21,7 @@ import {
   sampleInput,
   telUrl,
   unknownTokens,
+  writtenRefusal,
   type InquiryInput,
 } from "./inquiry-template";
 
@@ -167,5 +170,56 @@ describe("電話・FAX の番号", () => {
     expect(faxMailTo("{番号}@fax.example.co.jp", "047-366")).toMatchObject({ ok: false, reason: expect.stringMatching(/10〜11 桁/) });
     expect(faxMailTo("", "047-366-7111")).toMatchObject({ ok: false });
     expect(faxMailTo("fax@example.co.jp", "047-366-7111")).toMatchObject({ ok: false, reason: expect.stringMatching(/^宛先の形：/) });
+  });
+});
+
+describe("FAX・メールでは答えない窓口（窓口のデータの注記を読む。D7）", () => {
+  const note = (name: string) => MUNICIPALITIES.find((m) => m.name === name)!.contact!.note;
+  it("FAX もメールも断る・FAX だけ・メールだけ", () => {
+    expect(writtenRefusal(note("渋谷区"))).toEqual({ fax: true, mail: true });
+    expect(writtenRefusal(note("平塚市"))).toEqual({ fax: true, mail: false });
+    expect(writtenRefusal(note("文京区"))).toEqual({ fax: false, mail: true });
+    expect(writtenRefusal("FAX・郵送・メールでは答えない")).toEqual({ fax: true, mail: true });
+    expect(writtenRefusal("道路種別は窓口のみ（電話・FAX不可）")).toEqual({ fax: true, mail: false });
+    // 「は、」「ため、」で切れた句は次の句とつなぐ
+    expect(writtenRefusal("県の道路位置図についての電話・FAX・メールでの問い合わせは、まちがいを招くおそれがあるため、原則として断っている。")).toEqual({ fax: true, mail: true });
+  });
+  it("FAX・メールで受ける・答える窓口、市道の窓口のことを書いた文、注記の無い窓口は断らない", () => {
+    expect(writtenRefusal("道路種別は窓口とFAXで答え、電話では答えない（FAXのときは住宅地図などの位置図を添える）")).toEqual({ fax: false, mail: false });
+    expect(writtenRefusal("道路の確認・相談は、窓口とメール・FAX で受ける（誤解を生じるおそれがあるので、電話では受けない）。")).toEqual({ fax: false, mail: false });
+    expect(writtenRefusal("電話は原則不可。メールは地番・地図・公図を添付、回答まで数日。")).toEqual({ fax: false, mail: false });
+    expect(writtenRefusal("道路種別を電話で答えるかどうかは確かめていない。市道の路線名・幅員は道路総務課（072-724-6748。電話・メールでは答えていない）。")).toEqual({ fax: false, mail: false });
+    expect(writtenRefusal(undefined)).toEqual({ fax: false, mail: false });
+  });
+  it("全部の窓口：断ると読んだ FAX・メールを、同じ注記の中で「で受ける」「で答える」「で照会」「で送る」とは書いていない", () => {
+    const pos = { fax: /(FAX|ＦＡＸ|ファクス|ファックス|ファクシミリ)[^。、（]{0,12}(で|か|に)(受け(る|、)|答え(る|、)|照会|問い合わせる|送る|送れば)/i, mail: /メール[^。、（]{0,12}(で|か|に)(受け(る|、)|答え(る|、)|照会|問い合わせる|送る|送れば)/ };
+    let refused = 0;
+    for (const m of MUNICIPALITIES)
+      for (const c of [m.contact, ...Object.values(m.contactByCode ?? {})]) {
+        if (!c?.note) continue;
+        const r = writtenRefusal(c.note);
+        if (r.fax) expect(c.note, m.name).not.toMatch(pos.fax);
+        if (r.mail) expect(c.note, m.name).not.toMatch(pos.mail);
+        if (r.fax || r.mail) refused++;
+      }
+    // 2026-12-04 の窓口のデータで、断る窓口は 100 を超える（同じ注記の県の窓口を含む）。0 になったら読み方が壊れている
+    expect(refused).toBeGreaterThan(50);
+  });
+  it("照会文のシートの説明：断る窓口は注記を引いて、調査メモを持って行けると言う。片方だけなら、もう一方を先に確かめる", () => {
+    const both = inquiryLead("渋谷区 都市整備部 建築課 調査係", { note: "道路種別は電話・FAX・メールでは答えてもらえない。窓口で確認", noPhoneInquiry: true });
+    expect(both).toMatchObject({
+      memo: true,
+      text: "渋谷区 都市整備部 建築課 調査係 あての照会文です。窓口のデータの注記：「道路種別は電話・FAX・メールでは答えてもらえない。窓口で確認」。この窓口は FAX・メールでは答えていないため、送っても答えてもらえないことがあります。窓口へ行くときは、調査メモ（A4。2枚目が窓口での確認メモ）を印刷して持って行けます。",
+    });
+    expect(both.text).toBe(`渋谷区 都市整備部 建築課 調査係 あての照会文です。${both.refusal}`);
+    expect(inquiryLead("平塚市 建築指導課", { note: "道路種別は電話・FAXでは答えてもらえない。窓口で確認", noPhoneInquiry: true }).text).toBe(
+      "平塚市 建築指導課 あての照会文です。窓口のデータの注記：「道路種別は電話・FAXでは答えてもらえない。窓口で確認」。FAXでは答えていません。メールで送れるかは、先に公式サイトで確かめてください。",
+    );
+    expect(inquiryLead("文京区 建築指導課", { note: "電話・メールでは答えてもらえない。", noPhoneInquiry: false }).text).toBe(
+      "文京区 建築指導課 あての照会文です。窓口のデータの注記：「電話・メールでは答えてもらえない」。メールでは答えていません。FAXで送れるかは、先に公式サイトか電話で確かめてください。",
+    );
+    // 断らない窓口は前のまま
+    expect(inquiryLead("川越市 建築指導課", { note: "電話は代表" })).toEqual({ memo: false, refusal: "", text: "川越市 建築指導課 あての照会文です。中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。" });
+    expect(inquiryLead("港区 建築課", { noPhoneInquiry: true }).text).toBe("港区 建築課 あての照会文です。中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。この市区町村は電話では答えてもらえません。");
   });
 });
