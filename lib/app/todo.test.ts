@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOfIssue, actionRecorded, answerPatch, buildTodo, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
+import { actionOfIssue, actionRecorded, answerPatch, buildTodo, counterBlocks, dataHints, defaultMethod, fieldsOf, fieldValue, firstSide, groupOf, mergeNote, RESULT_FIELDS, resultChip, resultChips, roadSides, rowConflict, rowConflictText, rowNote, rowSides, rowValue, sideConflict, sideNote, sideValue, sourceFor, sourceOnMethod, tickChange, withUnit } from "./todo";
 import type { Action, Issue, Triage } from "./triage";
 import { RECORD_ITEMS, type PropertyRecords } from "../records";
 
@@ -205,6 +205,30 @@ describe("確認の記録のシートの答えの札（R4）", () => {
       // 丸を外しても、答え（メモ）が残っていれば外さない
       expect(tickChange(kindOnly, recs({ kind: { done: false, note: "42条2項", at } }), "road", "kind", auto, actions)).toBeUndefined();
     });
+  });
+});
+
+describe("調査メモの 2 枚目の窓口ごとの欄（counterBlocks。D21）", () => {
+  const ids = ["road", "road-ledger", "touki", "toshi", "morido", "hazard", "utility", "site", "iseki", "building"];
+  const t = (extra: Action[] = []): Triage => ({ issues: [], actions: [...ids.map((id) => act(id, id === "iseki" || id === "building" ? 2 : 1)), ...extra], pending: [], failed: [], headline: "" });
+  it("窓口のあるやることだけ、行き先の順に（法務局・ハザードマップ・現地は出さない）", () => {
+    expect(counterBlocks(t(), "渋谷区", "東京都").map((b) => b.id)).toEqual(["road", "road-ledger", "toshi", "iseki", "building", "morido", "utility"]);
+    // 調整区域のときだけ、その窓口の欄
+    expect(counterBlocks(t([act("chosei")]), "渋谷区", "東京都").map((b) => b.id)).toContain("chosei");
+  });
+  it("書き込む行：道路種別・道路台帳・建物は決まった行、ほかは確かめた結果の欄と同じ言葉と □ の答え", () => {
+    const by = Object.fromEntries(counterBlocks(t(), "渋谷区", "東京都").map((b) => [b.id, b]));
+    expect(by.road.rows.map((r) => r.label)).toEqual(["道路の種別", "セットバック", "位置指定道路", "現況幅員"]);
+    expect(by["road-ledger"].rows.map((r) => r.label)).toEqual(["公道・私道", "認定幅員・境界"]);
+    expect(by["road-ledger"].rows[0].lines[0]).toContain("□一部が私道");
+    expect(by.toshi.rows.map((r) => r.label)).toEqual(RESULT_FIELDS.toshi.map((f) => f.label));
+    // 札の無い欄は書き込む空の行、札が 1 つの欄は（　）も
+    expect(by.toshi.rows[0].lines).toEqual([""]);
+    expect(by.toshi.rows[2].lines[0]).toBe("□指定なし　（　　　　　　　　）");
+    expect(by.iseki.rows[0].lines[0]).toBe("□包蔵地ではない　□包蔵地（届出が要る）　□包蔵地の近く");
+    expect(by.utility.rows.map((r) => r.label)).toEqual(["上下水道・ガス", "配水管の口径"]);
+    expect(by.road.what).toBe("道路種別");
+    expect(by.road.where).toBe("w");
   });
 });
 

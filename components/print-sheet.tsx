@@ -8,6 +8,7 @@ import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ASK, ASK_LEDGER, BRING } from "@/lib/inquiry";
 import { otherLawsText } from "@/lib/draft";
+import { counterBlocks, type CounterBlock } from "@/lib/app/todo";
 import type { LookupResult, MapKind } from "@/lib/roadmap";
 import { buildingSummary } from "@/lib/roadmap/building";
 import { BUILDING_CREDIT } from "@/lib/roadmap/building-data";
@@ -507,7 +508,7 @@ function Memo({
       )}
 
       {form ? (
-        <CounterForm where={dept ?? `${m.name}の建築の担当課`} place={`${result.matchedAddress.normalize("NFKC")}${found ? ` ${chibanLabel(found.chibanRaw)}` : ""}`} />
+        <CounterForm where={dept ?? `${m.name}の建築の担当課`} place={`${result.matchedAddress.normalize("NFKC")}${found ? ` ${chibanLabel(found.chibanRaw)}` : ""}`} blocks={triage ? counterBlocks(triage, m.name, m.pref) : []} />
       ) : (
       <Block title="窓口で聞くこと・回答メモ">
         <ol className="space-y-1">
@@ -555,45 +556,48 @@ function Memo({
 }
 
 /** 2枚目：窓口で書き込む確認メモ（スマホの調査メモ。道路種別に○を付ける・幅員・後退・位置指定・公道か私道か・ほかの制限） */
-function CounterForm({ where, place }: { where: string; place: string }) {
-  const rows: [string, string[]][] = [
-    ["道路の種別", ["□42条1項1号　□1項2号　□1項3号　□1項4号　□1項5号　□42条2項　□43条2項　□建築基準法上の道路ではない　□その他（　　　　　）"]],
-    ["幅員・境界", ["認定幅員　　　　m　／　現況幅員　　　　m", "道路境界　□確定　□未確定（　　　　　　　　　　）"]],
-    ["セットバック", ["□要（道路中心線から　　　m・後退距離　　　m）　□不要", "道路中心線　□確定　□未確定"]],
-    ["位置指定道路", ["指定番号　　　　　　　　指定年月日　　　　　　　　", "指定図面の写し　□もらった　□もらえない"]],
-    ["公道・私道", ["□公道（管理者：　　　　　　　）　□私道（所有者：　　　　　　　）"]],
-    ["ほかの制限", ["都市計画道路・地区計画・建築協定・がけの規定・壁面線 など：", ""]],
-  ];
+/**
+ * 2 枚目「窓口での確認メモ」：次にやることのある窓口ごと（lib/app/todo.ts の counterBlocks）に、窓口の名前・電話と、書き込む行（□ は
+ * 確かめた結果の欄と同じ答え）、確認した日・担当者。前は道路の窓口の行だけで、半分ほどが空いていた（D21）。A4 1 枚に収める
+ */
+function CounterForm({ where, place, blocks }: { where: string; place: string; blocks: CounterBlock[] }) {
   return (
     <section className="print-page-break mt-3 break-inside-avoid">
       <h2 className="border-b-2 border-[#9a7442] pb-1 text-[15px] font-bold">窓口での確認メモ</h2>
       <p className="mt-1 text-[10.5px] text-[#5d5143]">
         物件：{place}　／　窓口：{where}
       </p>
-      <table className="mt-2 w-full border-collapse text-[11px]">
-        <tbody>
-          {rows.map(([label, lines]) => (
-            <tr key={label} className="border-b border-[#d8ccb8] align-top">
-              <th className="w-[8.5em] py-2 pr-2 text-left font-semibold">{label}</th>
-              <td className="py-2">
-                {lines.map((l, i) => (
-                  <p key={i} className={`min-h-[1.9em] ${l ? "" : "border-b border-dotted border-[#b9ad9b]"}`}>
-                    {l}
-                  </p>
-                ))}
-              </td>
+      <table className="mt-1 w-full border-collapse text-[11px]">
+        {blocks.map((b) => (
+          <tbody key={b.id} className="break-inside-avoid">
+            <tr className="border-b border-[#9a7442] align-bottom">
+              <th colSpan={2} className="pb-0.5 pt-2.5 text-left">
+                <span className="font-bold">{b.where}</span>
+                <span className="font-normal text-[#5d5143]">
+                  （{b.what}）{b.phone && `　${b.phone}`}
+                </span>
+                <span className="float-right text-[10px] font-normal text-[#5d5143]">確認した日・担当者：　　　／　　　　　　　　</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
+            {b.rows.map((r) => (
+              <tr key={r.label} className="border-b border-[#d8ccb8] align-top">
+                <th className="w-[8.5em] py-1 pr-2 text-left font-semibold">{r.label}</th>
+                <td className="py-1">
+                  {r.lines.map((l, i) => (
+                    <p key={i} className={`min-h-[1.7em] ${l ? "" : "border-b border-dotted border-[#b9ad9b]"}`}>
+                      {l}
+                    </p>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
       <p className="mt-3 text-[11px] font-semibold">メモ</p>
-      {Array.from({ length: 6 }, (_, i) => (
+      {Array.from({ length: 3 }, (_, i) => (
         <p key={i} className="h-[2.1em] border-b border-dotted border-[#b9ad9b]" />
       ))}
-      <p className="mt-4 flex gap-6 text-[11px] text-[#5d5143]">
-        <span className="flex-1 border-b border-[#b9ad9b] pb-0.5">対応した窓口・担当者：</span>
-        <span className="w-[40%] border-b border-[#b9ad9b] pb-0.5">確認した日：　　年　　月　　日</span>
-      </p>
       <p className="mt-2 text-[9.5px] text-[#7a6a55]">持っていくもの：{BRING.join("・")}</p>
     </section>
   );

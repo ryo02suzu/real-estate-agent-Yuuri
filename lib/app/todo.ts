@@ -425,3 +425,64 @@ export function tickChange(
   }
   return undefined;
 }
+
+/** 調査メモの 2 枚目「窓口での確認メモ」の窓口ごとの欄（D21） */
+export type CounterBlock = { id: string; where: string; what: string; phone?: string; rows: { label: string; lines: string[] }[] };
+
+/** 窓口ごとの欄の見出しに添える、何を聞くか（短く） */
+const COUNTER_WHAT: Record<string, string> = {
+  road: "道路種別",
+  "road-ledger": "道路台帳",
+  chosei: "調整区域での建築",
+  toshi: "都市計画図",
+  iseki: "埋蔵文化財",
+  building: "建築計画概要書",
+  morido: "盛土規制法",
+  hourei: "砂防・急傾斜地など",
+  tochi: "自然公園・農地・森林",
+  utility: "上下水道・ガス",
+};
+
+/** 紙に書く欄（確かめた結果の欄と同じ言葉）：札は □、数字の欄は単位の前を空ける。札だけで書けない欄は（　）を足す。札も単位も無い欄は空の行 */
+function paperLines(f: ResultField): string[] {
+  if (f.unit) return [`　　　　　${f.unit}`];
+  if (!f.chips.length) return [""];
+  return [f.chips.map((c) => `□${c}`).join("　") + (f.chips.length === 1 || f.placeholder ? "　（　　　　　　　　）" : "")];
+}
+
+/**
+ * 調査メモの 2 枚目「窓口での確認メモ」の欄：次にやることのある窓口ごと（行き先のまとまりの順。buildTodo）に、窓口の名前と、書き込む行。
+ * 前は道路の窓口の行だけで、都市計画・文化財・建物・上下水道などの窓口で聞いたことを書く所が無かった（D21）。
+ * ネットで見るハザードマップ・書類を取る法務局・現地は出さない（窓口で聞かない）。書き込む行の言葉と □ の答えは、確かめた結果の欄
+ * （RESULT_FIELDS。スマホの札・PC の記録のシートと同じ言葉）から。道路種別（手で書く行が多い）・道路台帳・建物は決まった行
+ */
+export function counterBlocks(t: Triage, city: string, pref: string): CounterBlock[] {
+  const out: CounterBlock[] = [];
+  for (const g of buildTodo(t, city, pref).groups) {
+    if (g.key === "houmu" || g.key === "map" || g.key === "site") continue;
+    for (const { action: a } of g.items) {
+      let rows: CounterBlock["rows"];
+      if (a.id === "road")
+        rows = [
+          { label: "道路の種別", lines: ["□42条1項1号　□1項2号　□1項3号　□1項4号　□1項5号　□42条2項　□43条2項　□建築基準法上の道路ではない　□その他（　　　　　）"] },
+          { label: "セットバック", lines: ["□要（道路中心線から　　　m・後退距離　　　m）　□不要　／　道路中心線　□確定　□未確定"] },
+          { label: "位置指定道路", lines: ["指定番号　　　　　　　指定年月日　　　　　　　／　指定図面の写し　□もらった　□もらえない"] },
+          { label: "現況幅員", lines: ["　　　　　m"] },
+        ];
+      else if (a.id === "road-ledger")
+        rows = [
+          { label: "公道・私道", lines: ["□公道（路線名・番号：　　　　　　　）　□私道（所有者：　　　　　　　）　□一部が私道"] },
+          { label: "認定幅員・境界", lines: ["認定幅員　　　　　m　／　道路境界（官民境界）　□確定　□未確定"] },
+        ];
+      else if (a.id === "building") rows = [{ label: "建築計画概要書", lines: ["□閲覧できた　□無い　／　検査済証　□あり　□なし"] }];
+      else {
+        const fields = RESULT_FIELDS[a.id];
+        if (!fields?.length) continue;
+        rows = fields.map((f) => ({ label: f.label, lines: paperLines(f) }));
+        if (a.id === "utility") rows.push({ label: "配水管の口径", lines: ["　　　　　mm"] });
+      }
+      out.push({ id: a.id, where: a.where, what: COUNTER_WHAT[a.id] ?? a.title, phone: a.phone, rows });
+    }
+  }
+  return out;
+}
