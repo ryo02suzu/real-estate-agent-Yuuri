@@ -143,6 +143,8 @@ function Memo({
   const c = result.contact;
   const dept = c ? deptLabel(m.name, c.dept) : undefined;
   const lines = parcels.status === "ok" ? parcelLines(parcels) : undefined;
+  // 隣の筆のうち、道路などの可能性がある筆を除いた筆（境界の確認・承諾の相手。D14）
+  const lots = lines ? lines.neighbors.filter((n) => !lines.roadLike.includes(n)) : [];
   const date = `${at.getFullYear()}年${at.getMonth() + 1}月${at.getDate()}日 ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
 
   return (
@@ -413,15 +415,25 @@ function Memo({
                 {parcels.parcel.sanko && `・地番参考図（${SANKO_NOTE}）`}
               </p>
               <p className="font-semibold">{lines.target ?? `${kuikiLabel(parcels.parcel.kuiki)} ${chibanLabel(parcels.parcel.chibanRaw)}`}</p>
-              <p className="mt-1 text-[10px] text-[#7a6a55]">境界が接している筆（{lines.neighbors.length}）</p>
+              {/* 道路などの可能性がある筆（細長い筆。D14）は、謄本・公図用の地番・次にやること・下書きと同じく分けて書く（確かめ直し 6 の 7。
+                  前はここだけ「境界が接している筆（4）」に混ぜていた） */}
+              <p className="mt-1 text-[10px] text-[#7a6a55]">境界が接している筆（{pointOffLot(parcels) ? lines.neighbors.length : lots.length}）</p>
               {/* 地点の筆が道路などの可能性があるときは、その筆の隣地（道沿いの筆）を物件の隣地として並べない */}
               <p className="text-[10.5px]">
                 {pointOffLot(parcels) && lines.neighbors.length
                   ? `省略：${pointName(parcels.kind === "picked")}の筆が道路など物件の外の土地の可能性があるので、公図で物件の筆を確かめてから隣地を調べてください。`
-                  : lines.neighbors.length
-                    ? neighborList(lines.neighbors)
-                    : "地図データの中には見つかりませんでした"}
+                  : lots.length
+                    ? neighborList(lots)
+                    : lines.roadLike.length
+                      ? "（道路などの可能性がある筆だけ）"
+                      : "地図データの中には見つかりませんでした"}
               </p>
+              {!pointOffLot(parcels) && lines.roadLike.length > 0 && (
+                <p className="mt-0.5 text-[10.5px]">
+                  <span className="text-[10px] text-[#7a6a55]">道路などの可能性がある隣の筆（{lines.roadLike.length}。前の道路が私道か調べるとき）：</span>
+                  {neighborList(lines.roadLike)}
+                </p>
+              )}
             </>
           ) : (
             <p className="text-[10.5px] text-[#7a6a55]">

@@ -44,7 +44,7 @@ export type ReportDetail = "short" | "full";
 /** 入力（lib/summary.ts の buildSummary と同じ。レポートで外した項目は入れない） */
 export type ReportInput = {
   zoning?: { zoning: Zoning; st?: ZoningStatus; morido?: Morido; hourei?: Hourei; tochi?: Tochi };
-  parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string };
+  parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string; /** 道路などの可能性がある隣の筆（neighbors の一部。D14） */ roadLike?: string[] };
   roads?: NearbyRoad[];
   /** mapsUnread：市区町村のハザードマップのページの一覧を読み込めなかった */
   hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string; mapsUnread?: true };
@@ -274,7 +274,13 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     // 道路など物件の外の土地らしい筆は「物件の筆」と書かない（どの地点の筆かを書く）
     if (parcels.target) items.push({ label: parcels.offLot ? `${pointName(result.picked)}の筆` : "物件の筆", text: `${half(parcels.target)}${parcels.reference || parcels.offLot ? "（参考）" : ""}`, tone: parcels.reference || parcels.offLot ? "check" : undefined });
     if (parcels.neighbors.length && parcels.offLot) items.push({ label: "隣の筆", text: `省略（この筆に接する筆は${parcels.neighbors.length}筆。公図で物件の筆を確かめてから）` });
-    else if (parcels.neighbors.length) items.push({ label: `隣の筆（${parcels.neighbors.length}筆）`, text: compactParcels(parcels.neighbors).join("／") });
+    else if (parcels.neighbors.length) {
+      // 道路などの可能性がある筆（細長い筆）は、謄本・公図用の地番・次にやること・下書きと同じく分ける（確かめ直し 6 の 7）
+      const road = new Set(parcels.roadLike ?? []);
+      const lots = parcels.neighbors.filter((n) => !road.has(n));
+      if (lots.length) items.push({ label: `隣の筆（${lots.length}筆）`, text: compactParcels(lots).join("／") });
+      if (road.size) items.push({ label: `道路などの可能性がある隣の筆（${road.size}筆）`, text: compactParcels([...road]).join("／") });
+    }
     const chibanzu = chibanzuFor(m, result.lat, result.lng);
     if (chibanzu) items.push({ text: `${chibanzu.name}（${CHIBANZU_NOTE}）`, link: { label: chibanzu.name, url: chibanzu.url } });
     sections.push({ title: "謄本・公図用の地番", items, lead: parcels.estimated ? `筆の位置は公図から推定（${estimatedNote(parcels.estimated, m.codes)}）。` : parcels.sanko ? `${SANKO_NOTE}。` : undefined });

@@ -10,7 +10,7 @@ import { labelPoint, shapeOf, tileRect, type Rect, type SceneShape } from "@/lib
 import { localOf, townTiles, type XZ } from "@/lib/app/town-model";
 import { isLotChiban, PARCEL_ZOOM, registryChiban, type Neighbor, type ParcelPiece } from "@/lib/roadmap/parcel";
 import { pmtilesParcelSource } from "@/lib/roadmap/parcel-tiles";
-import { pointOffLot, pickKey, type ParcelInfo } from "../parcel-card";
+import { pointOffLot, pickKey, ROAD_LIKE_MARK, type ParcelInfo } from "../parcel-card";
 import { LOADING, NONE } from "@/lib/app/load-state";
 
 /** 配置図の幅÷高さ（カードの中の横長の図） */
@@ -27,6 +27,8 @@ export type PlanLot = {
   label: XZ | null;
   /** 隣の筆・接する道路と水路：方角と接する長さ */
   side: Side | null;
+  /** 隣の筆のうち、道路など細長い土地の可能性がある筆（札に「・道路など」。lib/roadmap/parcel.ts の roadLikeNeighbors。確かめ直し 6 の 7） */
+  roadLike?: boolean;
 };
 
 export type NeighborPlan =
@@ -121,7 +123,7 @@ async function build(lat: number, lng: number, info: Extract<ParcelInfo, { statu
     const side = touching ? sideOf(target, center, v.shape) : null;
     if (side && v.kind === "neighbor") sides.set(k, side);
     if (!clipped.fills.length) continue;
-    lots.push({ key: k, kuiki: v.kuiki, chiban: v.chiban, kind: v.kind, shape: clipped, label: v.kind === "lot" ? null : planLabelAt(clipped), side });
+    lots.push({ key: k, kuiki: v.kuiki, chiban: v.chiban, kind: v.kind, shape: clipped, label: v.kind === "lot" ? null : planLabelAt(clipped), side, ...(v.kind === "neighbor" && info.roadLike?.has(k) ? { roadLike: true } : {}) });
   }
   const roads = bySide(lots.filter((l) => (l.kind === "road" || l.kind === "water") && l.side));
   return { status: "ok", window: win, target: clipShape(target, win), targetLabel: planLabelAt(clipShape(target, win)), lots, sides, roads };
@@ -204,22 +206,25 @@ export function NeighborPlanView({
   const labels = useMemo(() => {
     const placed: { l: number; t: number; r: number; b: number }[] = [];
     const out: { key: string; at: XZ; text: string; kind: "target" | "nb" | "road" }[] = [];
-    const tryPlace = (key: string, at: XZ | null, text: string, kind: "target" | "nb" | "road", size: number, force = false) => {
-      if (!at) return;
+    const tryPlace = (key: string, at: XZ | null, text: string, kind: "target" | "nb" | "road", size: number, force = false): boolean => {
+      if (!at) return false;
       const hw = (text.length * size * 0.56) / 2 / k + 1;
       const hh = (size * 0.62) / k + 0.6;
       const box = { l: at[0] - hw, t: at[1] - hh, r: at[0] + hw, b: at[1] + hh };
-      if (!force && placed.some((p) => p.l < box.r && p.r > box.l && p.t < box.b && p.b > box.t)) return;
+      if (!force && placed.some((p) => p.l < box.r && p.r > box.l && p.t < box.b && p.b > box.t)) return false;
       if (box.l < w.x0 || box.r > w.x1 || box.t < w.z0 || box.b > w.z1) {
-        if (!force) return;
+        if (!force) return false;
       }
       placed.push(box);
       out.push({ key, at, text, kind });
+      return true;
     };
     tryPlace("target", plan.targetLabel, "物件", "target", 12, true);
     const nb = plan.lots.filter((l) => l.kind === "neighbor");
     const area = (l: PlanLot) => l.shape.fills.reduce((s, f) => s + Math.abs(f.outer.reduce((a, p, i) => a + p[0] * f.outer[(i + 1) % f.outer.length][1] - f.outer[(i + 1) % f.outer.length][0] * p[1], 0)) / 2, 0);
-    for (const l of [...nb.filter((l) => picked.has(l.key)), ...nb.filter((l) => !picked.has(l.key)).sort((a, b) => area(b) - area(a))]) tryPlace(l.key, l.label, l.chiban, "nb", 10.5, picked.has(l.key));
+    // 道路などの可能性がある筆は、札と同じく「・道路など」を付ける（置けなければ地番だけ）
+    for (const l of [...nb.filter((l) => picked.has(l.key)), ...nb.filter((l) => !picked.has(l.key)).sort((a, b) => area(b) - area(a))])
+      if (!(l.roadLike && tryPlace(l.key, l.label, `${l.chiban}${ROAD_LIKE_MARK}`, "nb", 10.5))) tryPlace(l.key, l.label, l.chiban, "nb", 10.5, picked.has(l.key));
     for (const l of plan.lots.filter((l) => (l.kind === "road" || l.kind === "water") && l.side)) tryPlace(l.key, l.label, l.kind === "road" ? "道路" : "水路", "road", 9.5);
     return out;
     // k・w は plan から決まる

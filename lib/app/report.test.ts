@@ -158,6 +158,12 @@ describe("結果の文面（要点・詳しく）", () => {
     expect(none).toContain("・千代田区のハザードマップ → ");
     expect(none).not.toContain("ページの一覧を読み込めませんでした");
   });
+  it("隣の筆のうち道路などの可能性がある筆（細長い筆）は分けて書く（謄本・公図用の地番・次にやること・下書きと同じ。確かめ直し 6 の 7）", () => {
+    const road = docText(buildReport(result, { ...input, parcels: { ...input.parcels, roadLike: ["千代田区三番町 3"] } }, { detail: "full", date: day }));
+    expect(road).toContain("・隣の筆（2筆）：");
+    expect(road).toContain("・道路などの可能性がある隣の筆（1筆）：");
+    expect(road).not.toContain("隣の筆（3筆）");
+  });
   it("道路など物件の外の土地らしい筆は「物件の筆」と書かず、どの地点の筆かを書く。隣の筆は省く（2026-11-28）", () => {
     const off = { ...input, parcels: { ...input.parcels, offLot: true } };
     const picked = docText(buildReport({ ...result, parcel: undefined, picked: true }, off, { detail: "full", date: day }));

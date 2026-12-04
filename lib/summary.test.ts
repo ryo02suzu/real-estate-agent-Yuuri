@@ -13,4 +13,11 @@ describe("共有の文面（lib/summary.ts）", () => {
     expect(lines[at + 2]).toBe("  （出典：柏崎市「位置指定道路」「法第42条2項道路」（CC BY 4.0 JP）（MICHILU で加工して表示）（ライセンスの全文：https://creativecommons.org/licenses/by/4.0/deed.ja））");
     expect(buildSummary(result, {})).not.toContain("ライセンスの全文");
   });
+  it("隣地のうち道路などの可能性がある筆（細長い筆）は分けて書く（謄本・公図用の地番・次にやること・下書きと同じ。確かめ直し 6 の 7）", () => {
+    const kz = findMunicipality("15205")!;
+    const result = { status: "ok" as const, lat: 37.3719, lng: 138.5589, matchedAddress: "新潟県柏崎市中央町５－５０", town: "中央町", approximate: false, municipality: kz, links: buildLinks(kz, 37.3719, 138.5589) };
+    const text = buildSummary(result, { parcels: { target: "柏崎市中央町 5-1", neighbors: ["柏崎市中央町 5-2", "柏崎市中央町 9", "柏崎市中央町 5-3"], roadLike: ["柏崎市中央町 9"], reference: false } });
+    expect(text).toContain("・隣地：柏崎市中央町 5-2、柏崎市中央町 5-3");
+    expect(text).toContain("・道路などの可能性がある隣の筆（前の道路が私道か調べるとき）：柏崎市中央町 9");
+  });
 });

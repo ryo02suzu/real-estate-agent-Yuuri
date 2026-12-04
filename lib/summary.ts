@@ -54,7 +54,7 @@ export function buildSummary(
     done,
   }: {
     zoning?: { zoning: Zoning; st?: ZoningStatus; morido?: Morido; hourei?: Hourei; tochi?: Tochi };
-    parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string };
+    parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string; /** 道路などの可能性がある隣の筆（neighbors の一部。D14） */ roadLike?: string[] };
     roads?: NearbyRoad[];
     hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string };
     building?: BuildingResult;
@@ -168,7 +168,13 @@ export function buildSummary(
     if (parcels.target) lines.push(`・${parcels.offLot ? "地点の筆" : "物件"}：${parcels.target}`);
     // 地点の筆が道路などの可能性があるときは、その筆の隣地（道沿いの筆）を物件の隣地として書かない
     if (parcels.neighbors.length && parcels.offLot) lines.push(`・隣地：省略（この筆に接する筆は${parcels.neighbors.length}筆。公図で物件の筆を確かめてから）`);
-    else if (parcels.neighbors.length) lines.push(`・隣地：${neighborList(parcels.neighbors)}`);
+    else if (parcels.neighbors.length) {
+      // 道路などの可能性がある筆（細長い筆）は分けて書く（謄本・公図用の地番・次にやること・下書きと同じ。確かめ直し 6 の 7）
+      const road = new Set(parcels.roadLike ?? []);
+      const lots = parcels.neighbors.filter((n) => !road.has(n));
+      if (lots.length) lines.push(`・隣地：${neighborList(lots)}`);
+      if (road.size) lines.push(`・道路などの可能性がある隣の筆（前の道路が私道か調べるとき）：${neighborList([...road])}`);
+    }
   }
   // 市町村の地番図（物件の場所で開く URL）。地図データに筆が無いときの確認先にもなる
   const chibanzu = chibanzuFor(m, result.lat, result.lng);
