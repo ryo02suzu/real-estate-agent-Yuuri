@@ -327,6 +327,14 @@ describe("謄本・公図用の地番", () => {
     expect(t).toContain("地番を「2-1」の形（枝番まで）で入れる");
     expect(t).toContain("地番は「2番1」の形で書く");
   });
+  it("道路などの可能性がある隣の筆は、隣の筆と分けて出す（D14）。重説の下書きの隣地の地番も分けて注に書く", () => {
+    const input = { target: "千代田区三番町 2-1", neighbors: ["千代田区三番町 2-2", "千代田区三番町 3", "千代田区三番町 51-3"], roadLike: ["千代田区三番町 51-3"], reference: false };
+    const t = docText(parcelDoc(result, input, day));
+    expect(t).toContain("■ 隣の筆（境界が接している筆・2筆）\n□ 千代田区三番町 2-2\n□ 千代田区三番町 3\n");
+    expect(t).toContain("■ 道路などの可能性がある隣の筆（1筆）\n地図データで30筆以上の筆に接する細長い筆です（公図で確認）。前の道路が私道か調べるときは、この筆の謄本も取ります。\n□ 千代田区三番町 51-3");
+    const d = docText(draftDoc(buildDraft(result, { parcels: input }), day));
+    expect(d).toContain("・隣地の地番：千代田区三番町 2-2・3\n　※境界が接している筆（地図データから）。道路などの可能性がある筆（前の道路が私道か調べるとき）：千代田区三番町 51-3");
+  });
   it("住所の地点の筆が道路などの可能性があるときは、隣地を並べない", () => {
     const t = docText(parcelDoc(result, { target: "千代田区三番町 9", neighbors: ["a 1", "a 2"], reference: true, offLot: true }, day));
     expect(t).toContain("省略（この筆に接する筆は2筆）");

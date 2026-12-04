@@ -417,6 +417,9 @@ describe("次にやること", () => {
     const touki = t.actions.find((a) => a.id === "touki")!;
     expect(touki.what[0]).toBe("登記事項証明書（土地）：渋谷区神南1丁目 51-3。所有者・地目・地積・抵当権");
     expect(touki.what.at(-1)).toContain("隣地の地番");
+    // 道路などの可能性がある隣の筆は、境界の確認・承諾の相手と分けて書く（D14）
+    const split = triageOf(loaded({ parcels: { status: "ok", parcel, kind: "chiban", neighbors: ["渋谷区神南１丁目 51-2", "渋谷区神南１丁目 52"], roadLike: ["渋谷区神南１丁目 52"] } }));
+    expect(split.actions.find((a) => a.id === "touki")!.what.slice(-2)).toEqual(["隣地の地番（境界の確認・承諾の相手）：渋谷区神南１丁目 51-2", "道路などの可能性がある隣の筆（前の道路が私道か調べるとき）：渋谷区神南１丁目 52"]);
     // 住所の地点が水路の筆なら、その隣は物件の隣地ではないので並べない
     const water = triageOf(loaded({ parcels: { status: "ok", parcel: { ...parcel, chibanRaw: "水-5", chiban: "水-5" }, kind: "address", neighbors: ["渋谷区神南１丁目 1"] } }));
     expect(water.actions.find((a) => a.id === "touki")!.what.some((w) => w.startsWith("隣地の地番"))).toBe(false);

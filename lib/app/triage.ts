@@ -60,7 +60,7 @@ export type TriageInput = {
    * kind：どうやって決めた筆か。neighbors：隣の筆の地番（登記の地番）。approximate：町の中心なので筆を探していない。
    * accepted：地図で選んだ地点の筆で、利用者が「この筆で進める」を押した（隣地のとても多い筆でも物件の筆として扱う）
    */
-  parcels: { status: "loading" } | { status: "error" } | { status: "none"; approximate?: boolean } | { status: "ok"; parcel: Parcel; kind: "chiban" | "picked" | "address"; neighbors: string[]; accepted?: boolean };
+  parcels: { status: "loading" } | { status: "error" } | { status: "none"; approximate?: boolean } | { status: "ok"; parcel: Parcel; kind: "chiban" | "picked" | "address"; neighbors: string[]; accepted?: boolean ; /** 隣の筆のうち、道路など細長い土地の可能性がある筆（neighbors の一部。D14） */ roadLike?: string[] };
   roads: State<{ roads: NearbyRoad[] }>;
   /**
    * reading：一部だけ読めなかった種類を読み直している（読み込み中の一覧に入れる）。mapsUnread：市区町村のハザードマップのページの一覧
@@ -483,6 +483,19 @@ const COVERAGE_ISSUE: Record<Ok["municipality"]["coverage"], Issue | undefined> 
   unknown: { id: "coverage-unknown", level: "check", topic: "road", title: "道路種別の公開の有無は調査中の市町村", detail: "この市町村の道路図がネットで見られるかは、まだ調べていません。前面道路の建築基準法上の種別は、都道府県または市町村の建築指導課で確かめてください。", confirm: "都道府県または市町村の建築指導課で" },
 };
 
+/**
+ * 謄本・公図のやることの隣地の行。道路など細長い土地の可能性がある筆（30 筆以上の筆に接する筆。D14）は、境界の確認・承諾の相手とは
+ * 分けて書く（前の道路が私道か調べるときに謄本を取る筆）
+ */
+function touki(p: Extract<TriageInput["parcels"], { status: "ok" }>): string[] {
+  const road = new Set(p.roadLike ?? []);
+  const lots = p.neighbors.filter((n) => !road.has(n));
+  return [
+    ...(lots.length ? [`隣地の地番（境界の確認・承諾の相手${p.kind === "address" ? "。住所の地点の筆の隣なので参考" : ""}）：${neighborList(lots, 10)}`] : []),
+    ...(road.size ? [`道路などの可能性がある隣の筆（前の道路が私道か調べるとき）：${neighborList([...road], 10)}`] : []),
+  ];
+}
+
 /** 次にやること */
 function buildActions(input: TriageInput, issues: Issue[]): Action[] {
   const { result } = input;
@@ -558,7 +571,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
       "公図：筆の形・接道・隣地との位置関係。公図と地図のずれ",
       "地積測量図（あれば）：境界・面積の根拠",
       // 隣地は、物件の筆が分かっているときだけ（道路・水路の筆や、隣地のとても多い筆の隣は物件の隣地ではない）
-      ...(numbered && p && p.neighbors.length && !off ? [`隣地の地番（境界の確認・承諾の相手${p.kind === "address" ? "。住所の地点の筆の隣なので参考" : ""}）：${neighborList(p.neighbors, 10)}`] : []),
+      ...(numbered && p && p.neighbors.length && !off ? touki(p) : []),
     ];
     const chibanzu = chibanzuFor(m, result.lat, result.lng);
     out.push({

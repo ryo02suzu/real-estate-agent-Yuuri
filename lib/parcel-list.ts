@@ -14,6 +14,8 @@ export type ParcelListInput = {
   target?: string;
   /** 隣の筆（境界が接している筆。登記の地番） */
   neighbors: string[];
+  /** 隣の筆のうち、道路など細長い土地の可能性がある筆（neighbors の一部。D14） */
+  roadLike?: string[];
   /** 住所の地点の筆（参考）か */
   reference: boolean;
   /** 地点から決めた筆（住所の地点の筆・地図で選んだ地点の筆）が、道路・水路（地番なし）か、隣地のとても多い筆（道路など物件の外の土地の可能性） */

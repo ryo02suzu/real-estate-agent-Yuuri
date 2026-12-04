@@ -26,6 +26,7 @@ import {
   kuikiLabel,
   kuikiLabelFrom,
   adjacentParcels,
+  roadLikeNeighbors,
   neighborList,
   pickedChibanText,
   isLotChiban,
@@ -1580,6 +1581,29 @@ describe("隣の筆", () => {
     expect(target?.chiban).toBe("10");
     const got = await adjacentParcels(target!, src);
     expect(got.map((g) => g.chiban)).toEqual(["9-2", "11", "12", "道-5"]);
+  });
+
+  it("隣の筆のうち、地番のある筆に 30 筆以上接する細長い筆だけを「道路などの可能性」にする（D14）", async () => {
+    const K = "渋谷区_神南_１丁目__";
+    // 物件の筆 34-1（左下）。上に接する細長い筆 51-3 は、上側に 40 筆の宅地が並ぶ。右に接する 34-2 は、ほか 2 筆にしか接しない
+    const lots = Array.from({ length: 40 }, (_, i) => ({ kuiki: K, chiban: `60-${i + 1}`, polygon: box(SX, SY, 0.02 + i * 0.02, 0.32, 0.02, 0.05) }));
+    const src = fakeSource({
+      [`${SX},${SY}`]: [
+        { kuiki: K, chiban: "34-1", polygon: box(SX, SY, 0.1, 0.2, 0.05, 0.05) },
+        { kuiki: K, chiban: "34-2", polygon: box(SX, SY, 0.15, 0.2, 0.05, 0.05) },
+        { kuiki: K, chiban: "34-3", polygon: box(SX, SY, 0.2, 0.2, 0.05, 0.05) },
+        { kuiki: K, chiban: "51-3", polygon: box(SX, SY, 0.02, 0.25, 0.8, 0.07) },
+        ...lots,
+      ],
+    });
+    const [w, s, e, n] = tileBounds(SX, SY);
+    const target = await parcelAt(s + (n - s) * 0.22, w + (e - w) * 0.12, src);
+    expect(target?.chiban).toBe("34-1");
+    const near = await adjacentParcels(target!, src);
+    expect(near.map((x) => x.chiban)).toEqual(["34-2", "51-3"]);
+    expect([...(await roadLikeNeighbors(target!, near, src))]).toEqual([`${K}|51-3`]);
+    // 数えるのは max 筆まで（0 なら何も見ない）。分からないときは道路と言わない
+    expect((await roadLikeNeighbors(target!, near, src, 0)).size).toBe(0);
   });
 });
 

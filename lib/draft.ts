@@ -46,7 +46,7 @@ export type DraftInput = {
    * offLot：地点から決めた筆（住所の地点の筆・地図で選んだ地点の筆）が、道路・水路（地番なし）か、隣地のとても多い筆
    * （地番の付いた公道など。物件の外の土地の可能性。lib/roadmap/parcel.ts の roadLikeLot）
    */
-  parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string };
+  parcels?: { target?: string; neighbors: string[]; reference: boolean; offLot?: boolean; estimated?: Estimated; sanko?: string; /** 道路などの可能性がある隣の筆（neighbors の一部。D14） */ roadLike?: string[] };
   roads?: NearbyRoad[];
   /** mapsUnread：市区町村のハザードマップのページの一覧を読み込めなかった */
   hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string; mapsUnread?: true };
@@ -144,7 +144,16 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
   // 地点の筆が道路などの可能性があるときは、その筆の隣地（道沿いの筆）を物件の隣地として書かない
   if (parcels?.neighbors.length && parcels.offLot)
     place.push({ label: "隣地の地番", value: `省略（この筆に接する筆は${parcels.neighbors.length}筆）`, note: `${origin}の筆が道路など物件の外の土地の可能性があるので、公図で物件の筆を確かめてから隣地を調べる`, check: true });
-  else if (parcels?.neighbors.length) place.push({ label: "隣地の地番", value: neighborList(parcels.neighbors), note: "境界が接している筆（地図データから）" });
+  else if (parcels?.neighbors.length) {
+    // 道路など細長い土地の可能性がある筆（30 筆以上の筆に接する筆）は分けて注に書く（D14。物件概要書の Excel に載せない行のまま）
+    const road = new Set(parcels.roadLike ?? []);
+    const lots = parcels.neighbors.filter((n) => !road.has(n));
+    place.push({
+      label: "隣地の地番",
+      value: lots.length ? neighborList(lots) : "（道路などの可能性がある筆だけ）",
+      note: `境界が接している筆（地図データから）${road.size ? `。道路などの可能性がある筆（前の道路が私道か調べるとき）：${neighborList([...road])}` : ""}`,
+    });
+  }
   const chibanzu = chibanzuFor(m, result.lat, result.lng);
   if (chibanzu) place.push({ label: "地番の参考図", value: `${chibanzu.name}（${chibanzu.url}）`, note: CHIBANZU_NOTE });
   place.push({ label: "緯度・経度", value: `${result.lat.toFixed(6)}, ${result.lng.toFixed(6)}` });

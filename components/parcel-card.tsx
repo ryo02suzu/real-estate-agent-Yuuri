@@ -11,7 +11,7 @@ import { lotOkIn, lotOkKey, lotOkSnapshot, subscribeLotOk } from "@/lib/app/lot-
 import type { LookupResult } from "@/lib/roadmap";
 import type { ChibanzuLink, ChibanzuOpens } from "@/lib/roadmap/chibanzu";
 import { KOZU_DATA } from "@/lib/roadmap/kozu-data";
-import { adjacentParcels, chibanLabel, estimatedCardNote, hasPieceMark, isLotChiban, KOZU_PLAIN, kuikiLabel, kuikiLabelFrom, parcelAt, parcelMark, pickedChibanText, registryChiban, roadLikeLot, type Neighbor, type Parcel } from "@/lib/roadmap/parcel";
+import { adjacentParcels, chibanLabel, estimatedCardNote, hasPieceMark, isLotChiban, KOZU_PLAIN, kuikiLabel, kuikiLabelFrom, parcelAt, parcelMark, pickedChibanText, registryChiban, roadLikeLot, roadLikeNeighbors, ROADLIKE_NEIGHBORS, type Neighbor, type Parcel } from "@/lib/roadmap/parcel";
 import { PARCEL_DATA } from "@/lib/roadmap/parcel-data";
 import { pmtilesParcelSource } from "@/lib/roadmap/parcel-tiles";
 import { SANKO_CITIES, sankoSource } from "@/lib/roadmap/sanko-data";
@@ -46,7 +46,7 @@ export type ParcelInfo =
    * codes：物件の市区町村コード（公図から推定した筆の確かさを、その地域で測った結果で言うのに使う）。
    * accepted：地図で選んだ地点の筆で、利用者が「この筆で進める」を押した（隣地のとても多い筆でも物件の筆として扱う。lib/app/lot-ok.ts）
    */
-  | { status: "ok"; parcel: Parcel; kind: ParcelKind; neighbors: Neighbor[]; codes?: readonly string[]; accepted?: boolean };
+  | { status: "ok"; parcel: Parcel; kind: ParcelKind; neighbors: Neighbor[]; codes?: readonly string[]; accepted?: boolean; /** 隣の筆のうち、道路など細長い土地の可能性がある筆（pickKey。D14） */ roadLike?: ReadonlySet<string> };
 
 /** 物件の筆と隣の筆を読む（筆が分かっていればそれを、無ければ地点の筆を探す） */
 export function useParcelInfo(result: Ok): ParcelInfo {
@@ -64,7 +64,11 @@ export function useParcelInfo(result: Ok): ParcelInfo {
       if (!p) return { status: "none" } as const;
       const kind: ParcelKind = picked ? "picked" : parcel ? "chiban" : "address";
       const neighbors = await adjacentParcels(p, pmtilesParcelSource);
-      return { status: "ok", parcel: p, kind, neighbors, codes } as const;
+      // 隣の筆のうち、30 筆以上の筆に接する細長い筆（道路などの可能性。D14）。もう読んだタイルだけで数える。筆自身の隣地がとても多い
+      // とき（物件の外の土地らしい筆。隣地は出さない）と、数えられなかったときは出さない
+      const lots = neighbors.filter((n) => isLotChiban(n.chiban)).length;
+      const roadLike = lots >= ROADLIKE_NEIGHBORS ? new Set<string>() : await roadLikeNeighbors(p, neighbors, pmtilesParcelSource).catch(() => new Set<string>());
+      return { status: "ok", parcel: p, kind, neighbors, codes, roadLike } as const;
     })()
       .catch((e): ParcelInfo => ({ status: "error", error: netErrorOf(e) }))
       .then((value) => alive && setState({ key, value }));
@@ -132,12 +136,23 @@ export type ParcelPick = {
 
 export const pickKey = (n: Neighbor) => `${n.kuiki}|${registryChiban(n.chiban)}`;
 
-/** 謄本・公図の請求に貼れる「所在 地番」（物件の筆と隣の筆。地番の無い道路・水路は除く。地番は登記の地番） */
-export function parcelLines(info: Extract<ParcelInfo, { status: "ok" }>): { target?: string; neighbors: string[] } {
+/**
+ * 謄本・公図の請求に貼れる「所在 地番」（物件の筆と隣の筆。地番の無い道路・水路は除く。地番は登記の地番）。roadLike：隣の筆のうち、
+ * 道路など細長い土地の可能性がある筆（neighbors の一部。D14）
+ */
+export function parcelLines(info: Extract<ParcelInfo, { status: "ok" }>): { target?: string; neighbors: string[]; roadLike: string[] } {
   const line = (r: { kuiki: string; chiban: string }) => `${kuikiLabel(r.kuiki)} ${registryChiban(r.chiban)}`;
   const target = { kuiki: info.parcel.kuiki, chiban: info.parcel.chibanRaw };
-  return { target: isLotChiban(target.chiban) ? line(target) : undefined, neighbors: registryNeighbors(info).map(line) };
+  const near = registryNeighbors(info);
+  return { target: isLotChiban(target.chiban) ? line(target) : undefined, neighbors: near.map(line), roadLike: near.filter((n) => info.roadLike?.has(pickKey(n))).map(line) };
 }
+
+/** 道路などの可能性がある隣の筆の札の後ろ（D14） */
+export const ROAD_LIKE_MARK = "・道路など";
+
+/** 道路などの可能性がある隣の筆の注（札の下。lots は札の字） */
+export const roadLikeNote = (lots: string[]) =>
+  `${lots.join("・")} は地図データで30筆以上の筆に接していて、道路など細長い土地の可能性があります（公図で確認）。前の道路が私道か調べるときは、この筆の謄本も取ります。「すべて選ぶ」には入れていません。`;
 
 /**
  * 都市計画の行の右に置く小さなボタン。スマホは押すと一覧が下から出る。
@@ -449,9 +464,14 @@ function NeighborPicker({ info, numbered, roads, pick }: { info: Extract<ParcelI
   const chosen = new Set(pick.list.map(pickKey));
   const near = new Set(numbered.map(pickKey));
   const others = pick.list.filter((n) => !near.has(pickKey(n)));
-  const all = numbered.length > 0 && numbered.every((n) => chosen.has(pickKey(n)));
+  // 道路などの可能性がある隣の筆は「すべて選ぶ」に入れない（1 筆ずつ押して選ぶ。D14）
+  const roadLike = (n: Neighbor) => !!info.roadLike?.has(pickKey(n));
+  const lots = numbered.filter((n) => !roadLike(n));
+  const all = lots.length > 0 && lots.every((n) => chosen.has(pickKey(n)));
   const text = pickedChibanText(pick.list, base);
-  const label = (n: Neighbor) => (n.kuiki === base ? registryChiban(n.chiban) : `${kuikiLabelFrom(n.kuiki, base)} ${registryChiban(n.chiban)}`);
+  const plain = (n: Neighbor) => (n.kuiki === base ? registryChiban(n.chiban) : `${kuikiLabelFrom(n.kuiki, base)} ${registryChiban(n.chiban)}`);
+  const label = (n: Neighbor) => `${plain(n)}${roadLike(n) ? ROAD_LIKE_MARK : ""}`;
+  const marked = numbered.filter(roadLike).map(plain);
   // 配置図があれば、隣の筆に方角を付けて北から時計回りに並べる（スマホ）
   const sides = pick.plan?.status === "ok" ? pick.plan.sides : undefined;
   const order = (n: Neighbor) => {
@@ -469,7 +489,7 @@ function NeighborPicker({ info, numbered, roads, pick }: { info: Extract<ParcelI
         </p>
         {numbered.length > 0 && (
           <button
-            onClick={() => pick.set(all ? others : [...others, ...numbered])}
+            onClick={() => pick.set(all ? others : [...others, ...lots, ...numbered.filter((n) => roadLike(n) && chosen.has(pickKey(n)))])}
             className="-my-1 shrink-0 rounded-full px-2 py-1 text-[12px] font-semibold text-brand"
           >
             {all ? "選択を外す" : "すべて選ぶ"}
@@ -494,6 +514,7 @@ function NeighborPicker({ info, numbered, roads, pick }: { info: Extract<ParcelI
       ) : (
         <p className="py-1 text-[13px] text-muted">地図データの中には見つかりませんでした</p>
       )}
+      {marked.length > 0 && <p className="mt-1 text-[12px] text-muted">{roadLikeNote(marked)}</p>}
       {roads.length > 0 && <p className="mt-1 text-[12px] text-muted">ほかに{roads.join("・")}に接しています。</p>}
       {others.length > 0 && (
         <>

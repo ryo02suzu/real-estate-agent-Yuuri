@@ -16,7 +16,7 @@ import { chibanLabel, isLotChiban, kuikiLabelFrom, parcelHint, pickedChibanText,
 import { schoolGaps, schoolGapShort, schoolLabel } from "@/lib/roadmap/school";
 import { noCityPlanning } from "@/lib/roadmap/municipalities";
 import { noneLabel, YOUTO_COLORS, youtoShort, zoningArea } from "@/lib/roadmap/zoning";
-import { pointOffLot, pickKey, registryNeighbors } from "../parcel-card";
+import { pointOffLot, pickKey, registryNeighbors, ROAD_LIKE_MARK, roadLikeNote } from "../parcel-card";
 import { useCopy } from "../use-copy";
 import { G, GCard, GCell, GFaint, GHead, GPill, NUM, TILE, TILE_GOLD, TILE_WARN } from "./g-ui";
 import { CoinStack } from "./icons";
@@ -330,6 +330,9 @@ function NeighborsCard({ data, open, has3d, neighbors, setNeighbors, pick, motio
   const list = bySide(registryNeighbors(info).map((n) => ({ n, side: sides?.get(pickKey(n)) ?? null }))).map((x) => x.n);
   const roads = info.neighbors.filter((n) => !isLotChiban(n.chiban)).length;
   const base = info.parcel.kuiki;
+  // 道路などの可能性がある隣の筆（30 筆以上の筆に接する細長い筆）。札に「・道路など」、下に注。「すべて選ぶ」には入れない（D14）
+  const roadLike = (n: Neighbor) => !!info.roadLike?.has(pickKey(n));
+  const marked = list.filter(roadLike).map((n) => (n.kuiki === base ? n.chiban : `${kuikiLabelFrom(n.kuiki, base)} ${n.chiban}`));
   const chosen = new Set(pick.list.map(pickKey));
   const text = pickedChibanText(pick.list, base);
   const SHOW = 12;
@@ -408,7 +411,7 @@ function NeighborsCard({ data, open, has3d, neighbors, setNeighbors, pick, motio
               key={`${n.kuiki}|${n.chiban}`}
               onClick={() => tap(n)}
               aria-pressed={on}
-              aria-label={`${side ? `${side.dir}側の` : ""}${n.chiban}${on ? "（選択中）" : ""}`}
+              aria-label={`${side ? `${side.dir}側の` : ""}${n.chiban}${roadLike(n) ? ROAD_LIKE_MARK : ""}${on ? "（選択中）" : ""}`}
               className="press flex items-center gap-[4px] rounded-full px-[9px] py-[3px] transition-colors duration-200"
               style={{ fontSize: 12.5, ...NUM, background: on ? "#ffd36b" : neighbors ? "rgba(255,201,74,0.16)" : "rgba(255,255,255,0.07)", border: `1px solid ${on ? "#ffd36b" : neighbors ? "rgba(255,201,74,0.45)" : "rgba(255,255,255,0.1)"}`, color: on ? "#2a1a04" : neighbors ? "#ffe2a3" : G.text, fontWeight: on ? 600 : 400 }}
             >
@@ -420,6 +423,7 @@ function NeighborsCard({ data, open, has3d, neighbors, setNeighbors, pick, motio
                 </span>
               )}
               {n.kuiki === base ? n.chiban : `${kuikiLabelFrom(n.kuiki, base)} ${n.chiban}`}
+              {roadLike(n) && ROAD_LIKE_MARK}
             </button>
           );
         })}
@@ -434,6 +438,11 @@ function NeighborsCard({ data, open, has3d, neighbors, setNeighbors, pick, motio
           </span>
         )}
       </div>
+      {marked.length > 0 && (
+        <p className="px-[13px] pb-[10px] leading-[1.5]" style={{ fontSize: 11.5, color: G.faint }}>
+          {roadLikeNote(marked)}
+        </p>
+      )}
       {list.length > 0 && (
         <div className="flex items-center gap-[8px] border-t px-[13px] py-[9px]" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
           {/* 選んだ数で1行・2行と変わって板の高さが動かないよう、2行分の高さを取っておく */}
@@ -457,7 +466,7 @@ function NeighborsCard({ data, open, has3d, neighbors, setNeighbors, pick, motio
               </button>
             </>
           ) : (
-            <button onClick={() => pick.set([...pick.list, ...list.filter((n) => !chosen.has(pickKey(n)))])} className="press h-[32px] shrink-0 rounded-full px-[11px] font-semibold" style={{ fontSize: 12, color: "#fff", background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.16)" }}>
+            <button onClick={() => pick.set([...pick.list, ...list.filter((n) => !chosen.has(pickKey(n)) && !roadLike(n))])} className="press h-[32px] shrink-0 rounded-full px-[11px] font-semibold" style={{ fontSize: 12, color: "#fff", background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.16)" }}>
               すべて選ぶ
             </button>
           )}

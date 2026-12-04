@@ -39,7 +39,18 @@ export function parcelDoc(result: Ok, parcels: ParcelListInput | undefined, date
   const sections: Doc["sections"] = [{ title: parcels.offLot ? `${pointName(result.picked)}の筆（物件の筆かは未確認）` : "物件の筆", items: own }];
   if (parcels.neighbors.length) {
     if (parcels.offLot) sections.push({ title: "隣の筆", items: [{ text: `省略（この筆に接する筆は${parcels.neighbors.length}筆）。公図で物件の筆を確かめてから、隣地を調べてください。` }] });
-    else sections.push({ title: `隣の筆（境界が接している筆・${parcels.neighbors.length}筆）`, items: parcels.neighbors.map((n) => ({ box: "todo" as const, text: half(n) })) });
+    else {
+      // 道路など細長い土地の可能性がある筆（30 筆以上の筆に接する筆）は分けて出す（D14）
+      const road = new Set(parcels.roadLike ?? []);
+      const lots = parcels.neighbors.filter((n) => !road.has(n));
+      if (lots.length) sections.push({ title: `隣の筆（境界が接している筆・${lots.length}筆）`, items: lots.map((n) => ({ box: "todo" as const, text: half(n) })) });
+      if (road.size)
+        sections.push({
+          title: `道路などの可能性がある隣の筆（${road.size}筆）`,
+          lead: "地図データで30筆以上の筆に接する細長い筆です（公図で確認）。前の道路が私道か調べるときは、この筆の謄本も取ります。",
+          items: [...road].map((n) => ({ box: "todo" as const, text: half(n) })),
+        });
+    }
   }
   // 住所の地点にある筆（参考）しか分からないときは、地番の確かめ方も添える（住居表示の住所と地番は別のもの）
   if (parcels.reference || parcels.offLot)
