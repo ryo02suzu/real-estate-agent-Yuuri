@@ -210,6 +210,8 @@ import { clearShell, fitNames, nameShell, scrollArea } from "./vt";
 import { statusBarColor } from "@/lib/app/status-bar";
 import { applyAppZoom } from "./zoom";
 import { revealTarget } from "./road-reveal";
+import { BackContext, useBackLayer } from "./back-layer";
+import { backStack } from "@/lib/app/back-stack";
 
 /** literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し） */
 /** 地図で選んだ場所を、入れた住所・地番 q の場所として覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
@@ -297,6 +299,8 @@ export function MobileApp(props: MobileAppProps) {
   } | null>(null);
   // 現在地を取っている間（ホームの検索欄の「現在地」）
   const [locating, setLocating] = useState(false);
+  // 現在地を取りに行った回（「戻る」でやめたあとに位置が届いても、地図を開かない）
+  const locateId = useRef(0);
   // 地図で選んで読んでいる間（読み終わったら地図を閉じ、板が結果の帯につながる）
   const sawLoading = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -346,6 +350,19 @@ export function MobileApp(props: MobileAppProps) {
   } | null>(null);
   // お気に入りの「すべて見る」を開いているか（ほかのページへ行ったら閉じる。下のメニューのお気に入りをもう一度押しても閉じる）
   const [favAll, setFavAll] = useState(false);
+  // 端末の「戻る」（lib/app/back-stack.ts）：開いたものを上から閉じる。指で触った・キーを押したことを伝える（触らずに積んだ項目は
+  // Chrome が「戻る」で飛ばすので、触った直後に開いたものだけ積む）
+  const back = backStack();
+  useEffect(() => {
+    const touched = () => back.gesture();
+    document.addEventListener("pointerdown", touched, true);
+    document.addEventListener("keydown", touched, true);
+    return () => {
+      document.removeEventListener("pointerdown", touched, true);
+      document.removeEventListener("keydown", touched, true);
+    };
+  }, [back]);
+  useBackLayer(favAll, () => setFavAll(false), back);
   const unread = useUnreadNews();
   const offline = useOffline();
   const standalone = useStandalone();
@@ -537,13 +554,16 @@ export function MobileApp(props: MobileAppProps) {
     }
     setNotice(null);
     setLocating(true);
+    const id = ++locateId.current;
     navigator.geolocation.getCurrentPosition(
       (p) => {
+        if (id !== locateId.current) return;
         setLocating(false);
         const here = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
         setPicker({ start: here, here });
       },
       (e) => {
+        if (id !== locateId.current) return;
         setLocating(false);
         setNotice(
           e.code === e.PERMISSION_DENIED
@@ -590,6 +610,17 @@ export function MobileApp(props: MobileAppProps) {
     hereFromMenu.current = true;
     findHere();
   };
+  // 地図で場所を選ぶ画面（現在地を取っている間から。「戻る」で、取るのもやめる）
+  useBackLayer(
+    locating || !!picker,
+    () => {
+      locateId.current++;
+      hereFromMenu.current = false;
+      setLocating(false);
+      setPicker(null);
+    },
+    back,
+  );
   /** メニューからページへ（下のメニューで移るときと同じく、履歴へ戻る先・開いていたレポートは消す） */
   const pageFromMenu = (k: MenuPage) => {
     forgetBack();
@@ -978,6 +1009,7 @@ export function MobileApp(props: MobileAppProps) {
     );
 
   return (
+    <BackContext.Provider value={back}>
     <div
       className="theme-navy app-touch relative flex min-h-0 w-full flex-1 flex-col overflow-hidden"
       style={{
@@ -1314,6 +1346,7 @@ export function MobileApp(props: MobileAppProps) {
         )}
       </Portal>
     </div>
+    </BackContext.Provider>
   );
 }
 

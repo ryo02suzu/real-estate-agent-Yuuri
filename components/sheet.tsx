@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon } from "./icons";
 import { composing } from "@/lib/app/ime";
+import { useBackLayer } from "./app/back-layer";
 
 /**
  * 中身が画面に入りきらなければ、data-dense を "1" → "2" → "3" と付けて詰める（globals.css の dense・denser・densest。
@@ -70,6 +71,8 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
   }, [closing]);
   const shown = open || closing;
   useDense(body, shown);
+  // スマホの端末の「戻る」でも閉じる（PC の画面では何もしない。components/app/back-layer.tsx）
+  useBackLayer(open, onClose);
   useEffect(() => {
     if (!open) return;
     // 日本語の変換をやめる Esc では閉じない（書きかけのメモが消える。lib/app/ime.ts）

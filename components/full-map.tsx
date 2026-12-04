@@ -12,6 +12,7 @@ import { MapPreview } from "./map-preview";
 import { pickKey, type ParcelPick } from "./parcel-card";
 import { useCopy } from "./use-copy";
 import { composing } from "@/lib/app/ime";
+import { useBackLayer } from "./app/back-layer";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -46,6 +47,8 @@ export function FullMap({
   /** how：ピンを動かした（drag：物件の場所を直す操作）か、タップした地点の「ここで調べる」（click） */
   onPick: (lat: number, lng: number, how: "drag" | "click") => void;
 }) {
+  // スマホの端末の「戻る」でも閉じる（components/app/back-layer.tsx）
+  useBackLayer(true, onClose);
   // 凡例は地図の下に出す（地図とピンを隠さない）
   const [legendSlot, setLegendSlot] = useState<HTMLDivElement | null>(null);
   // 重ねた色の濃さ（%）。用途地域・道路種別・ハザードの色を薄くして、下の地図を読む

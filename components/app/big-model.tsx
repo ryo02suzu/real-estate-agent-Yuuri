@@ -7,6 +7,7 @@
 // 開くと上・右・下の部品が順に入ってくる。初めて開いたときだけ、指の使い方を小さく出す。動きを減らす設定では動かさない
 import { Box, Check, ChevronDown, Copy, Layers3, LocateFixed, Map as MapIcon, Minus, Plus, Search, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useBackLayer } from "./back-layer";
 import { createPortal } from "react-dom";
 import { bearingOf, dir8, sideText, type Side } from "@/lib/app/neighbor-plan";
 import { kuikiLabel } from "@/lib/roadmap/parcel";
@@ -68,6 +69,8 @@ export function BigModel({
   onSearch: (query: string) => void;
   motion: boolean;
 }) {
+  // 端末の「戻る」でも閉じる（物件の画面へ）
+  useBackLayer(open, onClose);
   // 閉じる動きのあいだも残す
   const [shown, setShown] = useState(open);
   const [closing, setClosing] = useState(false);

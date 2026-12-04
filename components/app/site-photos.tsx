@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { addPhoto, listPhotos, MAX_PHOTOS, reencode, removePhoto } from "@/lib/site-photos";
 import { NAVY } from "./ui";
 import { composing } from "@/lib/app/ime";
+import { useBackLayer } from "./back-layer";
 
 export type PhotoItem = { id: string; url: string; at: number };
 export type SitePhotosState = { items: PhotoItem[]; busy: boolean; error: string | null; add: (files: FileList | File[]) => Promise<void>; remove: (id: string) => Promise<void> };
@@ -120,6 +121,8 @@ export function SitePhotos({ photos }: { photos: SitePhotosState }) {
 
 /** 写真を大きく見る（左右になぞるか、矢印で送る。消すときは2回押す） */
 function Lightbox({ photos, index, onIndex, onClose }: { photos: SitePhotosState; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+  // 端末の「戻る」でも閉じる
+  useBackLayer(true, onClose);
   const { items, remove } = photos;
   const p = items[index];
   const [confirm, setConfirm] = useState(false);

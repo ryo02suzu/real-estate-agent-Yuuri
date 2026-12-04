@@ -169,6 +169,12 @@ export function createBackStack(env: BackEnv) {
       page = snap.page;
       setPage?.(snap.page);
     }
+    // 書いた物件の項目に置き換わったもの（降りている途中の地球の演出など）は、その項目から離れたので閉じる
+    for (const l of layers)
+      if (l.absorbed && !l.closing) {
+        l.closing = true;
+        l.close();
+      }
     // その項目に無いものを、上から閉じる
     const o = open();
     for (let i = o.length - 1; i >= snap.layers; i--) {
@@ -191,7 +197,7 @@ export function createBackStack(env: BackEnv) {
       lastGesture = env.now();
     },
     /** 重ねて開いた。返す関数で閉じたことを伝える */
-    addLayer(close: () => void): { remove: () => void; setClose: (f: () => void) => void } {
+    addLayer(close: () => void): { remove: () => void } {
       listen();
       const l: Layer = { close, closing: false, absorbed: false };
       layers.push(l);
@@ -202,10 +208,7 @@ export function createBackStack(env: BackEnv) {
           if (i < 0) return;
           layers.splice(i, 1);
           if (!l.closing && !l.absorbed) schedule();
-        },
-        setClose: (f) => {
-          l.close = f;
-        },
+        }
       };
     },
     /** 下のメニューのページを出す仕組みをつなぐ（起動時：読み込み直した項目のページを返す。画面のいまのページを伝える） */
@@ -271,8 +274,16 @@ let shared: BackStack | null = null;
 /** この画面の仕組み（ブラウザの中だけ） */
 export function backStack(): BackStack {
   if (!shared) {
+    // window は使うときに読む（サーバーで画面を作るときに呼ばれても、触らない）
     shared = createBackStack({
-      history: window.history,
+      history: {
+        get state() {
+          return window.history.state;
+        },
+        pushState: (d, u, url) => window.history.pushState(d, u, url),
+        replaceState: (d, u, url) => window.history.replaceState(d, u, url),
+        go: (n) => window.history.go(n),
+      },
       listen: (fn) => window.addEventListener("popstate", fn),
       now: () => performance.now(),
       later: (fn, ms) => window.setTimeout(fn, ms),

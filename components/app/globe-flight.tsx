@@ -24,6 +24,7 @@ import { cloudPainter, type CloudPainter } from "./flight-clouds";
 import { bearingTo, centerFor, distanceKm, landingFrame, zoomForMpp, type LandingFrame } from "./flight-handoff";
 import { DEM_PROTOCOL, flightMood, flightStyle, GSI_PHOTO, gsiToTerrarium, hazeBackground, LOOKS, terrainExaggeration, type FlightMood } from "./flight-look";
 import { waitViewOf } from "./flight-wait";
+import { useBackLayer } from "./back-layer";
 
 // 描画のワーカーは public/maplibre/<版>/ に置いてある（scripts/copy-maplibre-worker.mjs）
 export const MAPLIBRE_VERSION = getVersion();
@@ -226,6 +227,9 @@ export default function GlobeFlight({
     },
     [later],
   );
+
+  // 端末の「戻る」（iPhone の端からのスワイプなど）でも飛ばす（調べるのは続ける）。Android の戻るは、モーダルの cancel で来る
+  useBackLayer(true, () => finish(!!target && target !== "none"));
 
   // ネイティブのモーダルで背後の操作を止め、演出中もスキップをキーボードで選べるようにする。
   useEffect(() => {

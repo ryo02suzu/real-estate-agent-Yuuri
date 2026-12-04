@@ -40,6 +40,7 @@ import { TABS, tabOf } from "./result-head";
 import { reducedMotion } from "./tokens";
 import { composing } from "@/lib/app/ime";
 import { openDiag } from "../diag-sheet";
+import { useBackLayer } from "./back-layer";
 
 /** メニューのページ（下のメニューのページと、その他） */
 export type MenuPage = "history" | "favorites" | "docs" | "account";
@@ -209,6 +210,8 @@ export function AppMenu({
   motion: boolean;
   onMotion: (on: boolean) => void;
 }) {
+  // 端末の「戻る」でも閉じる（上に重ねたシートがあれば、そちらが先に閉じる）
+  useBackLayer(open, onClose);
   // 閉じるときは、閉じる動きが終わるまで残す（動きを減らす設定ではすぐ消す）。下へ引いて閉じたときは、引いた向きのまま消える
   const [closing, setClosing] = useState(false);
   const [swiped, setSwiped] = useState(false);
