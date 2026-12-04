@@ -35,13 +35,43 @@ const FIRST_TILES: [number, number, number][] = [
 /** 地図を描く裏方（ワーカー）のファイル。public/maplibre/<版>/ にある（scripts/copy-maplibre-worker.mjs）。版は package.json の maplibre-gl と同じ */
 const WORKER_FILES = ["maplibre-gl-worker.mjs", "maplibre-gl-shared.mjs"];
 
-let warmed = false;
-/** 先読みの結果（演出を出すかに使う。components/app/flight-plan.ts）。ms は先読みにかかった長さ */
-let prepared: { ready: boolean; ms: number | null } = { ready: false, ms: null };
+/** 先読みで測った回線の速さを信じる長さ（これより前に測ったものは、測り直すまで「そろっていない」。回線は変わるので） */
+export const READY_FOR_MS = 5 * 60_000;
 
-/** 演出の部品・裏方・最初の地球の絵がそろったか、そろうまでの長さ（まだ・失敗なら ready は false） */
+let warmed = false;
+/** 先読みの結果（演出を出すかに使う。components/app/flight-plan.ts）。ms は先読みにかかった長さ、at は測り終えた時 */
+let prepared: { ready: boolean; ms: number | null; at: number } = { ready: false, ms: null, at: 0 };
+/** 何回目の先読みか（測り直しを始めたら、前の先読みの結果は使わない） */
+let round = 0;
+let watching = false;
+
+/** 測った速さを捨てて、測り直す（回線がつながり直した・アプリに戻ってきた・回線の種類が変わった・古くなった） */
+function remeasure() {
+  if (!warmed && !prepared.ready) return;
+  warmed = false;
+  prepared = { ready: false, ms: null, at: 0 };
+  prefetchFlight();
+}
+
+/**
+ * 演出の部品・裏方・最初の地球の絵がそろったか、そろうまでの長さ（まだ・失敗なら ready は false）。
+ * 測ってから READY_FOR_MS を過ぎていたら、そろっていないことにして測り直す（前はページを開いたときに 1 回だけ測り、
+ * そのあと回線が弱くなっても飛んで、結果を読めるまで 5 秒ほど長く待たせていた）
+ */
 export function flightReady(): { ready: boolean; ms: number | null } {
+  if (prepared.ready && performance.now() - prepared.at > READY_FOR_MS) remeasure();
   return prepared;
+}
+
+/** 回線が変わったかもしれないとき（つながり直した・アプリに戻ってきた・回線の種類が変わった）に測り直す */
+function watchLink() {
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  window.addEventListener("online", remeasure);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") remeasure();
+  });
+  (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener?.("change", remeasure);
 }
 
 /** 絵を 1 枚読む（届いたら true） */
@@ -59,8 +89,10 @@ function loadImage(src: string): Promise<boolean> {
  *  （夕方のあと・夜は街明かりの絵も）を、先に読んでおく（端末に残るので、飛ぶときは読み直さずに済む）。そろったか・かかった長さを
  *  残す（遅い・そろわないときは飛ばない）。そろわなかったときは、次に呼ばれたときに読み直す */
 export function prefetchFlight(): void {
+  watchLink();
   if (warmed) return;
   warmed = true;
+  const me = ++round;
   const t0 = performance.now();
   const parts = import("./globe-flight")
     .then(({ MAPLIBRE_VERSION }) => Promise.all(WORKER_FILES.map((f) => fetch(`/maplibre/${MAPLIBRE_VERSION}/${f}`).then((r) => r.ok))))
@@ -70,8 +102,10 @@ export function prefetchFlight(): void {
   const sets = LOOKS[flightMood()].lights > 0 ? [NASA_TILES, NASA_NIGHT] : [NASA_TILES];
   const tiles = sets.map((t) => Promise.all(FIRST_TILES.map(([z, x, y]) => loadImage(t.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y))))));
   void Promise.all([parts, tiles[0]]).then(([ok, day]) => {
+    if (me !== round) return;
     const ready = ok && day.filter(Boolean).length >= 6;
-    prepared = { ready, ms: Math.round(performance.now() - t0) };
+    const now = performance.now();
+    prepared = { ready, ms: Math.round(now - t0), at: now };
     if (!ready) warmed = false;
   });
 }

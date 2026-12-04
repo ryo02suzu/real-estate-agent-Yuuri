@@ -31,8 +31,11 @@ import { useBackLayer } from "./back-layer";
 export const MAPLIBRE_VERSION = getVersion();
 setWorkerUrl(`/maplibre/${MAPLIBRE_VERSION}/maplibre-gl-worker.mjs`);
 
-/** 降りる先。null はまだ分からない（調べている）、"none" は降りない（見つからない・調べられなかった） */
-export type FlightTarget = { lat: number; lng: number } | "none" | null;
+/**
+ * 降りる先。null はまだ分からない（調べている）、"none" は降りない（見つからない・調べられなかった）、"land" は見つかったが降りずに
+ * すぐ物件の画面へ（前に調べた物件だった・調べるのに長くかかった。components/app/flight-plan.ts の landAtOnce）
+ */
+export type FlightTarget = { lat: number; lng: number } | "none" | "land" | null;
 
 /** 日本の上空（調べている間に待つ所） */
 const JAPAN: [number, number] = [137.6, 36.0];
@@ -334,8 +337,9 @@ export default function GlobeFlight({
   // ③ 写真がそろうのを少し待って、印を光らせる → 消えると同時に模型が建物を立ち上げる
   useEffect(() => {
     const m = map.current;
-    if (target === "none") {
-      queueMicrotask(() => finish(false));
+    if (target === "none" || target === "land") {
+      // 見つかったときは、消えるのと同時に物件の画面をふわっと出す
+      queueMicrotask(() => finish(target === "land"));
       return;
     }
     if (!m || done.current || !target || !visible || descending.current) return;

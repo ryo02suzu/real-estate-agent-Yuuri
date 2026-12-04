@@ -47,7 +47,7 @@ import {
 import { historyKey, type HistoryItem } from "@/lib/history";
 import { webglAvailable } from "@/lib/map-style";
 import { OFFLINE_NOTE, useOffline } from "../use-offline";
-import { normalizeAddress, propertyIdOf } from "@/lib/property-id";
+import { propertyIdOf } from "@/lib/property-id";
 import {
   loadRecords,
   recordsDoneCount,
@@ -137,7 +137,7 @@ import {
 } from "./favorites";
 import { flightReady, prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
 import { PREF_VIEW, prefOfLabel } from "./flight-wait";
-import { shouldFly } from "./flight-plan";
+import { isSeen, landAtOnce, seenBefore, shouldFly, type SeenBefore } from "./flight-plan";
 import type { FlightTarget } from "./globe-flight";
 import type GlobeFlightView from "./globe-flight";
 import { HOME_PHOTO_EVENT, homeTop } from "./home-photo";
@@ -335,6 +335,8 @@ export function MobileApp(props: MobileAppProps) {
   );
   const [flightTarget, setFlightTarget] = useState<FlightTarget>(null);
   const flightFrom = useRef<unknown>(undefined);
+  // 飛び始めた時と、そのときの履歴（調べ終わったとき、前に調べた物件だった・調べるのに長くかかったら、降りずにすぐ物件へ。flight-plan.ts）
+  const flightStart = useRef<{ at: number; before: SeenBefore }>({ at: 0, before: { pids: new Set(), keys: new Set() } });
   // 履歴のページから物件を開いたとき：物件の画面から戻る先を履歴にする（backTo）。開いたときの履歴の絞り込み・並べ方・位置（histSnap）は、
   // 戻ったときに HistoryPage へ渡して元に戻す（histRestore）。調べている間は、押した行に「調べています」を出す（opening）。
   // 下のメニューなどで、ほかのページへ自分で移ったら、戻る先は消す
@@ -802,7 +804,9 @@ export function MobileApp(props: MobileAppProps) {
   const takeOff = (label: string): boolean => {
     const conn = typeof navigator !== "undefined" ? (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection : undefined;
     const prep = flightReady();
-    const seen = history.some((h) => !h.ll && normalizeAddress(h.address) === normalizeAddress(label));
+    // 前に調べた住所（都道府県の有無・丁目と「-」などの書き方の違いもそろえて比べる。flight-plan.ts の seenKey）
+    const before = seenBefore(history);
+    const seen = isSeen(before, { addresses: [label] });
     const fly = shouldFly({
       motion: motionOn,
       reduced: reducedMotion(),
@@ -819,6 +823,7 @@ export function MobileApp(props: MobileAppProps) {
       return false;
     }
     flightFrom.current = shown;
+    flightStart.current = { at: performance.now(), before };
     setFlightTarget(null);
     setLeaving(false);
     setFlight({ key: Date.now(), label });
@@ -915,13 +920,16 @@ export function MobileApp(props: MobileAppProps) {
     if (!flight) return;
     if (shown && shown !== flightFrom.current) {
       const r = shown.result;
-      queueMicrotask(() =>
-        setFlightTarget(
-          r.status === "ok" || r.status === "unsupported"
-            ? { lat: r.lat, lng: r.lng }
-            : "none",
-        ),
-      );
+      // 前に調べた物件だった（物件の鍵・見つかった住所が押す前の履歴にある）・調べるのに 2.5 秒より長くかかった：降りずにすぐ物件へ
+      // （前は字だけで比べ、押したときに飛ぶと決めたら、回線が弱くなっていても降り切るまで 4 秒ほど待たせていた）
+      const found = r.status === "ok" || r.status === "unsupported";
+      const land =
+        found &&
+        landAtOnce({
+          lookupMs: performance.now() - flightStart.current.at,
+          seen: isSeen(flightStart.current.before, { pid: r.status === "ok" ? propertyIdOf(shown.query, r) : undefined, addresses: [shown.query, r.matchedAddress] }),
+        });
+      queueMicrotask(() => setFlightTarget(!found ? "none" : land ? "land" : { lat: r.lat, lng: r.lng }));
     } else if (error && !loading) queueMicrotask(() => setFlightTarget("none"));
   }, [flight, shown, error, loading]);
   // 履歴から開いた物件（地球から降りないとき）を調べ終わったら、物件の画面へ。調べられなかったら履歴のまま（下の札にわけが出る）
