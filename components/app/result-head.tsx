@@ -251,16 +251,22 @@ export function TabSegments({ tab, onTab }: { tab: TabKey; onTab: (t: TabKey) =>
 }
 
 /**
+ * ボタンの押せる所を、見た目を変えずに上下へ広げる（透明な ::after）。少なくとも上下 10px、画面の拡大率（--app-zoom。幅 393 で 1）が
+ * 1 より小さいときは、画面の上で 44px になるまで（前は上下 10px だけで、幅 375 では 42px、320 では 36px だった）
+ */
+const HIT_AFTER = "after:absolute after:inset-x-0 after:-inset-y-[max(10px,calc(22px/var(--app-zoom,1)_-_50%))] after:content-['']";
+
+/**
  * 場所の注意（番地まで一致しない・地番が見つからない・地図で選んだ地点）と「場所を直す」。
  * ふだんは1行（short）で、押すと全文（children）。open で最初から全文（地番の候補のボタンがあるとき）
  */
-export function PlaceBanner({ warn, short, children, onFix, fixLabel = "場所を直す", open: openFirst = false }: { warn: boolean; short: ReactNode; children: ReactNode; onFix: () => void; /** 右のボタンの名前（覚えた場所の一言では「取り消す」「住所で探し直す」） */ fixLabel?: string; open?: boolean }) {
+export function PlaceBanner({ warn, short, children, onFix, fixLabel = "場所を直す", open: openFirst = false, extra }: { warn: boolean; short: ReactNode; children: ReactNode; onFix: () => void; /** 右のボタンの名前（覚えた場所の一言では「取り消す」「住所で探し直す」） */ fixLabel?: string; open?: boolean; /** 右のボタンの左に足すボタン（筆が見つかったときの「筆で表示する」。右のボタンはいつもの所に残す） */ extra?: { label: string; onClick: () => void } }) {
   const [open, setOpen] = useState(openFirst);
   return (
     <div className="mx-[14px] mt-[10px] flex items-start gap-[8px] rounded-[16px] px-[12px] py-[8px]" style={{ background: warn ? "rgba(255,183,94,0.12)" : "rgba(116,187,255,0.12)", border: `1px solid ${warn ? "rgba(255,183,94,0.3)" : "rgba(116,187,255,0.28)"}`, color: warn ? "#ffd3a0" : "#cfe5ff" }}>
       {warn ? <TriangleAlert size={15} strokeWidth={1.8} absoluteStrokeWidth className="mt-[6px] shrink-0" /> : <Info size={15} strokeWidth={1.8} absoluteStrokeWidth className="mt-[6px] shrink-0" />}
-      {/* 押せる所は上下に広げる（見た目はそのまま。指で 44px） */}
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="relative min-w-0 flex-1 py-[4px] text-left leading-[1.45] after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']" style={{ fontSize: 12.5 }}>
+      {/* 押せる所は上下に広げる（見た目はそのまま。指で 44px：画面の拡大率が 1 より小さい幅の狭いスマホでも。HIT_AFTER） */}
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`relative min-w-0 flex-1 py-[4px] text-left leading-[1.45] ${HIT_AFTER}`} style={{ fontSize: 12.5 }}>
         {open ? (
           children
         ) : (
@@ -270,7 +276,12 @@ export function PlaceBanner({ warn, short, children, onFix, fixLabel = "場所�
           </span>
         )}
       </button>
-      <button onClick={onFix} className="press relative mt-[0px] shrink-0 rounded-full border border-current px-[10px] py-[6px] font-semibold leading-none after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']" style={{ fontSize: 12 }}>
+      {extra && (
+        <button onClick={extra.onClick} className={`press relative mt-[0px] shrink-0 rounded-full border border-current px-[10px] py-[6px] font-semibold leading-none ${HIT_AFTER}`} style={{ fontSize: 12 }}>
+          {extra.label}
+        </button>
+      )}
+      <button onClick={onFix} className={`press relative mt-[0px] shrink-0 rounded-full border border-current px-[10px] py-[6px] font-semibold leading-none ${HIT_AFTER}`} style={{ fontSize: 12 }}>
         {fixLabel}
       </button>
     </div>

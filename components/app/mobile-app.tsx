@@ -3403,8 +3403,9 @@ function PlaceNote({
       <PlaceBanner
         warn={warn}
         short={short}
-        onFix={lotFound ? () => onShowLot(lotFound!) : onFix}
-        {...(lotFound ? { fixLabel: "筆で表示する" } : {})}
+        onFix={onFix}
+        // 筆が見つかったら「筆で表示する」を足す（「場所を直す」はいつもの右の端に残す。リーダーの決め 2）
+        {...(lotFound ? { extra: { label: "筆で表示する", onClick: () => onShowLot(lotFound!) } } : {})}
         open={!!parcelMiss || !!result.parcelUnsure}
       >
         {text}
