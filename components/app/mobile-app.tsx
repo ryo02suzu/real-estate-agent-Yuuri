@@ -368,6 +368,23 @@ export function MobileApp(props: MobileAppProps) {
   } | null>(null);
   // お気に入りの「すべて見る」を開いているか（ほかのページへ行ったら閉じる。下のメニューのお気に入りをもう一度押しても閉じる）
   const [favAll, setFavAll] = useState(false);
+  // 横向きのスマホ（画面の高さ 500px 未満）で、物件の画面を下へ読んでいる間は、下のメニューをしまう（上へ戻す・いちばん上で出す）。
+  // 背の低い画面では、模型・タブ・下の帯・下のメニューで中身がほとんど見えなかった
+  const [navAway, setNavAway] = useState(false);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || page !== "home" || !shown) return;
+    let last = el.scrollTop;
+    const onScroll = () => {
+      const y = el.scrollTop;
+      if (window.innerHeight >= 500 || y <= 4) setNavAway(false);
+      else if (y > last + 6) setNavAway(true);
+      else if (y < last - 6) setNavAway(false);
+      last = y;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [page, shown]);
   // 端末の「戻る」（lib/app/back-stack.ts）：開いたものを上から閉じる。指で触った・キーを押したことを伝える（触らずに積んだ項目は
   // Chrome が「戻る」で飛ばすので、触った直後に開いたものだけ積む）
   const back = backStack();
@@ -1302,6 +1319,7 @@ export function MobileApp(props: MobileAppProps) {
         )}
       </div>
       <BottomNav
+        hidden={navAway && page === "home" && !!shown}
         dark={
           showHome ||
           page === "favorites" ||
@@ -2166,6 +2184,33 @@ function PropertyView({
       clearTimeout(timer);
     };
   }, [scroller, pid, title, myKey, ll, tab, detailKind]);
+  // 横向きのスマホ（画面の高さ 500px 未満）：物件を開いたら、模型ではなくタブから見せる（模型の場所が無い。地球の演出が消えてから。
+  // 前回の位置へ戻すときはしない）
+  useEffect(() => {
+    const el = scroller.current;
+    const panel = sheetRef.current;
+    if (hold || !el || !panel) return;
+    if (resume?.scroll || window.innerHeight >= 500) return;
+    // 模型の高さが決まるまで少し動くので、数回合わせ直す（指で動かし始めたらやめる）
+    let touched = false;
+    const stop = () => {
+      touched = true;
+    };
+    el.addEventListener("touchstart", stop, { passive: true });
+    el.addEventListener("wheel", stop, { passive: true });
+    const fit = () => {
+      if (touched) return;
+      const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1;
+      const top = el.scrollTop + panel.getBoundingClientRect().top - el.getBoundingClientRect().top - 56 * zoom;
+      if (top > 1) el.scrollTo(0, top);
+    };
+    const timers = [100, 400, 900].map((ms) => window.setTimeout(fit, ms));
+    return () => {
+      timers.forEach(clearTimeout);
+      el.removeEventListener("touchstart", stop);
+      el.removeEventListener("wheel", stop);
+    };
+  }, [hold, resume, scroller]);
   // 前回のスクロール位置へ。読み込みで中身が伸びるまで届かないことがあるので、3秒まで何度か試す（届いたら終わり）。
   // 指で動かし始めたらやめる
   const touched = useRef(false);
@@ -2237,7 +2282,8 @@ function PropertyView({
       // 道路のタブは、公式の地図のボタンと記録の行が下の帯より上に見える所まで送る（中身が描けてから。下の effect）。
       // 道路の種別を読める市（柏崎市）は、読んだ道路のカードが先（71）なので送らない（地図は下の帯から開ける）
       if (t === "road" && !result.links.some((l) => l.read)) {
-        roadReveal.current = { base: el.scrollTop > panelTop ? panelTop : el.scrollTop };
+        const lift = Math.min(panelTop, el.scrollTop + panel.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight * 0.4);
+        roadReveal.current = { base: el.scrollTop > panelTop ? panelTop : Math.max(el.scrollTop, lift) };
         return;
       }
       if (el.scrollTop > panelTop) {
@@ -2245,6 +2291,11 @@ function PropertyView({
           top: panelTop,
           behavior: reducedMotion() ? "auto" : "smooth",
         });
+      } else {
+        // シートが画面の下の方にある（着いたばかり）ときは、タブが画面の上から約 4 割の所に来るまで持ち上げる（背の低い画面で、
+        // 押したタブの中身がほとんど見えなかった。模型はシートの上に見えたまま）
+        const lift = Math.min(panelTop, el.scrollTop + panel.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight * 0.4);
+        if (lift > el.scrollTop + 8) el.scrollTo({ top: lift, behavior: reducedMotion() ? "auto" : "smooth" });
       }
     }
   };

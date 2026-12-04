@@ -124,7 +124,7 @@ const NAV: { key: NavKey; label: string; icon: (on: boolean) => ReactNode }[] = 
  * いちばん下のメニュー（検索・お気に入り・履歴・書類・出力）。dark はホームの写真の上（暗いすりガラス。上の角を丸め、選んでいる所の下に線）。
  * 地図で場所を選ぶ・お知らせ・使い方・設定などは、ホームの右上のメニュー（≡）
  */
-export function BottomNav({ active, onSelect, dark = false }: { active: NavKey; onSelect: (key: NavKey) => void; dark?: boolean }) {
+export function BottomNav({ active, onSelect, dark = false, hidden = false }: { active: NavKey; onSelect: (key: NavKey) => void; dark?: boolean; /** 横向きのスマホで物件を下へ読んでいる間はしまう（components/app/mobile-app.tsx） */ hidden?: boolean }) {
   const on = dark ? ON_DARK : ON;
   const off = dark ? OFF_DARK : OFF;
   // 選んでいる所の下の線は1本で、押した所へ滑る（進む向きの先の端が先に動き、後ろの端が少し遅れて追いつく＝線が伸びて縮む）。
@@ -136,6 +136,7 @@ export function BottomNav({ active, onSelect, dark = false }: { active: NavKey; 
     <nav
       aria-label="画面の切り替え"
       data-app-nav
+      hidden={hidden}
       className={`app-touch relative shrink-0 overflow-hidden pb-[max(0px,calc(env(safe-area-inset-bottom)-12px))] ${dark ? "rounded-t-[calc(26px*var(--app-zoom,1))] border-t border-white/15 backdrop-blur-xl backdrop-saturate-150" : "border-t border-[#e6ebf2] bg-white/95 backdrop-blur"}`}
       style={dark ? { background: "var(--glass-nav-bg)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)" } : undefined}
     >
