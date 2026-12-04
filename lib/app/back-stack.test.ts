@@ -360,4 +360,57 @@ describe("createBackStack", () => {
     await tick();
     expect(h.index).toBe(0);
   });
+  it("ページから開いた物件を調べている間に「戻る」でそのページを離れたら、検索を止める（あとから物件を積まない）。離れなければ止めない", async () => {
+    const { h, back, setPage, layer } = setup("/#q=a");
+    back.gesture();
+    setPage("history");
+    await tick();
+    expect(h.index).toBe(1);
+    // 履歴の行（ページはそのまま）：ページの中のシートを閉じる「戻る」では止めない
+    let stopped = 0;
+    back.cancelOnLeave(() => stopped++);
+    back.gesture();
+    const s = layer("detail");
+    await tick();
+    s.close();
+    await tick(100);
+    expect(h.index).toBe(1);
+    expect(stopped).toBe(0);
+    // 「戻る」で物件の項目へ：止める（1 回だけ）
+    h.back();
+    await tick();
+    expect(snapOf(h.history.state)).toEqual({ layers: 0 });
+    expect(stopped).toBe(1);
+    h.forward();
+    await tick();
+    expect(stopped).toBe(1);
+    // お気に入りから（hold で画面は先にホーム）：「戻る」で止め、待つのもやめる
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    await tick(300);
+    h.back();
+    await tick();
+    expect(stopped).toBe(2);
+    expect(snapOf(h.history.state)).toEqual({ layers: 0 });
+    // 結果を書いたあと・調べ終わった（release）あとの「戻る」では止めない
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    back.cancelOnLeave(() => stopped++);
+    await back.write("push", "/#q=b");
+    setPage(undefined);
+    await tick(AFTER_WRITE_MS + 50);
+    h.back();
+    await tick();
+    expect(stopped).toBe(2);
+    back.cancelOnLeave(() => stopped++);
+    back.release();
+    h.back();
+    await tick();
+    expect(stopped).toBe(2);
+  });
 });

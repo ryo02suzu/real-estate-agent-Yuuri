@@ -120,6 +120,8 @@ export function createBackStack(env: BackEnv) {
    */
   let adopting = false;
   let awaiting = false;
+  /** ページから調べ始めた検索（結果を書く前に「戻る」「進む」でそのページの項目を離れたら、cancel で止める） */
+  let leave: { page: string | undefined; cancel: () => void } | null = null;
 
   const open = () => layers.filter((l) => !l.closing && !l.absorbed);
   const want = (): Snap => {
@@ -174,6 +176,14 @@ export function createBackStack(env: BackEnv) {
     if (traversing) env.cancel(traversing);
     traversing = null;
     const snap = snapOf(env.history.state);
+    // ページから開いた物件を調べている間に、そのページの項目を離れた：検索を止める（戻った先の上に、あとから物件を積まない）
+    if (leave && (snap.page ?? "") !== (leave.page ?? "")) {
+      const cancel = leave.cancel;
+      leave = null;
+      holding = false;
+      quietUntil = env.now();
+      cancel();
+    }
     // 戻った・進んだ先の項目のページを出す（無ければ検索の画面：ホームか開いている物件）
     if ((snap.page ?? "") !== (page ?? "")) {
       page = snap.page;
@@ -250,12 +260,21 @@ export function createBackStack(env: BackEnv) {
       quietUntil = Math.max(quietUntil, env.now() + HOLD_MS);
     },
     release() {
+      leave = null;
       if (!holding && !awaiting) return;
       holding = false;
       // 読み込み直したあとの検索が、結果を出さずに終わった（調べられなかった）：開き直すものは無いので、重ねていた項目を外す
       awaiting = adopting = false;
       quietUntil = env.now();
       schedule();
+    },
+    /**
+     * ページ（履歴・お気に入り・書類・出力・≡ の続きから）から物件を調べ始めた：結果を書く前に「戻る」「進む」でそのページの項目から
+     * 離れたら、cancel で検索を止める（前は、遅い検索があとから終わって、戻った先の物件の上にその物件を積んで出していた）。
+     * 調べ終わる（write・release）までのあいだだけ
+     */
+    cancelOnLeave(cancel: () => void) {
+      leave = { page: snapOf(env.history.state).page, cancel };
     },
     /**
      * 読み込み直した物件を調べ始めた（app/page.tsx）。重ねていたものの項目は、結果を出して画面が開き直すまで残す
@@ -286,6 +305,7 @@ export function createBackStack(env: BackEnv) {
       await this.settled();
       const adopt = adopting && step === "none";
       adopting = awaiting = false;
+      leave = null;
       if (step === "none") {
         // 読み込み直した物件の結果（同じ URL）：ここから ADOPT_MS の間に画面が開き直したものに、重ねていた項目を引き継ぐ
         if (adopt) {

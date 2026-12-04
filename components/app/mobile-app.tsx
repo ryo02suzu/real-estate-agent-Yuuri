@@ -263,6 +263,8 @@ export type MobileAppProps = {
   /** 住所の地点を先に出したあとに見つかった筆で出し直す（「筆で表示する」。lib/roadmap/lot-follow.ts） */
   onShowLot: (result: Ok) => void;
   onPickHistory: (h: HistoryItem) => void;
+  /** 調べている途中の検索を止める（ページから開いた物件を調べている間に、「戻る」でそのページを離れたとき） */
+  onCancelSearch: () => void;
   /** 履歴から消す（行・期間）。端末に保存できたかを返す */
   onRemoveHistory: (items: HistoryItem[]) => boolean;
   /** 消した履歴を元に戻す */
@@ -726,6 +728,18 @@ export function MobileApp(props: MobileAppProps) {
    * メニューの「続きから」：直近に見ていた物件を、履歴の行から開き直す（前に見ていたタブから続く。lib/resume.ts）。
    * 動きの演出がオンなら、ホームから調べたときと同じく地球から降りる
    */
+  /**
+   * ページ（履歴・お気に入り・書類・出力・≡ の続きから）から開いた物件を調べている間に、「戻る」でそのページを離れたら、検索を止めて
+   * 押す前に戻す（前は、遅い検索があとから終わって、戻った先の物件の上にその物件を積んで出していた。lib/app/back-stack.ts）
+   */
+  const cancelOnLeave = (restore?: () => void) =>
+    back.cancelOnLeave(() => {
+      props.onCancelSearch();
+      setOpening(null);
+      setReport(false);
+      setWanted(null);
+      restore?.();
+    });
   const resumeFromMenu = (h: HistoryItem) => {
     forgetBack();
     setOpening(null);
@@ -733,7 +747,10 @@ export function MobileApp(props: MobileAppProps) {
     setReport(false);
     setMenu(false);
     // 続きからは、前に見ていた物件なので地球から降りない（すぐ物件の画面。flight-plan.ts）
-    if (page !== "home") back.hold();
+    if (page !== "home") {
+      back.hold();
+      cancelOnLeave();
+    }
     setPage("home");
     onPickHistory(h);
   };
@@ -741,7 +758,10 @@ export function MobileApp(props: MobileAppProps) {
     forgetBack();
     // 最近の検索・お気に入りなどの行は、前に調べた物件なので地球から降りない（flight-plan.ts）
     // お気に入り・書類・出力などのページから開いた：結果はそのページの項目の上に積む（「戻る」でそのページへ）
-    if (page !== "home") back.hold();
+    if (page !== "home") {
+      back.hold();
+      cancelOnLeave();
+    }
     setPage("home");
     onPickHistory(h);
   };
@@ -751,6 +771,12 @@ export function MobileApp(props: MobileAppProps) {
    * 物件の画面から戻ると、出たときの履歴（絞り込み・並べ方・位置）へ戻る
    */
   const openFromHistory = (h: HistoryItem, snap: HistorySnapshot) => {
+    const before = { to: backTo.current, snap: histSnap.current, from: fromHistory };
+    cancelOnLeave(() => {
+      backTo.current = before.to;
+      histSnap.current = before.snap;
+      setFromHistory(before.from);
+    });
     backTo.current = "history";
     histSnap.current = snap;
     setFromHistory(true);

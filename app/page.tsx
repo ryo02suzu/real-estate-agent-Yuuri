@@ -218,6 +218,15 @@ export default function Home() {
   // 直した場所を持っている行は、入れた住所・地番で開く（覚えた場所が無ければ、行の場所で出す）
   const pickHistory = (h: HistoryItem) => (h.ll ? run({ ll: h.ll, plain: true }, true) : search(h.address, true, h.place ? { ...h.place, at: h.at } : undefined));
 
+  // 調べている途中の検索を止める（その検索の結果・失敗で画面を書き換えない。「戻る」で離れたとき）
+  const cancelRun = useCallback(() => {
+    runRef.current.id++;
+    runRef.current.abort?.abort();
+    setLoading(false);
+    setSearching(null);
+    setPendingSearch(null);
+  }, []);
+
   // 初回表示: 端末の履歴を読み、?q= / ?ll= 付きで開かれたらそのまま調べる
   useEffect(() => {
     const fromUrl = () => {
@@ -243,16 +252,12 @@ export default function Home() {
       // 同じ URL への「戻る」「進む」は、スマホで重ねて開いたもの・下のメニューのページを閉じただけ（物件は調べ直さない）
       if (window.location.href === atUrl.current) return;
       // URL が変わった：調べている途中の検索は止める（遅い検索があとから終わって、戻る前の物件を出し直さないように）
-      runRef.current.id++;
-      runRef.current.abort?.abort();
-      setLoading(false);
-      setSearching(null);
-      setPendingSearch(null);
+      cancelRun();
       if (!fromUrl()) setShown(null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [search, run]);
+  }, [search, run, cancelRun]);
 
   // ホームへ。結果画面を積んできた分だけ戻る（地図で選び直した画面も含めて一度に）
   // （スマホで重ねて開いたものの項目も含めて。閉じる「戻る」が終わってから数える。lib/app/back-stack.ts）
@@ -321,6 +326,7 @@ export default function Home() {
       onForgetPlace={forgetPicked}
       onShowLot={showLot}
       onPickHistory={(h) => void pickHistory(h)}
+      onCancelSearch={cancelRun}
       onRemoveHistory={(items) => {
         const r = removeHistory(history, items);
         setHistory(r.items);
