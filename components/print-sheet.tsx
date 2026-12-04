@@ -508,7 +508,7 @@ function Memo({
       )}
 
       {form ? (
-        <CounterForm where={dept ?? `${m.name}の建築の担当課`} place={`${result.matchedAddress.normalize("NFKC")}${found ? ` ${chibanLabel(found.chibanRaw)}` : ""}`} blocks={triage ? counterBlocks(triage, m.name, m.pref) : []} />
+        <CounterForm place={`${result.matchedAddress.normalize("NFKC")}${found ? ` ${chibanLabel(found.chibanRaw)}` : ""}`} blocks={triage ? counterBlocks(triage, m.name, m.pref) : []} />
       ) : (
       <Block title="窓口で聞くこと・回答メモ">
         <ol className="space-y-1">
@@ -558,14 +558,16 @@ function Memo({
 /** 2枚目：窓口で書き込む確認メモ（スマホの調査メモ。道路種別に○を付ける・幅員・後退・位置指定・公道か私道か・ほかの制限） */
 /**
  * 2 枚目「窓口での確認メモ」：次にやることのある窓口ごと（lib/app/todo.ts の counterBlocks）に、窓口の名前・電話と、書き込む行（□ は
- * 確かめた結果の欄と同じ答え）、確認した日・担当者。前は道路の窓口の行だけで、半分ほどが空いていた（D21）。A4 1 枚に収める
+ * 確かめた結果の欄と同じ答え）、確認した日・担当者。前は道路の窓口の行だけで、半分ほどが空いていた（D21）。A4 1 枚に収める。
+ * 窓口の名前は欄ごと（見出しの行は物件だけ）
  */
-function CounterForm({ where, place, blocks }: { where: string; place: string; blocks: CounterBlock[] }) {
+function CounterForm({ place, blocks }: { place: string; blocks: CounterBlock[] }) {
   return (
     <section className="print-page-break mt-3 break-inside-avoid">
       <h2 className="border-b-2 border-[#9a7442] pb-1 text-[15px] font-bold">窓口での確認メモ</h2>
       <p className="mt-1 text-[10.5px] text-[#5d5143]">
-        物件：{place}　／　窓口：{where}
+        {/* 窓口は欄ごとに書く（前はここに建築の窓口だけを「窓口：」と書いていた。確かめ直し 6 の 6） */}
+        物件：{place}
       </p>
       <table className="mt-1 w-full border-collapse text-[11px]">
         {blocks.map((b) => (

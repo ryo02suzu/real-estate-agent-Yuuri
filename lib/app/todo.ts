@@ -470,7 +470,14 @@ function paperLines(f: ResultField): string[] {
 }
 
 /**
- * 調査メモの 2 枚目「窓口での確認メモ」の欄：次にやることのある窓口ごと（行き先のまとまりの順。buildTodo）に、窓口の名前と、書き込む行。
+ * 調査メモの 2 枚目の欄の並び：道路種別 → 道路台帳（いつも続けて）→ 調整区域 → 都市計画図 → 埋蔵文化財 → 建築計画概要書 →
+ * 盛土・砂防・自然公園など → 上下水道・ガス（docs/features.md の 205）。前は「要注意点と次にやること」の画面のまとまりの中の順
+ * （問題のあるやることが先）のままで、渋谷などでは都市計画が道路種別の上に、戸田・川越では道路台帳が道路と離れていた（確かめ直し 6 の 6）
+ */
+const COUNTER_ORDER = ["road", "road-ledger", "chosei", "toshi", "iseki", "building", "morido", "hourei", "tochi", "utility"];
+
+/**
+ * 調査メモの 2 枚目「窓口での確認メモ」の欄：次にやることのある窓口ごと（COUNTER_ORDER の順）に、窓口の名前と、書き込む行。
  * 前は道路の窓口の行だけで、都市計画・文化財・建物・上下水道などの窓口で聞いたことを書く所が無かった（D21）。
  * ネットで見るハザードマップ・書類を取る法務局・現地は出さない（窓口で聞かない）。書き込む行の言葉と □ の答えは、確かめた結果の欄
  * （RESULT_FIELDS。スマホの札・PC の記録のシートと同じ言葉）から。道路種別（手で書く行が多い）・道路台帳・建物は決まった行
@@ -503,5 +510,7 @@ export function counterBlocks(t: Triage, city: string, pref: string): CounterBlo
       out.push({ id: a.id, where: a.where, what: COUNTER_WHAT[a.id] ?? a.title, phone: a.phone, rows });
     }
   }
-  return out;
+  // 決まった順に（並びに無いやることは後ろに、今の順のまま）
+  const rank = (id: string) => (COUNTER_ORDER.includes(id) ? COUNTER_ORDER.indexOf(id) : COUNTER_ORDER.length);
+  return out.map((b, i) => ({ b, i })).sort((x, y) => rank(x.b.id) - rank(y.b.id) || x.i - y.i).map((x) => x.b);
 }

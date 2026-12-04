@@ -232,8 +232,16 @@ describe("調査メモの 2 枚目の窓口ごとの欄（counterBlocks。D21）
   const t = (extra: Action[] = []): Triage => ({ issues: [], actions: [...ids.map((id) => act(id, id === "iseki" || id === "building" ? 2 : 1)), ...extra], pending: [], failed: [], headline: "" });
   it("窓口のあるやることだけ、行き先の順に（法務局・ハザードマップ・現地は出さない）", () => {
     expect(counterBlocks(t(), "渋谷区", "東京都").map((b) => b.id)).toEqual(["road", "road-ledger", "toshi", "iseki", "building", "morido", "utility"]);
-    // 調整区域のときだけ、その窓口の欄
-    expect(counterBlocks(t([act("chosei")]), "渋谷区", "東京都").map((b) => b.id)).toContain("chosei");
+    // 調整区域のときだけ、その窓口の欄（道路台帳のすぐ後）
+    expect(counterBlocks(t([act("chosei")]), "渋谷区", "東京都").map((b) => b.id)).toEqual(["road", "road-ledger", "chosei", "toshi", "iseki", "building", "morido", "utility"]);
+  });
+  it("問題のあるやることがあっても、道路種別・道路台帳が先で続けて並ぶ（確かめ直し 6 の 6。前は渋谷で都市計画が道路の上、戸田で道路台帳が道路と離れていた）", () => {
+    const withIssues = { ...t(), issues: [iss("bouka", "zoning"), iss("iseki-near", "law", "check")] };
+    // 都市計画（防火地域）・文化財に問題があっても
+    expect(counterBlocks(withIssues, "渋谷区", "東京都").map((b) => b.id)).toEqual(["road", "road-ledger", "toshi", "iseki", "building", "morido", "utility"]);
+    // 道路に問題があって、道路台帳に無くても
+    const road = { ...t(), issues: [iss("road-2kou", "road"), iss("bouka", "zoning")] };
+    expect(counterBlocks(road, "戸田市", "埼玉県").map((b) => b.id).slice(0, 3)).toEqual(["road", "road-ledger", "toshi"]);
   });
   it("書き込む行：道路種別・道路台帳・建物は決まった行、ほかは確かめた結果の欄と同じ言葉と □ の答え", () => {
     const by = Object.fromEntries(counterBlocks(t(), "渋谷区", "東京都").map((b) => [b.id, b]));
