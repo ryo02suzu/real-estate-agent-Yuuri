@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { splitChiban } from "./parcel";
-import { branchUnmatched, addressNumbers, isApproximate, kyotoChoices, kyotoStreet, kyotoTown, matchedNumbers, numbersAgree, partialMatch, pastedAddress, placeSuffix, spokenNumbers, senDigits, streetSide, subAreaDropped, subAreaForm, subAreaMatched, subAreaRequery, withoutNumbers, type GeocodeResult } from "./geocode";
+import { branchUnmatched, addressNumbers, geocodeCandidates, geocoderAlive, isApproximate, kyotoChoices, kyotoStreet, kyotoTown, matchedNumbers, numbersAgree, partialMatch, pastedAddress, placeSuffix, spokenNumbers, senDigits, streetSide, subAreaDropped, subAreaForm, subAreaMatched, subAreaRequery, withoutNumbers, type GeocodeResult } from "./geocode";
 
 describe("話し言葉の番号の「の」（spokenNumbers。MF-13）", () => {
   it("数字にはさまれた「の」を「-」にする（「1の19の11」を町名「1の」と地番 19-11 と読まない）", () => {
@@ -371,5 +371,71 @@ describe("placeSuffix（地番の筆を出さないときに住所の後ろに�
     expect(placeSuffix(r("東京都渋谷区神南一丁目１９番１１号", { picked: true, addressKept: true }))).toBe("（位置は地図で選んだ地点）");
     // 選んだ地点の筆が付いていても同じ（筆は「地図で選んだ地点の筆」として別の行に書く）
     expect(placeSuffix(r("東京都渋谷区神南一丁目１９番１１号", { picked: true, addressKept: true, parcel: {} }))).toBe("（位置は地図で選んだ地点）");
+  });
+});
+
+// 同じ字の住所検索を二度聞かない（入力途中の候補で聞いた字を、「検索」を押したときに使う。PERF-10）
+describe("住所検索の答えを分け合う", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const item = (title: string) => ({ geometry: { coordinates: [139.7, 35.66] }, properties: { title } });
+  /** 住所検索の偽物。答えは table（字 → 住所の一覧）、then で答える時を遅らせられる */
+  function stub(table: Record<string, string[]>, gate?: Promise<void>) {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const q = decodeURIComponent(url.split("AddressSearch?q=")[1] ?? "");
+        asked.push(q);
+        if (gate) await gate;
+        return { ok: true, status: 200, json: async () => (table[q] ?? []).map(item) };
+      }),
+    );
+    return asked;
+  }
+  it("同じ字は 1 回だけ聞き、同じ答えを返す（読んでいる途中でも待って使う）", async () => {
+    const asked = stub({ "渋谷区神南1-19-11": ["東京都渋谷区神南一丁目１９番１１号"] });
+    const [a, b] = await Promise.all([geocodeCandidates("渋谷区神南1-19-11"), geocodeCandidates("渋谷区神南1-19-11")]);
+    const c = await geocodeCandidates("渋谷区神南1-19-11");
+    expect(a).toEqual([{ lat: 35.66, lng: 139.7, matchedAddress: "東京都渋谷区神南一丁目１９番１１号" }]);
+    expect(b).toEqual(a);
+    expect(c).toEqual(a);
+    expect(asked).toEqual(["渋谷区神南1-19-11"]);
+  });
+  it("0 件は覚えない（障害で 0 件を返すことがある）。失敗も覚えない", async () => {
+    const asked = stub({});
+    expect(await geocodeCandidates("川越市元町1-3-1")).toEqual([]);
+    expect(await geocodeCandidates("川越市元町1-3-1")).toEqual([]);
+    expect(asked).toEqual(["川越市元町1-3-1", "川越市元町1-3-1"]);
+    let n = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        n++;
+        // 読み直しの 1 回も失敗（2 回とも 503）
+        if (n <= 2) return { ok: false, status: 503, json: async () => null };
+        return { ok: true, status: 200, json: async () => [item("埼玉県川越市元町一丁目３番")] };
+      }),
+    );
+    await expect(geocodeCandidates("川越市元町1-3-1")).rejects.toThrow();
+    expect(await geocodeCandidates("川越市元町1-3-1")).toHaveLength(1);
+  });
+  it("止めた人だけが先に抜け、同じ字を待つほかの人には答えが届く", async () => {
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    const asked = stub({ "渋谷区神南1-19-11": ["東京都渋谷区神南一丁目１９番１１号"] }, gate);
+    const ac = new AbortController();
+    const stopped = geocodeCandidates("渋谷区神南1-19-11", { signal: ac.signal });
+    const other = geocodeCandidates("渋谷区神南1-19-11");
+    ac.abort();
+    await expect(stopped).rejects.toBeDefined();
+    open();
+    expect(await other).toHaveLength(1);
+    expect(asked).toHaveLength(1);
+  });
+  it("住所検索が動いているかの確かめは、覚えた答えを使わず、いま聞く", async () => {
+    const asked = stub({ 東京都千代田区: ["東京都千代田区"] });
+    expect(await geocoderAlive()).toBe(true);
+    expect(await geocoderAlive()).toBe(true);
+    expect(asked).toEqual(["東京都千代田区", "東京都千代田区"]);
   });
 });

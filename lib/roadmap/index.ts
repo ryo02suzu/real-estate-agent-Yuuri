@@ -205,6 +205,18 @@ export async function lookup(
   // 京都市の同じ区の同じ名前の町（中京区の「下丸屋町」は2つ）：国土地理院はどちらも1つの点に当てるので、その点が通り名から決めた町から
   // 離れていれば（250m より遠い）、その町の位置から探す
   if (kyoto && sameNameMatched(geo.matchedAddress, kyoto.base) && distKm(geo, kyoto) > 0.25) geo = { ...geo, lat: kyoto.lat, lng: kyoto.lng };
+  // 住居表示（「1番」「1番1号」）まで一致した住所は、ふつうは地番ではないので探さない。町・大字まで、または「354番地」までの一致なら、
+  // 地番の筆を探して位置（枝番まで）と筆の形を出す。ただし入力が登記の書き方（「14番1」「150番地」。号が無い）か、
+  // 住居表示が街区（「22番」）までしか合わず枝番が残るときは、地番の筆を先に探す（見つからなければ住居表示の地点のまま）
+  const jukyo = isJukyo(geo.matchedAddress);
+  const asRegistry = !!chiban && jukyo && (registryStyle(address) || (!/号$/.test(geo.matchedAddress.normalize("NFKC")) && chiban.chiban.includes("-")));
+  const lotSearch = !!chiban && (chiban.explicit || !jukyo || asRegistry);
+  // 筆を探す住所なら、地番の索引（市区町村ごと。数 KB〜数十 KB）を、逆ジオコーダの答えを待たずに読み始める（住所の名前から分かる
+  // 市区町村。逆ジオコーダの市区町村が違えば、下でそちらを読む。読んだ索引は覚えるので、同じなら二度読まない。PERF-10）
+  if (lotSearch && loadIndex === loadParcelIndex) {
+    const guess = muniFromAddress(geo.matchedAddress)?.muniCd;
+    if (guess) void loadParcelIndex(guess);
+  }
   const rev = await reverseOrAddress(geo.lat, geo.lng, geo.matchedAddress, signal);
   const municipality = rev && findMunicipality(rev.muniCd);
   if (!rev || !municipality) {
@@ -232,13 +244,8 @@ export async function lookup(
     return choices.length ? { status: "choose", candidates: choices, near: true, miss: said.miss, ...at } : { status: "not_found", miss: said.miss, ...at };
   }
   let parcelMiss: Extract<LookupResult, { status: "ok" }>["parcelMiss"];
-  // 住居表示（「1番」「1番1号」）まで一致した住所は、ふつうは地番ではないので探さない。町・大字まで、または「354番地」までの一致なら、
-  // 地番の筆を探して位置（枝番まで）と筆の形を出す。ただし入力が登記の書き方（「14番1」「150番地」。号が無い）か、
-  // 住居表示が街区（「22番」）までしか合わず枝番が残るときは、地番の筆を先に探す（見つからなければ住居表示の地点のまま）
-  const jukyo = isJukyo(geo.matchedAddress);
-  const asRegistry = !!chiban && jukyo && (registryStyle(address) || (!/号$/.test(geo.matchedAddress.normalize("NFKC")) && chiban.chiban.includes("-")));
   let lotPending: { chiban: string; key: string } | undefined;
-  if (chiban && (chiban.explicit || !jukyo || asRegistry)) {
+  if (chiban && lotSearch) {
     // 筆を探す（見つかったら筆の結果。見つからなければ、住所の地点の結果に添える案内）
     const findLot = async (): Promise<{ found?: Extract<LookupResult, { status: "ok" }>; miss?: typeof parcelMiss; status: "found" | "not_found" | "no_map" | "error" }> => {
       let miss: typeof parcelMiss;

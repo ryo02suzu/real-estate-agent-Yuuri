@@ -35,9 +35,9 @@ async function answered<T>(read: Promise<T>, unavailable: () => GeocoderUnavaila
   }
 }
 
-/** 住所検索が動いているか（必ず見つかる「東京都千代田区」で確かめる） */
+/** 住所検索が動いているか（必ず見つかる「東京都千代田区」で確かめる。覚えた答えは使わず、いま聞く） */
 export async function geocoderAlive({ signal }: { signal?: AbortSignal } = {}): Promise<boolean> {
-  return (await geocodeCandidates("東京都千代田区", { signal })).length > 0;
+  return (await geocodeCandidates("東京都千代田区", { signal, fresh: true })).length > 0;
 }
 
 export async function geocode(address: string): Promise<GeocodeResult | null> {
@@ -52,11 +52,57 @@ const PREF = /^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)/;
  */
 const GEO = (signal?: AbortSignal) => ({ source: SOURCE.gsi, timeoutMs: 10_000, retries: 1, offline: "fail" as const, signal });
 
-/** 候補をすべて返す（同じ住所は1つにまとめ、対応エリア（関東・中部）を先に並べる） */
-export async function geocodeCandidates(address: string, { signal }: { signal?: AbortSignal } = {}): Promise<GeocodeResult[]> {
+type AddressItem = { geometry: { coordinates: [number, number] }; properties: { title: string } };
+
+/**
+ * 同じ字の住所検索の答え（入力途中の候補で聞いた字を、「検索」を押したときにもう一度聞かない。読んでいる途中なら、その答えを待つ。
+ * PERF-10）。ページを開いている間の 2 分・最近の 20 件だけ（端末には残さない）。0 件・失敗は覚えない（障害で 0 件を返すことがあり、
+ * 聞き直せば直ることがある）
+ */
+const answers = new Map<string, { at: number; items: Promise<AddressItem[]> }>();
+const ANSWER_MS = 120_000;
+/** 答えを読んだ fetch（替わったら、前の答えは使わない。試験で答えを替えたとき） */
+let answersBy: typeof fetch | undefined;
+
+function sharedAnswer(url: string): Promise<AddressItem[]> {
+  if (answersBy !== globalThis.fetch) {
+    answers.clear();
+    answersBy = globalThis.fetch;
+  }
+  const now = Date.now();
+  const hit = answers.get(url);
+  if (hit && now - hit.at < ANSWER_MS) return hit.items;
+  // 分け合うので、一人が止めても読み続ける（止めた人は下の stopWith で先に抜ける。答えは約 1KB）
+  const items = answered(netJson<AddressItem[]>(url, GEO()), () => new GeocoderUnavailable("住所検索が失敗を返しました")).then((x) => x ?? []);
+  answers.set(url, { at: now, items });
+  if (answers.size > 20) answers.delete(answers.keys().next().value!);
+  const forget = () => {
+    if (answers.get(url)?.items === items) answers.delete(url);
+  };
+  items.then((list) => !list.length && forget(), forget);
+  return items;
+}
+
+/** 止める合図が来たら、答えを待たずに抜ける（読み込みそのものは、ほかの人のために続ける） */
+function stopWith<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return p;
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    p.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+}
+
+/**
+ * 候補をすべて返す（同じ住所は1つにまとめ、対応エリア（関東・中部）を先に並べる）。
+ * 同じ字を少し前に聞いていれば、その答えを使う（fresh のときは使わず、いま聞く）
+ */
+export async function geocodeCandidates(address: string, { signal, fresh = false }: { signal?: AbortSignal; fresh?: boolean } = {}): Promise<GeocodeResult[]> {
   const url = `https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(address)}`;
-  const items =
-    (await answered(netJson<Array<{ geometry: { coordinates: [number, number] }; properties: { title: string } }>>(url, GEO(signal)), () => new GeocoderUnavailable("住所検索が失敗を返しました"))) ?? [];
+  const items = fresh
+    ? ((await answered(netJson<AddressItem[]>(url, GEO(signal)), () => new GeocoderUnavailable("住所検索が失敗を返しました"))) ?? [])
+    : await stopWith(sharedAnswer(url), signal);
   const seen = new Set<string>();
   const list = items
     .map((it) => ({ lat: it.geometry.coordinates[1], lng: it.geometry.coordinates[0], matchedAddress: it.properties.title }))
