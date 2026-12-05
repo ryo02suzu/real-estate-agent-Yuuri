@@ -319,8 +319,9 @@ export function Rail({ open, onOpen, favorites, compare, docsReady, props }: { o
     <nav className="desk-rail glass" aria-label="画面の切り替え">
       <Tab label="検索（ホーム）" icon={<Search {...s} />} onClick={() => onOpen("home")} />
       {props.length > 0 && <div className="sep" aria-hidden />}
+      {/* 名前は見えている字（番地・町名）から始め、括弧の中に住所の全部（声で「1-19-11」と言って押せるよう。A11Y-11） */}
       {props.map((p) => (
-        <button key={p.key} type="button" className="prop" onClick={p.onClick} aria-current={p.current ? "true" : undefined} aria-label={`${p.current ? "いまの物件" : "最近調べた物件"}：${p.full ?? `${p.title} ${p.sub}`}`} title={p.full ?? `${p.title} ${p.sub}`}>
+        <button key={p.key} type="button" className="prop" onClick={p.onClick} aria-current={p.current ? "true" : undefined} aria-label={`${p.title} ${p.sub}（${p.current ? "いまの物件" : "最近調べた物件"}${p.full ? `：${p.full}` : ""}）`} title={p.full ?? `${p.title} ${p.sub}`}>
           <b>{p.title}</b>
           <span>{p.sub}</span>
         </button>

@@ -704,18 +704,12 @@ function PageTile({ Icon, en, ja, n, sub, on, onClick }: { Icon: LucideIcon | ty
     <button
       onClick={onClick}
       aria-current={on ? "page" : undefined}
-      aria-label={`${ja}${n !== undefined ? ` ${n}件` : ""}${on ? "（表示中）" : ""}`}
       className="press-soft relative flex h-[108px] min-w-0 flex-col rounded-[18px] px-[12px] pb-[11px] pt-[12px] text-left"
       style={on ? TILE_ON : TILE}
     >
+      {/* 名前は見えている字から（声で「お気に入り」と言って押せるよう。英字の小見出しと数え上がる途中の数は読まない。A11Y-11） */}
       <Icon size={18} strokeWidth={1.8} absoluteStrokeWidth color={SKY_BLUE} style={ICON_GLOW} />
-      {on && (
-        <span className="absolute right-[9px] top-[11px] flex items-center gap-[4px] leading-none" style={{ fontSize: 10, color: "rgba(255,255,255,0.86)" }}>
-          <span className="size-[5px] rounded-full bg-[#5aaeff]" style={{ boxShadow: "0 0 6px rgba(90,174,255,0.9)" }} />
-          表示中
-        </span>
-      )}
-      <span className="mt-auto block whitespace-nowrap leading-none" style={{ fontFamily: LATIN, fontSize: 8.5, fontWeight: 500, letterSpacing: "0.24em", color: "rgba(255,255,255,0.7)" }}>
+      <span aria-hidden className="mt-auto block whitespace-nowrap leading-none" style={{ fontFamily: LATIN, fontSize: 8.5, fontWeight: 500, letterSpacing: "0.24em", color: "rgba(255,255,255,0.7)" }}>
         {en}
       </span>
       <span className="mt-[5px] block whitespace-nowrap font-bold leading-none" style={{ fontSize: 15, letterSpacing: "0.04em", color: INK }}>
@@ -724,7 +718,10 @@ function PageTile({ Icon, en, ja, n, sub, on, onClick }: { Icon: LucideIcon | ty
       <span className="mt-[7px] flex h-[21px] items-baseline leading-none">
         {n !== undefined ? (
           <>
-            <span style={{ fontFamily: LATIN, fontSize: 20, fontVariantNumeric: "tabular-nums", letterSpacing: "0.02em" }}>{shown.toLocaleString("ja-JP")}</span>
+            <span aria-hidden style={{ fontFamily: LATIN, fontSize: 20, fontVariantNumeric: "tabular-nums", letterSpacing: "0.02em" }}>
+              {shown.toLocaleString("ja-JP")}
+            </span>
+            <span className="sr-only"> {n.toLocaleString("ja-JP")}</span>
             <span className="ml-[2px]" style={{ fontSize: 11, color: SUBTLE }}>
               件
             </span>
@@ -735,6 +732,13 @@ function PageTile({ Icon, en, ja, n, sub, on, onClick }: { Icon: LucideIcon | ty
           </span>
         )}
       </span>
+      {/* 「表示中」の札（右上に重ねる。読み上げでは名前のあとに） */}
+      {on && (
+        <span className="absolute right-[9px] top-[11px] flex items-center gap-[4px] leading-none" style={{ fontSize: 10, color: "rgba(255,255,255,0.86)" }}>
+          <span className="size-[5px] rounded-full bg-[#5aaeff]" style={{ boxShadow: "0 0 6px rgba(90,174,255,0.9)" }} />
+          <span className="sr-only">（</span>表示中<span className="sr-only">）</span>
+        </span>
+      )}
     </button>
   );
 }
@@ -742,10 +746,11 @@ function PageTile({ Icon, en, ja, n, sub, on, onClick }: { Icon: LucideIcon | ty
 /** 章の見出し（控えめな白の字と、右へ伸びる細い線） */
 function Head({ title }: { title: string }) {
   return (
-    <h3 className="mx-[21px] mb-[10px] mt-[28px] flex items-center gap-[10px] font-semibold leading-none" style={{ fontSize: 12.5, letterSpacing: 1.4, color: "rgba(255,255,255,0.62)" }}>
+    // 見出しの段は h2（メニューの中の大きな見出しの下。前は h3 で段が飛んでいた。見た目は同じ。A11Y-11）
+    <h2 className="mx-[21px] mb-[10px] mt-[28px] flex items-center gap-[10px] font-semibold leading-none" style={{ fontSize: 12.5, letterSpacing: 1.4, color: "rgba(255,255,255,0.62)" }}>
       {title}
       <span aria-hidden className="h-px flex-1" style={{ background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0))" }} />
-    </h3>
+    </h2>
   );
 }
 

@@ -551,7 +551,8 @@ export function DeskProperty(props: Props) {
           </div>
           <PlaceNoteList notes={notes} />
         </div>
-        <button ref={statusRef} type="button" className="desk-status" onClick={() => setOverlay("triage")} aria-label={statusLabel}>
+        {/* 名前は見えている字から（声で「調査の進み具合」と言って押せるよう。前は aria-label で字と違っていた。A11Y-11） */}
+        <button ref={statusRef} type="button" className="desk-status" onClick={() => setOverlay("triage")}>
           <Ring done={doneN} total={data.triage.actions.length} />
           <span className="block min-w-0">
             <span className="block text-[13px]">
@@ -563,11 +564,15 @@ export function DeskProperty(props: Props) {
               {data.triage.pending.length > 0 && <span className="hint ml-2">{offline ? OFFLINE_WAIT : `読み込み中：${itemList(data.triage.pending.slice(0, 2))}`}</span>}
             </span>
             <span className="chips">
-              <span className={`chip ${warns ? "warn" : unread ? "" : "ok"}`}>要注意 {!warns && unread ? "—" : warns}</span>
+              <span className={`chip ${warns ? "warn" : unread ? "" : "ok"}`}>
+                要注意 {!warns && unread ? "—" : warns}
+                {!warns && unread && <span className="sr-only">（未確定）</span>}
+              </span>
               <span className={`chip ${checks ? "gold" : unread ? "" : "ok"}`}>要確認 {checks}</span>
               {failedN > 0 && <span className="chip warn">読み込めず {failedN}</span>}
               <span className="chip info">次にやること {left}</span>
             </span>
+            <span className="sr-only">。押すと要注意点と次にやることを開く</span>
           </span>
         </button>
         <div className="desk-pin" ref={pinRef} data-on={pinned ? "1" : undefined}>
@@ -581,7 +586,6 @@ export function DeskProperty(props: Props) {
                     type="button"
                     className="tab"
                     aria-current={cur ? "true" : undefined}
-                    aria-label={cur ? `${s.name}（開いている項目）の先頭へ` : `${s.name}を開く`}
                     title={s.name}
                     onClick={() => {
                       setNotesOpen(false);
@@ -591,7 +595,15 @@ export function DeskProperty(props: Props) {
                     <span className="ico" aria-hidden>
                       {s.ico}
                     </span>
-                    {cur && <span className="name">{s.name}</span>}
+                    {/* 名前は見えている字から（開いている項目は名前が見える。ほかはアイコンだけなので、読み上げの字だけ。A11Y-11） */}
+                    {cur ? (
+                      <>
+                        <span className="name">{s.name}</span>
+                        <span className="sr-only">（開いている項目）の先頭へ</span>
+                      </>
+                    ) : (
+                      <span className="sr-only">{s.name}を開く</span>
+                    )}
                   </button>
                 );
               })}

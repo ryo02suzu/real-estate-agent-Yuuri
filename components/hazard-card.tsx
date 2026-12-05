@@ -341,32 +341,35 @@ export function HazardDetail({ state, city, onShowMap, onMapOpen }: { state: Ext
           // シートで画面に入りきらなければ、行の間 → 文字 → 行の高さの順に詰める（components/sheet.tsx の useDense）
           <div key={r.kind} className="flex items-start gap-3 py-2 dense:py-1.5 denser:py-1 densest:py-[3px]">
             <dt className="w-[6.6em] shrink-0 text-[12.5px] leading-[1.6] text-muted denser:text-[12px] densest:leading-[1.4]">{r.name}</dt>
-            <dd className="min-w-0 flex-1">
-              <span
-                className={`flex items-start gap-1.5 text-[14.5px] font-semibold leading-[1.5] denser:text-[13.5px] densest:leading-[1.35] ${r.warn ? "text-[#8a4f3a]" : "text-ink"}`}
-              >
-                {r.color && <span className="mt-[6px] h-2.5 w-2.5 shrink-0 rounded-sm border border-black/10 densest:mt-[5px]" style={{ background: r.color }} />}
-                {r.warn && !r.color && <AlertIcon className="mt-[3px] h-4 w-4 shrink-0 densest:mt-[2px]" />}
-                <span>{r.value}</span>
-              </span>
-              {/* 読めなかった種類は、わけ（失敗の種類。lib/app/load-words.ts）を添える */}
-              {(r.failed ? failCauseOf(state.report[r.kind as HazardKind]) : r.sub) && (
-                <span className="mt-0.5 block text-[11.5px] leading-[1.55] text-muted dense:mt-0 denser:text-[11px] densest:leading-[1.35]">{r.failed ? failCauseOf(state.report[r.kind as HazardKind]) : r.sub}</span>
+            {/* ボタン（読み直す・地図）も <dd> の中に（<dl> の中は dt・dd だけの決まり。並びと幅は前と同じ。A11Y-11） */}
+            <dd className="flex min-w-0 flex-1 items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <span
+                  className={`flex items-start gap-1.5 text-[14.5px] font-semibold leading-[1.5] denser:text-[13.5px] densest:leading-[1.35] ${r.warn ? "text-[#8a4f3a]" : "text-ink"}`}
+                >
+                  {r.color && <span className="mt-[6px] h-2.5 w-2.5 shrink-0 rounded-sm border border-black/10 densest:mt-[5px]" style={{ background: r.color }} />}
+                  {r.warn && !r.color && <AlertIcon className="mt-[3px] h-4 w-4 shrink-0 densest:mt-[2px]" />}
+                  <span>{r.value}</span>
+                </span>
+                {/* 読めなかった種類は、わけ（失敗の種類。lib/app/load-words.ts）を添える */}
+                {(r.failed ? failCauseOf(state.report[r.kind as HazardKind]) : r.sub) && (
+                  <span className="mt-0.5 block text-[11.5px] leading-[1.55] text-muted dense:mt-0 denser:text-[11px] densest:leading-[1.35]">{r.failed ? failCauseOf(state.report[r.kind as HazardKind]) : r.sub}</span>
+                )}
+              </div>
+              {/* 読めなかった種類は、その場で読み直せる（読み直すのは読めなかった種類だけ） */}
+              {r.failed && <RetryButton source="hazard" what={r.name} className="densest:py-0.5" />}
+              {onShowMap && r.kind !== "elevation" && !r.failed && (
+                <button
+                  onClick={() => onShowMap(r.kind as HazardKind)}
+                  aria-label={`${r.name}を地図に重ねる`}
+                  title="地図に重ねる"
+                  className="flex shrink-0 items-center gap-1 rounded-full border border-line px-2 py-1 text-[11.5px] text-brand lg:hover:bg-mint densest:py-0.5"
+                >
+                  <MapIcon className="h-3 w-3" />
+                  地図
+                </button>
               )}
             </dd>
-            {/* 読めなかった種類は、その場で読み直せる（読み直すのは読めなかった種類だけ） */}
-            {r.failed && <RetryButton source="hazard" what={r.name} className="densest:py-0.5" />}
-            {onShowMap && r.kind !== "elevation" && !r.failed && (
-              <button
-                onClick={() => onShowMap(r.kind as HazardKind)}
-                aria-label={`${r.name}を地図に重ねる`}
-                title="地図に重ねる"
-                className="flex shrink-0 items-center gap-1 rounded-full border border-line px-2 py-1 text-[11.5px] text-brand lg:hover:bg-mint densest:py-0.5"
-              >
-                <MapIcon className="h-3 w-3" />
-                地図
-              </button>
-            )}
           </div>
         ))}
       </dl>

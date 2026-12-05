@@ -231,18 +231,49 @@ export function FixNote({ from, to, onSwitch, literal = false }: { from: string;
 }
 
 /** 6つのタブの切り替え（すりガラスの上を白い札が滑る。お気に入りの並べ方と同じ形） */
+/** タブのボタンの id と、中身（tabpanel）の id。中身は 1 つで、選んだタブの中身に替わる（A11Y-10） */
+export const tabId = (k: TabKey): string => `tab-${k}`;
+export const TAB_PANEL_ID = "tab-panel";
+
+/** 矢印・Home・End で移るタブ（端は止まる。ほかのキーは undefined） */
+export function tabByKey(tab: TabKey, key: string): TabKey | undefined {
+  const i = Math.max(
+    0,
+    TABS.findIndex((t) => t.key === tab),
+  );
+  const j = key === "ArrowRight" ? Math.min(TABS.length - 1, i + 1) : key === "ArrowLeft" ? Math.max(0, i - 1) : key === "Home" ? 0 : key === "End" ? TABS.length - 1 : -1;
+  return j < 0 || j === i ? undefined : TABS[j].key;
+}
+
+/**
+ * 物件の6つのタブ。キーボードでは、選んでいるタブだけが Tab で止まり、←→・Home・End で移って選ぶ（タブの決まりどおり。
+ * 前は 6 つ全部が Tab で止まり、矢印では動かなかった。A11Y-10）
+ */
 export function TabSegments({ tab, onTab }: { tab: TabKey; onTab: (t: TabKey) => void }) {
   const idx = Math.max(
     0,
     TABS.findIndex((t) => t.key === tab),
   );
   return (
-    <div role="tablist" aria-label="物件の情報" className="relative mx-[14px] flex rounded-full p-[3px]" style={{ minHeight: 52, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)" }}>
+    <div
+      role="tablist"
+      aria-label="物件の情報"
+      className="relative mx-[14px] flex rounded-full p-[3px]"
+      style={{ minHeight: 52, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)" }}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        const next = tabByKey(tab, e.key);
+        if (!next) return;
+        e.preventDefault();
+        onTab(next);
+        document.getElementById(tabId(next))?.focus();
+      }}
+    >
       <span aria-hidden className="pv-thumb absolute rounded-full" style={{ top: 3, bottom: 3, left: 3, width: `calc((100% - 6px) / ${TABS.length})`, transform: `translateX(${idx * 100}%)` }} />
       {TABS.map((t) => {
         const on = t.key === tab;
         return (
-          <button key={t.key} role="tab" aria-selected={on} aria-label={t.long} onClick={() => onTab(t.key)} className="relative z-[1] min-w-0 flex-1 break-words whitespace-normal rounded-full px-[3px] py-[8px] font-semibold leading-[1.3] transition-colors duration-300" style={{ minHeight: `calc(${HIT} + 2px)`, fontSize: 12.5, color: on ? "#1b3f73" : "rgba(255,255,255,0.86)" }}>
+          <button key={t.key} id={tabId(t.key)} role="tab" aria-selected={on} aria-controls={TAB_PANEL_ID} tabIndex={on ? 0 : -1} aria-label={t.long} onClick={() => onTab(t.key)} className="relative z-[1] min-w-0 flex-1 break-words whitespace-normal rounded-full px-[3px] py-[8px] font-semibold leading-[1.3] transition-colors duration-300" style={{ minHeight: `calc(${HIT} + 2px)`, fontSize: 12.5, color: on ? "#1b3f73" : "rgba(255,255,255,0.86)" }}>
             {t.label}
           </button>
         );

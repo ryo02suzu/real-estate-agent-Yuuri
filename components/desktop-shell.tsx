@@ -443,6 +443,17 @@ export function DesktopShell({
   const showInfo = ok ? info : null;
   const propKey = ok && shown ? `${shown.query}|${ok.lat},${ok.lng}` : "";
   const curNumber = favItem ? placeNumber(favItem) : undefined;
+  // タブの名前（読み上げの最初・タブの一覧・ブラウザの履歴に出る）：物件を出している間は「〈住所〉｜MICHILU」（URL の #q= と同じ中身）。
+  // ほかは元の名前（app/layout.tsx。ホーム画面に追加したときの名前は apple-mobile-web-app-title の「MICHILU」のまま。A11Y-11）
+  const docTitle = favItem ? `${placeLine(favItem)}｜MICHILU` : null;
+  useEffect(() => {
+    if (!docTitle) return;
+    const before = document.title;
+    document.title = docTitle;
+    return () => {
+      document.title = before;
+    };
+  }, [docTitle]);
 
   const deskStyle = {
     "--desk-left": `${frame.left}px`,

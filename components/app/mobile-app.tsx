@@ -193,6 +193,8 @@ import {
   tabOf,
   TABS,
   TabSegments,
+  TAB_PANEL_ID,
+  tabId,
   type TabKey,
 } from "./result-head";
 import { GPill, PILL_HIT } from "./g-ui";
@@ -2913,6 +2915,9 @@ function PropertyView({
         />
         <div
           key={tab}
+          role="tabpanel"
+          id={TAB_PANEL_ID}
+          aria-labelledby={tabId(tab)}
           className="pv-pane px-[14px] pt-[10px]"
           style={{ paddingBottom: BAR_PAD + 18 }}
         >
