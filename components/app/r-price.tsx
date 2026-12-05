@@ -9,7 +9,7 @@ import { Map as MapIcon } from "lucide-react";
 import { useState } from "react";
 import { parcelAreaM2 } from "@/lib/app/area";
 import { refLandPoint, usageForZone } from "@/lib/app/ratio-hint";
-import { asOfText, changeText, distanceText, kindText, priceNum, tsuboText, type LandPriceHit } from "@/lib/roadmap/land-price";
+import { approxYen, asOfText, changeText, distanceText, kindText, priceNum, tsuboText, type LandPriceHit } from "@/lib/roadmap/land-price";
 import { G, GBadge, GNote, GPill, GStat, NUM, PILL_HIT, TILE, TILE_GOLD } from "./g-ui";
 import { DealsSection, priceStat } from "./r-deals";
 import type { TabProps } from "./types";
@@ -17,11 +17,15 @@ import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
 import { failText } from "@/lib/app/load-words";
 
-/** 「3.02億円」「12.4億円」「8,500万円」 */
+/**
+ * 「地価×地図の面積」の数（計算で出した値なので、前に「約」を付けて上から3けた以上）：「3.02億円」「12.4億円」「8,500万円」「56.8万円」「9,880円」
+ * （前は 1億未満を整数の万に丸め、100万未満が2けた、1万未満が「0万円」になっていた。確かめ直し 7）
+ */
 export function okuText(v: number): string {
   if (v >= 1e9) return `${(Math.round(v / 1e7) / 10).toFixed(1)}億円`;
-  if (v >= 1e8) return `${(Math.round(v / 1e6) / 100).toFixed(2)}億円`;
-  return `${Math.round(v / 1e4).toLocaleString("ja-JP")}万円`;
+  // 上から3けたで 1億になる数（99,960,000 など）も億で（「10,000万円」にしない）
+  if (approxYen(v) >= 1e8) return `${(Math.round(v / 1e6) / 100).toFixed(2)}億円`;
+  return `${priceNum(v, true)}円`;
 }
 
 export function PriceTab(props: TabProps) {
