@@ -180,6 +180,10 @@ export function RoadTab({ result, data, open, front, pick, pid, records, record 
         )}
         {/* 市町村の道路種別の図がネットでどこまで見られるか */}
         <div className="mt-[12px] flex gap-[6px]" aria-label={COVER[m.coverage] ?? COVER.none}>
+          {/* 4 つの札が何の段階かを先に言う（光っている札が、この市区町村の公開の状況） */}
+          <span className="shrink-0 self-center leading-none" style={{ fontSize: 11, color: G.faint }}>
+            公開の状況
+          </span>
           {COVER_STEPS.map((c) => {
             const on = c.key === (m.coverage ?? "none");
             return (

@@ -98,7 +98,7 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
         const r = data.roads.roads[0];
         return `${r.direction}側 ${roadShort(r.label)}${r.width ? `・幅員 ${r.width}` : ""}`;
       }
-      return `${m.name}・${COVERAGE[m.coverage].short}`;
+      return `${m.name}・${COVERAGE[m.coverage].head}`;
     }
     case "law": {
       if (data.zoning.status !== "ok") return data.zoning.status === "loading" ? WAIT : "読み込めず";

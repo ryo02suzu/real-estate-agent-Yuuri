@@ -1,7 +1,7 @@
 "use client";
 
 // PC の「書類・出力」（真ん中に広く重ねて開く）。左で書類を選び、右で中身を見てコピー・印刷する。中身はスマホと同じ lib の決まり
-// （重説の下書き lib/draft.ts・調査レポート lib/app/report.ts・照会文 lib/app/inquiry-letter.ts と inquiry-template.ts・
+// （重説の下書き lib/draft.ts・結果の文面 lib/app/report.ts・照会文 lib/app/inquiry-letter.ts と inquiry-template.ts・
 // 謄本・公図用の地番 lib/app/parcel-doc.ts・案内図 components/guide-map.tsx・調査メモ components/print-sheet.tsx）。
 // 照会を送る（メール・FAX・電話のアプリを開く。自動では送らない）・ひな形を作る・直すは、スマホと同じ画面（components/app/doc-sheets.tsx・
 // template-editor.tsx）を重ねて開く。案内図は地理院の地図なので、開いている間は Google の 3D を隠す（呼ぶ側）
@@ -60,7 +60,7 @@ export type DocKind = "draft" | "report" | "inquiry" | "parcels" | "guide" | "me
 
 const KINDS: { key: DocKind; name: string; sub: string }[] = [
   { key: "draft", name: "物件概要書・重説の下書き", sub: "Excel で保存（編集できる）・欄ごとにコピー" },
-  { key: "report", name: "調査レポート", sub: "結果の文面（メール・チャットに貼る）" },
+  { key: "report", name: "結果の文面", sub: "メール・チャットに貼る" },
   { key: "inquiry", name: "役所への照会文", sub: "印刷・メール・FAX で送る" },
   { key: "parcels", name: "謄本・公図用の地番", sub: "物件の筆と隣地の一覧" },
   { key: "guide", name: "案内図（A4）", sub: "詳細図と広域図を印刷" },

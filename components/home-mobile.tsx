@@ -57,7 +57,7 @@ const FEATURES: { title: string; body: string; Icon: typeof MapIcon }[] = [
   { title: "ハザード", body: "洪水・土砂・高潮・津波の想定区域", Icon: HazardIcon },
   { title: "地番・筆", body: "謄本を取る地番と隣地の一覧", Icon: ParcelIcon },
   { title: "周辺環境", body: "駅・学校・施設までの徒歩の目安", Icon: TrainIcon },
-  { title: "相場・地価", body: "近くの公示地価と路線価", Icon: LandPriceIcon },
+  { title: "相場・地価", body: "近くの地価公示と路線価", Icon: LandPriceIcon },
 ];
 
 export function HomeMobile({ input, setInput, onSearch, loading, error, history, onPickHistory, onShowHistory, onMap, onMenu, onFavorites, onAccount, onHelp, onCities, areaText }: Props) {

@@ -20,9 +20,10 @@ export function suggestLevel(input: string, matchedAddress: string): SuggestLeve
 }
 
 export function suggestLabel(level: SuggestLevel, matchedAddress: string): string {
-  if (level === "town") return "町まで（町の代表点）";
-  if (level === "block") return /番地$/.test(matchedAddress.normalize("NFKC")) ? "番地まで（代表点）" : "番まで（街区の代表点）";
-  return /号$/.test(matchedAddress.normalize("NFKC")) ? "号まで" : "番地まで";
+  // 何まで一致したかと、出す地点（物件の画面の「（町の中心）」「（街区の代表点）」と同じ言葉。lib/roadmap/geocode.ts の placeSuffix）
+  if (level === "town") return "町まで一致（町の中心）";
+  if (level === "block") return /番地$/.test(matchedAddress.normalize("NFKC")) ? "番地まで一致（番地の代表点）" : "番まで一致（街区の代表点）";
+  return /号$/.test(matchedAddress.normalize("NFKC")) ? "号まで一致" : "番地まで一致";
 }
 
 /**

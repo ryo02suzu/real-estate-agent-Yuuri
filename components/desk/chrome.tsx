@@ -299,7 +299,7 @@ export function Rail({ open, onOpen, favorites, compare, docsReady, props }: { o
       <Tab label="並べて比較" icon={<Columns2 {...s} />} onClick={() => onOpen("compare")} current={open === "compare"} badge={compare} />
       <div className="spacer" />
       <Tab label="使い方" icon={<CircleHelp {...s} />} onClick={() => onOpen("guide")} current={open === "guide"} />
-      <Tab label="表示（見た目・動き・時間帯）" icon={<SlidersHorizontal {...s} />} onClick={() => onOpen("settings")} current={open === "settings"} />
+      <Tab label="設定（見た目・動き・時間帯）" icon={<SlidersHorizontal {...s} />} onClick={() => onOpen("settings")} current={open === "settings"} />
     </nav>
   );
 }

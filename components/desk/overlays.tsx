@@ -313,7 +313,7 @@ export function GuideOverlay({ onClose, mac }: { onClose: () => void; mac: boole
         <div className="desk-step">
           <div className="no">3</div>
           <b>書類にする</b>
-          「書類を作る」で重説の下書き・調査レポート・照会文（送る・ひな形）・謄本用の地番・案内図・調査メモができます。お気に入りと比較で、何件も同時に進められます。
+          「書類を作る」で重説の下書き・結果の文面・照会文（送る・ひな形）・謄本用の地番・案内図・調査メモができます。お気に入りと比較で、何件も同時に進められます。
         </div>
       </div>
       <h3 className="desk-subhead mt-5">キーボード</h3>

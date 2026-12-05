@@ -24,7 +24,7 @@ import { CoinStack } from "./icons";
 import { NeighborPlanSkeleton, NeighborPlanView } from "./neighbor-plan";
 import { PropertyMap } from "./property-map";
 import { displayAddress, pendingText } from "./r-ui";
-import { priceNum, tsuboText } from "@/lib/roadmap/land-price";
+import { kindText, priceNum, tsuboText } from "@/lib/roadmap/land-price";
 import { Expand, ResearchCard } from "./research";
 import { metersText } from "./shared";
 import { RetryButton } from "../retry-button";
@@ -132,7 +132,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             action={parcels.status === "error" && <RetryButton source="parcels" what="地番" tone="glass" />}
           />
           <GCell
-            label={condo ? "敷地全体の面積（図面上）" : "面積（図面上）"}
+            label={condo ? "敷地全体（地図データ上）" : "面積（地図データ上）"}
             value={parcels.status === "loading" ? <GFaint>{WAIT}</GFaint> : area ? <span style={NUM}>約{areaLabel(area, roughArea)}㎡</span> : <GFaint>{parcels.status === "error" ? "読み込めず" : townCenter || offLot ? "場所を直すと出ます" : "登記で確認"}</GFaint>}
             sub={area ? (roughArea ? `公図の形からの目安・約${tsuboNum(area, true)}坪` : parcels.status === "ok" && parcels.kind === "address" ? `住所の地点の筆（参考）・約${tsuboNum(area)}坪` : `約${tsuboNum(area)}坪・公簿は登記で確認`) : ""}
             onClick={parcel ? () => open("parcel") : undefined}
@@ -180,7 +180,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
         </span>
         <span className="min-w-0 flex-1 py-[9px]">
           <span className="block truncate leading-none" style={{ fontSize: 11.5, color: G.faint }}>
-            近くの地価（{top ? `${top.kind === "公示" ? "公示地価" : "基準地価"}・${top.usage}` : "公示地価"}）
+            近くの地価（{top ? `${kindText(top.kind)}・${top.usage}` : "地価公示"}）
           </span>
           {top ? (
             <span className="mt-[6px] block truncate leading-none" style={{ fontSize: 17, color: G.text, ...NUM }}>
@@ -306,7 +306,7 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
             <li>
               <button onClick={() => onAll()} className="press flex h-[42px] w-full items-center justify-center gap-[6px] rounded-[14px] font-semibold" style={{ fontSize: 13, color: "#fff", ...TILE }}>
                 <ListChecks size={15} strokeWidth={1.9} absoluteStrokeWidth />
-                すべての注意と次にやること{triage.actions.length ? `（残り${left}件）` : ""}
+                要注意点と次にやること{triage.actions.length ? `（残り${left}件）` : ""}
               </button>
             </li>
           </ul>
@@ -479,7 +479,7 @@ function NeighborsCard({ data, open, has3d, neighbors, setNeighbors, pick, motio
   );
 }
 
-// 図面上の面積の数字（㎡）は lib/app/area.ts（地図で場所を選ぶ画面でも同じ丸め方で出す）
+// 地図データ上の面積の数字（㎡）は lib/app/area.ts（地図で場所を選ぶ画面でも同じ丸め方で出す）
 export { areaLabel };
 
 /** 用途地域の色の札（長い名前は短く。暗い地の上） */

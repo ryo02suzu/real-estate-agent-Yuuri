@@ -7,7 +7,7 @@ type ButtonProps = { onPointerDown?: unknown; onMouseDown?: (e: { preventDefault
 
 /** 候補の 1 行のボタン（行は hooks を使わないので、関数として呼んで中身を見る） */
 function buttonOf(onPick: (s: Suggestion, i: number) => void): ButtonProps {
-  const s: Suggestion = { title: "神奈川県横浜市中区本町", level: "town", label: "町まで（町の代表点）" };
+  const s: Suggestion = { title: "神奈川県横浜市中区本町", level: "town", label: "町まで一致（町の中心）" };
   const li = SuggestRow({ s, i: 2, dark: true, onPick }) as ReactElement<{ children: ReactElement<ButtonProps> }>;
   const button = li.props.children;
   expect(isValidElement(button)).toBe(true);
