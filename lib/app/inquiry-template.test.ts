@@ -389,6 +389,9 @@ describe("FAX・メールでは答えない窓口（窓口のデータの注記�
       expect(l.text, name).not.toMatch(/送れます/);
       expect(l.text, name).toMatch(/FAX・メールで受けるかは、送る前に公式サイト(か電話)?で確かめてください。/);
     }
+    // 宮崎市：電話での問い合わせを控えるよう市が求めているので、電話を勧めない（電話では答えないとは書いていないので noPhoneInquiry にはしない）
+    expect(leadOf("宮崎市").text).toMatch(/送る前に公式サイトで確かめてください。/);
+    expect(leadOf("宮崎市").text).not.toMatch(/電話では答えてもらえません/);
     // 青森県の建築指導課：窓口へ（電話のうえ郵送も可）
     expect(leadOf("十和田市").text).toMatch(/FAX・メールで受けるかは、送る前に.*確かめてください。注記では、郵送は受けています/);
     // FAX・メールで受けるとある窓口は前のまま

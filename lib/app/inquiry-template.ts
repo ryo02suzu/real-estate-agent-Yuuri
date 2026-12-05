@@ -319,6 +319,12 @@ const ACCEPT_END = /(?:(?:FAX|ＦＡＸ|ファクス|ファックス|ファク�
 const APPLY = /申請書|証明書|交付/;
 /** 送る前に連絡するよう書いた言い方（「先に連絡してから…送る」四日市市・「必ず先に連絡してから…FAX すれば」福島市） */
 const CALL_FIRST = /(先に|事前に|あらかじめ|前もって)(ご)?(連絡|電話)/;
+/**
+ * 電話での問い合わせを控えるよう市が求めていると書いた注記（宮崎市「来庁・電話・ファックス・Eメールでの問い合わせは、できるだけ遠慮するよう市が求めている」）。
+ * 照会文のシートで「公式サイトか電話で確かめて」と電話を勧めない。noPhoneInquiry（電話では答えない）とは違い、断るとも窓口へ行くとも書いていないので、
+ * ほかの画面の「電話では答えてもらえません。窓口で確認」は出さない（確かめ直し 2026-12-05・2回目）
+ */
+const PHONE_REFRAIN = /電話[^。]*遠慮/;
 /** 別の役所（県の建設事務所・土木事務所・振興局）の名前。宛先の課に無い役所の話の文は、宛先の窓口の話ではないので読まない */
 const OFFICE = /[一-龥]{1,6}(建設事務所|土木事務所|振興局)/g;
 
@@ -502,7 +508,7 @@ export function inquiryLead(dept: string, contact?: { note?: string; noPhoneInqu
     return { text: `${head}中身を確かめて、「送る」から${by}送れます（コピー・印刷もできます）。${call}${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "", post: "" };
   }
   const quote = `窓口のデータの注記：「${contact!.note!.trim().replace(/[。．]$/, "")}」。`;
-  const where = contact?.noPhoneInquiry ? "公式サイトで" : "公式サイトか電話で";
+  const where = contact?.noPhoneInquiry || PHONE_REFRAIN.test(contact?.note ?? "") ? "公式サイトで" : "公式サイトか電話で";
   const post = r.post ? `注記では、郵送は受けています（郵送できるものと送り方は、先に${where}確かめてください）。` : "";
   const ch = (x: { fax: boolean; mail: boolean }) => (x.fax && x.mail ? "FAX・メール" : x.fax ? "FAX" : "メール");
   // 注記に FAX・メールで受けるとある方（断ると読んだ方は除く）
