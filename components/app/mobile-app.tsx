@@ -1972,6 +1972,14 @@ function PropertyView({
   };
   /** 重説の下書きの入力（いつも全部の項目。あなたが確かめた結果を入れる） */
   const draftInput = () => ({ ...loadedData, confirmed: confirmedItems(records) });
+  /**
+   * 隣地の筆の数：道路などの可能性がある筆（roadLike）を除いた数。地番の書類の「隣地（境界の確認・承諾の相手・N筆）」と同じ数にする
+   * （前は境界が接している筆の全部を数え、書類の隣地の数と合わなかった。確かめ直し 5・6 の確かめ直しの LOW-3）
+   */
+  const lotCount = (pl: { neighbors: string[]; roadLike?: string[] }) => {
+    const road = new Set(pl.roadLike ?? []);
+    return pl.neighbors.filter((n) => !road.has(n)).length;
+  };
   /** レポートのシートの、書類ごとの状態の行（シートを開いているときだけ作る） */
   const reportStatus = (): Partial<Record<DocKind, DocStatus>> => {
     const pl = loadedData.parcels;
@@ -1988,7 +1996,7 @@ function PropertyView({
             ? { text: "地番がわかりません", tone: "muted" }
             : pl.offLot
               ? { text: `${pointName(result.picked)}の筆（参考）`, tone: "warn" }
-              : { text: pl.neighbors.length ? `物件の筆＋隣地 ${pl.neighbors.length}筆` : "物件の筆", tone: pl.reference ? "warn" : "ok" },
+              : { text: lotCount(pl) ? `物件の筆＋隣地 ${lotCount(pl)}筆` : "物件の筆", tone: pl.reference ? "warn" : "ok" },
       guide: { text: "詳細図と広域図を A4 に", tone: "ok" },
       memo: pending.length
         ? { text: `${itemList(pending.slice(0, 2))}を読み込み中`, tone: "busy" }
