@@ -156,11 +156,12 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-/* ---- 板（すりガラス） */
+/* ---- 板（すりガラス）。-webkit- を先に書く（後に書くと、CSS をまとめるときに前の backdrop-filter が消され、Chrome・Edge・
+   Firefox では透けていた。lib/css-order.test.ts） */
 .desk .glass {
   background: var(--panel);
-  backdrop-filter: blur(18px) saturate(1.2);
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow);
@@ -739,8 +740,8 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 2px 9px;
-  backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 .desk-foot {
   position: absolute;
@@ -802,8 +803,8 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 3px 9px;
-  backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   max-width: 560px;
 }
 .desk-note {

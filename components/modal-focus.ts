@@ -72,9 +72,9 @@ export const hasModal = () => !!shared?.any();
 
 /**
  * open の間、root を重ねて開いたものにする（見出しへフォーカス・外を inert・閉じたら戻す）。
- * 返す関数は、いまいちばん上か（Esc はいちばん上だけが閉じる）
+ * 返す関数は、いまいちばん上か（Esc はいちばん上だけが閉じる）。el は root の今の要素（描く所が替わるものだけ渡す）
  */
-export function useModalFocus(open: boolean, root: RefObject<HTMLElement | null>): () => boolean {
+export function useModalFocus(open: boolean, root: RefObject<HTMLElement | null>, el?: HTMLElement | null): () => boolean {
   const layer = useRef<ModalLayer<HTMLElement> | null>(null);
   useEffect(() => {
     const el = root.current;
@@ -88,6 +88,7 @@ export function useModalFocus(open: boolean, root: RefObject<HTMLElement | null>
       if (layer.current === l) layer.current = null;
       watch(s.any());
     };
-  }, [open, root]);
+    // el：root の要素が替わった（シートを document.body へ移した）ら、新しい要素でつなぎ直す
+  }, [open, root, el]);
   return useCallback(() => !!layer.current && !!shared?.isTop(layer.current), []);
 }

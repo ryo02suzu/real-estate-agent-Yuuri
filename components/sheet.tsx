@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseIcon } from "./icons";
 import { composing } from "@/lib/app/ime";
 import { useBackLayer } from "./app/back-layer";
@@ -52,8 +53,21 @@ const SWIPE_CLOSE_V = 0.6;
  * 戻してから下に引くと閉じられる（app/globals.css の .sheet-*）。PC は今までどおり（動かさない）
  */
 export function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode }) {
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const body = useRef<HTMLDivElement>(null);
+  // PC の調査デスク（.desk）の中で開いたときは document.body へ出す（PC-06）。カルテなどのすりガラスの板（backdrop-filter）の中では
+  // fixed の基準がその板になり、シートと暗い幕が板の中に閉じこめられるため（iPad の Safari・ぼかしを戻した Chrome）。
+  // 最初の 1 回は今の所に描いて確かめ、描く前に移す。スマホ・もう body の上にあるシート（色を変える囲みの中など）はそのまま
+  const [toBody, setToBody] = useState(false);
+  const setRoot = useCallback(
+    (el: HTMLDivElement | null) => {
+      root.current = el;
+      setRootEl(el);
+      if (el && !toBody && el.parentElement?.closest(".desk")) setToBody(true);
+    },
+    [toBody],
+  );
   const dim = useRef<HTMLButtonElement>(null);
   // 閉じるときは、閉じる動きが終わるまで残す（スマホだけ。指ですべらせて閉じたときは、もう下にあるので残さない）
   const [closing, setClosing] = useState(false);
@@ -77,7 +91,7 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
   useBackLayer(open, onClose);
   // 開いたら見出しへフォーカスを移し、後ろの画面を inert にし（Tab・読み上げが後ろへ行かない）、閉じたら開く前の所へ戻す。
   // 後ろの画面のスクロールも止める（components/modal-focus.ts。重ねて開いたときは、いちばん上だけ）
-  const isTop = useModalFocus(open, root);
+  const isTop = useModalFocus(open, root, rootEl);
   useEffect(() => {
     if (!open) return;
     // 日本語の変換をやめる Esc では閉じない（書きかけのメモが消える。lib/app/ime.ts）。重ねて開いているときは、いちばん上だけ閉じる
@@ -146,11 +160,13 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
       el.removeEventListener("touchend", end);
       el.removeEventListener("touchcancel", end);
     };
-  }, [open, onClose]);
+  }, [open, onClose, rootEl]);
 
   if (!shown) return null;
-  return (
-    <div ref={root} className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={title} data-state={closing ? "closing" : "open"}>
+  const dialog = (
+    <div
+      ref={setRoot}
+      className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={title} data-state={closing ? "closing" : "open"}>
       <button ref={dim} aria-label="閉じる" className="sheet-backdrop absolute inset-0 bg-black/40" onClick={onClose} />
       <div
         ref={body}
@@ -171,4 +187,5 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
       </div>
     </div>
   );
+  return toBody ? createPortal(dialog, document.body) : dialog;
 }
