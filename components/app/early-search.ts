@@ -3,7 +3,8 @@
 // 仕組みより先に、submit を聞く）。React はその字を覚えておき、動き出してから調べる（components/app/home.tsx の form の action。MF-04）。
 // 前は動き出すまで何も変わらず、0.77Mbit/s では 41 秒、押せたのか分からなかった（2026-11-21 の決まり「押したらすぐ反応」）。
 // html に data-early-search を付けるだけ（見た目は app/globals.css の .early-busy・.early-idle。今の「調べています」と同じ形）。
-// いつもの「調べています」を描いたら外す（app/page.tsx）。動き出しても調べ始めなかったとき（住所の字が無かった）も外す（home.tsx の EARLY_WAIT_MS）
+// いつもの「調べています」を描いたら外す（app/page.tsx）。動き出しても調べ始めなかったとき（住所の字が無かった）も外す（home.tsx の EARLY_WAIT_MS）。
+// 押してから動き出すまでに PC の幅になったとき（iPad を横に回した）は、PC の画面が外して、欄に残った字で調べる（app/page.tsx）
 export const EARLY_ATTR = "data-early-search";
 
 /** 動き出してから、これだけ待っても調べ始めなかったら「調べています」を外す */

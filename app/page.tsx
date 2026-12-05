@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DesktopShell } from "@/components/desktop-shell";
 import { useDesktop } from "@/lib/use-desktop";
 import { MobileApp } from "@/components/app/mobile-app";
-import { clearEarlySearch } from "@/components/app/early-search";
+import { clearEarlySearch, EARLY_ATTR } from "@/components/app/early-search";
 import { loadFavorites, type FavoriteItem } from "@/lib/favorites";
 import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory, restoreHistory, type HistoryItem } from "@/lib/history";
 import { propertyIdOf } from "@/lib/property-id";
@@ -268,6 +268,14 @@ export default function Home() {
   useEffect(() => {
     if (loading) clearEarlySearch();
   }, [loading]);
+  // 動き出す前にスマホの幅で「検索」を押し、動き出すまでに PC の幅になった（iPad を横に回したなど）：スマホの検索欄が覚えた
+  // 「検索」は、PC の画面に替わると呼ばれないので、PC の画面で同じ字（欄に残っている字）で調べる（スマホと同じ）。「調べています」の
+  // 印も外す（前は PC の画面で調べないまま印が残り、縦に戻すと、何も調べていないのに 3 秒「調べています」が出ていた）
+  useEffect(() => {
+    if (!desktop || !document.documentElement.hasAttribute(EARLY_ATTR)) return;
+    clearEarlySearch();
+    if (inputRef.current.trim()) void search(inputRef.current, true);
+  }, [desktop, search]);
 
   // ホームへ。結果画面を積んできた分だけ戻る（地図で選び直した画面も含めて一度に）
   // （スマホで重ねて開いたものの項目も含めて。閉じる「戻る」が終わってから数える。lib/app/back-stack.ts）
