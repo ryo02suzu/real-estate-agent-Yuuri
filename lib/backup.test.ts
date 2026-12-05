@@ -48,7 +48,7 @@ describe("書き出しと読み込み", () => {
     saveSender({ company: "株式会社テスト不動産", person: "担当", phone: "03-0000-0000", email: "" });
     saveInquirySettings({ list: [{ id: "t-1", name: "自分の文面", subject: "件名", body: "本文" }], fax: "{番号}@fax.example", pick: "t-1" });
     saveInquiryTo("東京都渋谷区|建築指導課", { email: "a@example.jp", fax: "", phone: "" }, 1000);
-    rememberPlace("渋谷区神南1-19-11", 35.6625, 139.7, 1000);
+    rememberPlace("渋谷区神南1-19-11", 35.6625, 139.7, Date.UTC(2026, 10, 1));
     setLotOk("渋谷区神南一丁目|51-3", true);
     const text = JSON.stringify(makeBundle(new Date("2026-12-01T00:00:00Z")));
     const b = JSON.parse(text);
@@ -72,12 +72,12 @@ describe("書き出しと読み込み", () => {
   it("版 2 の読み込みは上書きしない：差出人はこの端末が空のときだけ、同じひな形・同じ住所の新しい場所は残す", () => {
     saveSender({ company: "ファイルの会社", person: "", phone: "", email: "" });
     saveInquirySettings({ list: [{ id: "t-1", name: "ファイルの文面", subject: "", body: "" }], fax: "", pick: "t-1" });
-    rememberPlace("渋谷区神南1-19-11", 35.0, 139.0, 1000);
+    rememberPlace("渋谷区神南1-19-11", 35.0, 139.0, Date.UTC(2026, 10, 1));
     const text = JSON.stringify(makeBundle());
     store.clear();
     saveSender({ company: "この端末の会社", person: "", phone: "", email: "" });
     saveInquirySettings({ list: [{ id: "t-1", name: "この端末の文面", subject: "", body: "" }], fax: "", pick: "t-1" });
-    rememberPlace("渋谷区神南1-19-11", 35.6625, 139.7, 2000);
+    rememberPlace("渋谷区神南1-19-11", 35.6625, 139.7, Date.UTC(2026, 10, 2));
     expect(importBundle(text).added.other).toBe(0);
     expect(loadSender().company).toBe("この端末の会社");
     expect(loadInquirySettings().list[0].name).toBe("この端末の文面");

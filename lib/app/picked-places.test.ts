@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LookupResult, Municipality } from "../roadmap";
-import { clearPlaces, FIX_RADIUS_M, fixBaseOf, forgetPlace, keepablePoint, needsPick, PICKED_KEY, PICKED_MAX, pickFix, placeDate, placeFix, placeKey, placeOf, plainPoint, recallOrSeed, recallPlace, rememberPlace, UNMOVED_M, unmovedPlace } from "./picked-places";
+import { clearPlaces, exportPlaces, FIX_RADIUS_M, fixBaseOf, forgetPlace, keepablePoint, mergePlaces, needsPick, PICKED_KEY, PICKED_MAX, pickFix, placeDate, placeFix, placeKey, placeOf, plainPoint, plausiblePlace, recallOrSeed, recallPlace, rememberPlace, UNMOVED_M, unmovedPlace } from "./picked-places";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -311,5 +311,66 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
 
   it("画面の日付", () => {
     expect(placeDate(new Date(2026, 10, 21, 9, 0).getTime())).toBe("11月21日");
+  });
+});
+
+describe("書き出したファイルからの読み込み（mergePlaces。確かめ 8 の L6）", () => {
+  beforeEach(() => vi.stubGlobal("localStorage", memoryStorage()));
+  // テストの場所は公の施設（東京駅・那覇空港・稚内駅・南鳥島）
+  const NOW = Date.UTC(2026, 11, 5);
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it("日本の中で、ありえる時刻の場所は読み込む（範囲の端の島も）", () => {
+    expect(
+      mergePlaces(
+        [
+          { q: "千代田区丸の内1-9-1", lat: 35.6812, lng: 139.7671, at: NOW - DAY },
+          { q: "那覇市鏡水150", lat: 26.2063, lng: 127.6466, at: Date.UTC(2020, 0, 1) },
+          { q: "稚内市中央3-6-1", lat: 45.4169, lng: 141.6773, at: NOW + DAY - 1 },
+          { q: "小笠原村南鳥島", lat: 24.2867, lng: 153.9807, at: NOW },
+        ],
+        NOW,
+      ),
+    ).toBe(4);
+    expect(exportPlaces().map((p) => p.q)).toEqual(["稚内市中央3-6-1", "小笠原村南鳥島", "千代田区丸の内1-9-1", "那覇市鏡水150"]);
+  });
+
+  it("日本の外（だいたい北緯 20〜46 度・東経 122〜154 度の外）・2020 年より前・今から 1 日より先の場所は読み込まない", () => {
+    const ok = { q: "千代田区丸の内1-9-1", lat: 35.6812, lng: 139.7671, at: NOW - DAY };
+    expect(
+      mergePlaces(
+        [
+          { ...ok, lat: 0, lng: 0 },
+          { ...ok, lat: 51.5, lng: -0.12 },
+          { ...ok, lat: 19.9 },
+          { ...ok, lat: 46.1 },
+          { ...ok, lng: 121.9 },
+          { ...ok, lng: 154.1 },
+          { ...ok, lat: 139.7671, lng: 35.6812 }, // 緯度と経度を取り違えた
+          { ...ok, at: 1000 },
+          { ...ok, at: Date.UTC(2019, 11, 31) },
+          { ...ok, at: NOW + DAY + 1 },
+          { ...ok, at: Date.UTC(2100, 0, 1) },
+        ],
+        NOW,
+      ),
+    ).toBe(0);
+    expect(exportPlaces()).toEqual([]);
+  });
+
+  it("先の時刻の場所で、この端末の同じ住所の場所を置き換えない", () => {
+    rememberPlace("千代田区丸の内1-9-1", 35.6812, 139.7671, NOW - DAY);
+    expect(mergePlaces([{ q: "千代田区丸の内1-9-1", lat: 35.7, lng: 139.8, at: Date.UTC(2099, 0, 1) }], NOW)).toBe(0);
+    expect(recallPlace("千代田区丸の内1-9-1")?.lat).toBe(35.6812);
+    // ありえる新しい時刻なら、今までどおり新しい方を残す
+    expect(mergePlaces([{ q: "千代田区丸の内1-9-1", lat: 35.6813, lng: 139.7672, at: NOW }], NOW)).toBe(1);
+    expect(recallPlace("千代田区丸の内1-9-1")?.lat).toBe(35.6813);
+  });
+
+  it("plausiblePlace：範囲と時刻の境目", () => {
+    expect(plausiblePlace(20, 122, Date.UTC(2020, 0, 1), NOW)).toBe(true);
+    expect(plausiblePlace(46, 154, NOW + DAY, NOW)).toBe(true);
+    expect(plausiblePlace(35, 139, NOW + DAY + 1, NOW)).toBe(false);
+    expect(plausiblePlace(35, 139, Date.UTC(2020, 0, 1) - 1, NOW)).toBe(false);
   });
 });

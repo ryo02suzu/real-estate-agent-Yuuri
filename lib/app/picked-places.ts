@@ -70,16 +70,33 @@ function save(list: PickedPlace[]): void {
 /** 書き出し：覚えた場所の全部（新しい順） */
 export const exportPlaces = (): PickedPlace[] => load();
 
+/** 読み込む場所の範囲（日本を広めに囲む。沖ノ鳥島・南鳥島・与那国島・択捉島も入る） */
+export const PLACE_BOX = { latMin: 20, latMax: 46, lngMin: 122, lngMax: 154 } as const;
+/** 読み込む場所の、覚えた時刻のいちばん前（これより前は MICHILU が無い） */
+export const PLACE_SINCE = Date.UTC(2020, 0, 1);
+/** 覚えた時刻が今より先でも読み込む幅（端末の時計のずれ） */
+export const PLACE_AHEAD_MS = 24 * 60 * 60 * 1000;
+
 /**
- * 読み込み：覚えていない住所・地番の場所を足す（同じ住所・地番は、新しく覚えた方を残す）。新しい順に並べ直し、上限まで。足した数を返す
+ * 読み込んでよい場所か：日本の範囲の中で、覚えた時刻が 2020 年より後・今から 1 日より先でない。手で書き換えたファイルで、
+ * 覚えた場所が日本の外になったり、ありえない時刻で新しい方として残ったりしないように（確かめ 8 の L6）
  */
-export function mergePlaces(list: unknown): number {
+export function plausiblePlace(lat: number, lng: number, at: number, now: number): boolean {
+  return lat >= PLACE_BOX.latMin && lat <= PLACE_BOX.latMax && lng >= PLACE_BOX.lngMin && lng <= PLACE_BOX.lngMax && at >= PLACE_SINCE && at <= now + PLACE_AHEAD_MS;
+}
+
+/**
+ * 読み込み：覚えていない住所・地番の場所を足す（同じ住所・地番は、新しく覚えた方を残す）。新しい順に並べ直し、上限まで。足した数を返す。
+ * 日本の外・ありえない時刻の場所は読み込まない（plausiblePlace）
+ */
+export function mergePlaces(list: unknown, now: number = Date.now()): number {
   if (!Array.isArray(list)) return 0;
   const mine = load();
   const byKey = new Map(mine.map((p) => [placeKey(p.q), p]));
   let added = 0;
   for (const p of list as Partial<PickedPlace>[]) {
     if (!p || typeof p.q !== "string" || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || !Number.isFinite(p.at)) continue;
+    if (!plausiblePlace(p.lat as number, p.lng as number, p.at as number, now)) continue;
     const k = placeKey(p.q);
     const have = byKey.get(k);
     if (!k || (have && have.at >= (p.at as number))) continue;
