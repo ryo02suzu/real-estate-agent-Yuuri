@@ -11,7 +11,7 @@ import { facilitiesNear, withNationalHospitals } from "@/lib/roadmap/facilities"
 import { nearbyPois, nearestOf, POI_DATA, POI_EXTRA, POI_ORDER, type Poi, type PoiWalk } from "@/lib/roadmap/poi";
 import { pmtilesPoiSource } from "@/lib/roadmap/poi-tiles";
 import { routedOk, walkMinutes, walkTo } from "@/lib/roadmap/walk";
-import { ratioHint } from "@/lib/app/ratio-hint";
+import { ratioHint, refLandList } from "@/lib/app/ratio-hint";
 import { HAS_DINING_DATA } from "@/lib/app/scores";
 import { useBuilding } from "../building-card";
 import { useHazard } from "../hazard-card";
@@ -177,7 +177,9 @@ export function useProperty(result: Ok) {
   // 共有の文面・下書き・調査メモには、今までどおり生活環境の種類だけ（飲食店は入れない）
   // （読み込みの状態が変わったときだけ作り直す。描くたびに新しい値にしない。lib/app/load-state.ts）
   const pois: PoiState = useMemo(() => (around.status === "ok" ? { status: "ok", pois: around.nearest.filter((p) => POI_ORDER.includes(p.kind)) } : around), [around]);
-  const landPrice5 = useMemo(() => (landPrice.status === "ok" ? { ...landPrice, hits: landPrice.hits.slice(0, 5) } : landPrice), [landPrice]);
+  // 調査メモ・PC の地価のカードに出す近い 5 地点。代表の地点は全部の地点から見出し・スマホと同じに選び、5 地点の外なら 5 番目と入れ替える（lib/app/ratio-hint.ts）
+  const youto = zoning.status === "ok" ? zoning.zoning.youto[0]?.name : undefined;
+  const landPrice5 = useMemo(() => (landPrice.status === "ok" ? { ...landPrice, hits: refLandList(landPrice.hits, youto) } : landPrice), [landPrice, youto]);
   // 都市計画のデータに建ぺい率・容積率が無い市で、画面に（参考）として出す近くの同じ用途地域の地点の値（要注意点の文にも入れる）
   const ratioRef = useMemo(() => {
     const y = zoning.status === "ok" ? zoning.zoning.youto[0] : undefined;

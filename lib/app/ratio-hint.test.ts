@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ratioHint, refLandPoint, usageForZone } from "./ratio-hint";
+import { ratioHint, refLandList, refLandPoint, usageForZone } from "./ratio-hint";
 import type { LandPriceHit } from "../roadmap/land-price";
 
 const hit = (zone: string, distance: number, bcr?: number, far?: number): LandPriceHit =>
@@ -40,5 +40,20 @@ describe("土地の参考価格の地点（物件の用途地域に合う用途�
     expect(refLandPoint(hits, "第1種低層住居専用地域")).toMatchObject({ top: { price: 666000 }, matched: false });
     expect(refLandPoint(hits, "準工業地域")).toMatchObject({ top: { price: 666000 }, matched: false });
     expect(refLandPoint([], "商業地域").top).toBeUndefined();
+  });
+  // 調査メモ・PC の地価のカードは近い 5 地点を受け取る。代表の地点は全部の地点から選び、5 地点の外なら 5 番目と入れ替える（確かめ直し 7 の MED-A。渋谷区神南2-2-1 で見出しは住宅地、調査メモは商業地だった）
+  it("一覧の 5 地点は、全部の地点から選んだ代表の地点を含み、そこから選び直しても同じ地点になる", () => {
+    const hits = [at("商業地", 100, 7840000), at("商業地", 200, 5000000), at("商業地", 300, 4000000), at("商業地", 400, 3000000), at("商業地", 500, 2500000), at("商業地", 600, 2400000), at("住宅地", 680, 1550000)];
+    const y = "第2種中高層住居専用地域";
+    const list = refLandList(hits, y);
+    expect(list.map((h) => h.distance)).toEqual([100, 200, 300, 400, 680]);
+    expect(refLandPoint(list, y).top).toBe(refLandPoint(hits, y).top);
+    expect(refLandPoint(list, y).top?.price).toBe(1550000);
+    // 代表が近い 5 地点の中・合う用途が無い・用途を決めない所・地点が少ないときは、近い順の 5 地点のまま
+    expect(refLandList(hits, "商業地域").map((h) => h.distance)).toEqual([100, 200, 300, 400, 500]);
+    expect(refLandList(hits, "準工業地域").map((h) => h.distance)).toEqual([100, 200, 300, 400, 500]);
+    expect(refLandList(hits, "工業地域").map((h) => h.distance)).toEqual([100, 200, 300, 400, 500]);
+    expect(refLandList(hits.slice(0, 2), y).map((h) => h.distance)).toEqual([100, 200]);
+    expect(refLandList([], y)).toEqual([]);
   });
 });

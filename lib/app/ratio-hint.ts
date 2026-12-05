@@ -45,3 +45,13 @@ export function refLandPoint(hits: LandPriceHit[], youto: string | undefined): {
   const same = want ? hits.find((h) => h.usage === want && h.distance <= REF_MAX_M) : undefined;
   return { top: same ?? hits[0], matched: !!same };
 }
+
+/**
+ * 一覧に出す近い n 地点。代表の地点（refLandPoint を全部の地点から選ぶ）が近い n 地点の外なら、n 番目と入れ替える（近い順のまま）。
+ * 調査メモ・PC の地価のカードが、見出し・スマホと違う地点を代表にしないため（近い 5 地点だけから選ぶと、合う用途の地点が外れていた。確かめ直し 7 の MED-A）
+ */
+export function refLandList(hits: LandPriceHit[], youto: string | undefined, n = 5): LandPriceHit[] {
+  const near = hits.slice(0, n);
+  const { top } = refLandPoint(hits, youto);
+  return !top || near.includes(top) ? near : [...near.slice(0, n - 1), top];
+}
