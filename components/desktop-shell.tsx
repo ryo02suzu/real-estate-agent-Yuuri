@@ -37,6 +37,8 @@ import { modelCredit, type Engine, type StageControls } from "./desk/stage-3d";
 import { DeskOpening } from "./desk/opening";
 import { BodyPortal, ToastView, useToast } from "./desk/ui";
 import { DiagSheet } from "./diag-sheet";
+import { StorageSheet } from "./app/info";
+import { useStandalone } from "./app/install";
 import { LiveRegion } from "./live-region";
 import { displayAddress } from "./app/r-ui";
 import { announce, resultMessage } from "@/lib/app/announce";
@@ -153,6 +155,7 @@ export function DesktopShell({
   onClearHistory,
   onForgetPlace,
   onShowLot,
+  onReloadStores,
   onHome,
 }: {
   shown: Shown | null;
@@ -184,6 +187,8 @@ export function DesktopShell({
   onForgetPlace: (place: PickedPlaceNote) => void;
   /** 住所の地点を先に出したあとに見つかった筆で出し直す（lib/roadmap/lot-follow.ts） */
   onShowLot: (result: LookupResult) => void;
+  /** 書き出したファイルを読み込んだあと、履歴・お気に入りを読み直す（CMP-03） */
+  onReloadStores?: () => void;
   onHome?: () => void;
 }) {
   const ok = shown?.result.status === "ok" ? shown.result : null;
@@ -213,6 +218,9 @@ export function DesktopShell({
   const motion = useMotionSetting();
   const [mac] = useState(isMac);
   const [toast, showToast, hideToast] = useToast();
+  // 調査記録の書き出し・読み込みのシート（設定の行から開く）
+  const [storage, setStorage] = useState(false);
+  const standalone = useStandalone();
   // オープニング映像（このタブで一度だけ。流し始めたら覚える：読み込み直しでは流さない）
   const [opening, setOpening] = useState(openingAtStart);
   // 設定の「オープニング映像」（端末の michilu:opening が "off" なら流さない。流すときは消す）
@@ -727,6 +735,8 @@ export function DesktopShell({
               opening={openingOn}
               setOpening={chooseOpening}
               onClose={() => setOverlay(null)}
+              items={history.length + favorites.length}
+              onBackup={() => setStorage(true)}
               onClearCompare={() => {
                 setCompare(clearCompare());
                 showToast("比較を全部外しました");
@@ -784,6 +794,8 @@ export function DesktopShell({
       {/* 通信の診断（設定と、カルテの「読めなかった：…」の行から開く。components/diag-sheet.tsx） */}
       <BodyPortal>
         <DiagSheet />
+        {/* 調査記録の書き出し・読み込み（設定から開く。スマホと同じシート。CMP-03） */}
+        <StorageSheet open={storage} onClose={() => setStorage(false)} standalone={standalone} desk onImported={onReloadStores} />
       </BodyPortal>
       {opening && <DeskOpening onLeave={(how) => setIntro(how === "end" ? "reveal" : "none")} onDone={() => setOpening(false)} />}
     </div>

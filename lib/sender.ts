@@ -1,5 +1,6 @@
 // 書類の差出人（会社名・担当者・電話・メール）。照会文の最後・調査メモと案内図の右上に入れる。
-// 端末の localStorage にだけ置く（サーバーには送らない。書き出し・読み込みにも入れない）。使えない端末では、入れないだけで画面は動く
+// 端末の localStorage にだけ置く（サーバーには送らない）。書き出しのファイルには入れ、読み込みはこの端末が空のときだけ（lib/backup.ts。CMP-06）。
+// 使えない端末では、入れないだけで画面は動く
 import { useSyncExternalStore } from "react";
 
 export type Sender = { company: string; person: string; phone: string; email: string };
@@ -36,6 +37,13 @@ export function saveSender(s: Sender): boolean {
   } catch {
     return false;
   }
+}
+
+/** 書き出しのファイルの差出人を読む（壊れた値は空として読む） */
+export function senderFrom(v: unknown): Sender {
+  if (!v || typeof v !== "object") return EMPTY_SENDER;
+  const o = v as Record<string, unknown>;
+  return { company: clean(o.company).trim(), person: clean(o.person).trim(), phone: clean(o.phone).trim(), email: clean(o.email).trim() };
 }
 
 /** 何か入っているか */

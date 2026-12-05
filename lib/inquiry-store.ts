@@ -1,5 +1,5 @@
 // 照会の文面（自分のひな形）・FAX をメールで送るサービスの宛先の形・最後に使ったひな形と、照会の宛先帳（市区町村＋窓口ごとのメール・FAX・電話）。
-// 端末の localStorage にだけ置く（lib/sender.ts と同じ。MICHILU のサーバーには送らない。書き出し・読み込みにも入れない）。
+// 端末の localStorage にだけ置く（lib/sender.ts と同じ。MICHILU のサーバーには送らない）。書き出しのファイルには入れ、読み込みは足すだけ（lib/backup.ts。CMP-06）。
 // 保存できない端末（プライベートブラウズなど）では、保存できなかったことを返す（画面はそのまま動く）
 import { useSyncExternalStore } from "react";
 import { STANDARD_ID, STANDARD_TEMPLATE, type InquiryTemplate } from "./app/inquiry-template";
@@ -36,24 +36,28 @@ const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slic
 export function loadInquirySettings(): InquirySettings {
   try {
     const raw = localStorage.getItem(KEY);
-    const v: unknown = raw ? JSON.parse(raw) : null;
-    if (!v || typeof v !== "object") return EMPTY_SETTINGS;
-    const o = v as Record<string, unknown>;
-    const seen = new Set<string>([STANDARD_ID]);
-    const list: InquiryTemplate[] = [];
-    for (const t of Array.isArray(o.list) ? o.list : []) {
-      if (!t || typeof t !== "object") continue;
-      const r = t as Record<string, unknown>;
-      const id = str(r.id, 64);
-      if (!id || seen.has(id) || list.length >= TEMPLATE_MAX) continue;
-      seen.add(id);
-      list.push({ id, name: str(r.name, NAME_MAX), subject: str(r.subject, SUBJECT_MAX), body: str(r.body, BODY_MAX) });
-    }
-    const pick = str(o.pick, 64);
-    return { list, fax: str(o.fax, FAX_FORMAT_MAX), pick: pick && seen.has(pick) ? pick : STANDARD_ID };
+    return settingsFrom(raw ? JSON.parse(raw) : null);
   } catch {
     return EMPTY_SETTINGS;
   }
+}
+
+/** ひな形・設定の値をそろえる（保存した値・書き出したファイルの値。壊れた値・長すぎる字を捨てる） */
+function settingsFrom(v: unknown): InquirySettings {
+  if (!v || typeof v !== "object") return EMPTY_SETTINGS;
+  const o = v as Record<string, unknown>;
+  const seen = new Set<string>([STANDARD_ID]);
+  const list: InquiryTemplate[] = [];
+  for (const t of Array.isArray(o.list) ? o.list : []) {
+    if (!t || typeof t !== "object") continue;
+    const r = t as Record<string, unknown>;
+    const id = str(r.id, 64);
+    if (!id || seen.has(id) || list.length >= TEMPLATE_MAX) continue;
+    seen.add(id);
+    list.push({ id, name: str(r.name, NAME_MAX), subject: str(r.subject, SUBJECT_MAX), body: str(r.body, BODY_MAX) });
+  }
+  const pick = str(o.pick, 64);
+  return { list, fax: str(o.fax, FAX_FORMAT_MAX), pick: pick && seen.has(pick) ? pick : STANDARD_ID };
 }
 
 /** 保存できたか（プライベートブラウズなどで保存できないことがある） */
@@ -218,4 +222,63 @@ export function forgetInquiryTo(key: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** 書き出し：宛先帳の全部（窓口ごと。読めなければ空） */
+export function exportInquiryBook(): Record<string, InquiryTo & { at: number }> {
+  try {
+    return readBook();
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * 読み込み：自分のひな形と宛先帳を足す（上書きしない）。ひな形は同じ id が無いものだけ（数の上限まで）、FAX の宛先の形はこの端末が
+ * 空のときだけ、宛先帳はこの端末に無い窓口か、ファイルの方が新しい窓口だけ。足した数を返す
+ */
+export function mergeInquiry(settings: unknown, book: unknown): number {
+  let added = 0;
+  try {
+    const here = loadInquirySettings();
+    // ファイルの値も、読むときと同じ形にそろえる（壊れた値・長すぎる字を捨てる）
+    const theirs = settingsFrom(settings);
+    const ids = new Set(here.list.map((t) => t.id));
+    const list = [...here.list];
+    for (const t of theirs.list) {
+      if (ids.has(t.id) || list.length >= TEMPLATE_MAX) continue;
+      list.push(t);
+      ids.add(t.id);
+      added++;
+    }
+    const fax = here.fax || theirs.fax;
+    if (fax !== here.fax) added++;
+    if (list.length !== here.list.length || fax !== here.fax) saveInquirySettings({ ...here, list, fax });
+  } catch {
+    // 保存できない端末では足さない
+  }
+  try {
+    if (book && typeof book === "object" && !Array.isArray(book)) {
+      const mine = readBook();
+      let changed = false;
+      for (const [k, e] of Object.entries(book as Record<string, unknown>)) {
+        if (!e || typeof e !== "object") continue;
+        const r = e as Record<string, unknown>;
+        const at = typeof r.at === "number" ? r.at : 0;
+        const key = k.slice(0, 200);
+        if (mine[key] && mine[key].at >= at) continue;
+        mine[key] = { email: str(r.email, 254), fax: str(r.fax, 40), phone: str(r.phone, 40), at };
+        changed = true;
+        added++;
+      }
+      if (changed) {
+        const keys = Object.keys(mine).sort((a, b) => mine[b].at - mine[a].at);
+        for (const k of keys.slice(BOOK_MAX)) delete mine[k];
+        localStorage.setItem(BOOK_KEY, JSON.stringify(mine));
+      }
+    }
+  } catch {
+    // 保存できない端末では足さない
+  }
+  return added;
 }

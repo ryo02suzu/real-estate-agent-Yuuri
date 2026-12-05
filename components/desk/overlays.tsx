@@ -15,6 +15,9 @@ import { MUNICIPALITIES, type Municipality } from "@/lib/roadmap";
 import { AREA_LABEL, REGIONS, REGION_ORDER } from "@/lib/roadmap/regions";
 import { CoverageBadge } from "../coverage";
 import { SenderFields } from "../app/sender-editor";
+import { useLastExported } from "../app/info";
+import { backupNote, recordedCount } from "@/lib/app/menu";
+import { allRecords } from "@/lib/records";
 import { openDiag } from "../diag-sheet";
 import { Overlay } from "./ui";
 
@@ -404,6 +407,8 @@ export function SettingsOverlay({
   onClearCompare,
   opening,
   setOpening,
+  items,
+  onBackup,
 }: {
   prefs: DeskPrefs;
   setPrefs: (p: DeskPrefs) => void;
@@ -415,7 +420,16 @@ export function SettingsOverlay({
   /** オープニング映像を流す（端末の michilu:opening が "off" でない） */
   opening: boolean;
   setOpening: (on: boolean) => void;
+  /** 履歴とお気に入りの数（まだ書き出していないとき、書き出しを勧めるか決める） */
+  items: number;
+  /** 調査記録の書き出し・読み込みのシートを開く（CMP-03） */
+  onBackup: () => void;
 }) {
+  // 最後に書き出した日時（スマホの ≡ のメニューの行と同じ一言。lib/app/menu.ts の backupNote）
+  const exported = useLastExported();
+  const [now] = useState(() => Date.now());
+  const [records] = useState(() => recordedCount(allRecords()));
+  const backup = backupNote(exported, now, items + records);
   const radio = <K extends keyof DeskPrefs>(key: K, value: DeskPrefs[K], label: string) => (
     <label key={String(value)}>
       <input type="radio" name={`desk-${key}`} checked={prefs[key] === value} onChange={() => setPrefs({ ...prefs, [key]: value })} />
@@ -517,6 +531,20 @@ export function SettingsOverlay({
         </div>
         <div className="paper max-w-[460px]">
           <SenderFields />
+        </div>
+      </div>
+      <div className="desk-setrow">
+        <div>
+          <div className="k">調査記録の書き出し・読み込み</div>
+          <div className="d">履歴・お気に入り・確認の記録などを 1 つのファイルに。ブラウザのデータ削除や、端末を替えるときの備えに</div>
+        </div>
+        <div>
+          <button type="button" className="btn small" onClick={onBackup}>
+            開く
+          </button>
+          <p className="mt-1.5 text-[12.5px]" style={backup.warn ? { color: "var(--warn)" } : { color: "var(--muted)" }}>
+            {backup.text}
+          </p>
         </div>
       </div>
       <div className="desk-setrow">

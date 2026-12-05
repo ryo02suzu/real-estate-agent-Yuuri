@@ -3,8 +3,9 @@
 // スマホの「その他」から開く案内のシート：使い方・対応している市区町村・データの出典と時点・データの保存について。
 // PC は調査デスクの重ねて開く画面（components/desk/overlays.tsx。ここはスマホの紺の見た目）。シートの動きは components/sheet.tsx
 import { Download, Upload } from "lucide-react";
-import { useRef, useState } from "react";
-import { bundleFileName, bundleSummary, importBundle, makeBundle, noteExported, type BundleSummary } from "@/lib/backup";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { deskStorageKind } from "@/lib/app/menu";
+import { bundleFileName, bundleSummary, EXPORTED_EVENT, importBundle, lastExported, makeBundle, noteExported, type BundleSummary } from "@/lib/backup";
 import { MUNICIPALITIES, type Municipality } from "@/lib/roadmap";
 import { BUILDING_DATA } from "@/lib/roadmap/building-data";
 import { DEALS_DATA, DEALS_NOTE } from "@/lib/roadmap/deals";
@@ -186,22 +187,57 @@ export function AppSourcesSheet({ open, onClose }: { open: boolean; onClose: () 
   );
 }
 
-/** データの保存について（Safari とホーム画面のアプリで条件が違う） */
-export function StorageSheet({ open, onClose, standalone, onImported }: { open: boolean; onClose: () => void; standalone: boolean; /** 読み込んだあと（履歴・お気に入りを読み直す） */ onImported?: () => void }) {
+/** 最後に書き出した日時（書き出すと読み直す。スマホの ≡ のメニューと、PC の設定の行） */
+export function useLastExported(): number | null {
+  return useSyncExternalStore(
+    (cb) => {
+      addEventListener(EXPORTED_EVENT, cb);
+      addEventListener("storage", cb);
+      return () => {
+        removeEventListener(EXPORTED_EVENT, cb);
+        removeEventListener("storage", cb);
+      };
+    },
+    lastExported,
+    () => null,
+  );
+}
+
+/** 端末のデータを消されにくくするよう、ブラウザに頼む（書き出す・読み込むを押したときだけ。PC・iPad。断られても何もしない） */
+function askPersist(): void {
+  try {
+    void navigator.storage?.persist?.().catch(() => {});
+  } catch {
+    // 頼めないブラウザでは何もしない
+  }
+}
+
+/**
+ * データの保存について（Safari とホーム画面のアプリで条件が違う）。desk は PC・iPad の設定から開いたとき（CMP-03）：
+ * Windows・Mac では Safari の 7 日の行を出さず、会社の PC の一言にする
+ */
+export function StorageSheet({ open, onClose, standalone, onImported, desk }: { open: boolean; onClose: () => void; standalone: boolean; /** 読み込んだあと（履歴・お気に入りを読み直す） */ onImported?: () => void; desk?: boolean }) {
   const [msg, setMsg] = useState<{ text: string; warn?: boolean } | null>(null);
   // 読み込む前の確認（書き出した日時・件数・最初の3件）
   const [pending, setPending] = useState<{ text: string; summary: Extract<BundleSummary, { ok: true }> } | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const rows: [string, string][] = [
+  // PC・iPad の分け方（ブラウザの名のりは最初に 1 回読む。ホーム画面のアプリかは、そのときの standalone で）
+  const [ua] = useState(() => (typeof navigator === "undefined" ? { name: "", touch: 0 } : { name: navigator.userAgent, touch: navigator.maxTouchPoints ?? 0 }));
+  const where = deskStorageKind(ua.name, ua.touch, standalone);
+  const pcOnly = desk && where.kind === "pc";
+  const all: [string, string][] = [
     ["どこに残るか", "履歴・お気に入り・確認の記録・済んだ印・現地の写真・書類の差出人・照会の文面（ひな形）・照会の宛先・地図で直した物件の場所・「この筆で進める」を押した筆・PC で開いていたカルテの項目と確認の記録のシート（そのタブの中だけ。タブを閉じると消えます）は、すべてこの端末のブラウザの中にあります。MICHILU のサーバーには送りません。"],
     ["Safari とホーム画面のアプリ", "保存場所が別です。片方で調べた物件は、もう片方には出ません。"],
     ["Safari で使っているとき", "Safari を使った日が7日分たまる間に MICHILU を一度も開かないと、Safari が保存データを消すことがあります。カレンダーの7日ではなく、Safari を使わない日は数えません。MICHILU を開けば数え直しです。"],
     ["ホーム画面のアプリで使っているとき", "アプリを開くたびに数え直されるため、この条件では消えない想定です。ただしアプリを削除すると消えます。"],
     ["ほかに消える場合", "設定で Web サイトデータを削除したとき、端末の容量が足りないとき、プライベートブラウズ（保存されません）。"],
-    ["機種変更・別の端末", "引き継がれません。「書き出す」でファイルにして、新しい端末で「読み込む」。読み込みは足すだけで、いまの記録は消しません（現地の写真・書類の差出人・照会の文面と宛先・「この筆で進める」を押した筆は書き出しに入りません。地図で直した物件の場所は、履歴・お気に入りに残っている物件の分が入ります）。"],
+    ["機種変更・別の端末", "引き継がれません。「書き出す」でファイルにして、新しい端末で「読み込む」。読み込みは足すだけで、いまの記録は消しません（書類の差出人は、読み込む端末でまだ入れていないときだけ入ります。現地の写真は書き出しに入りません）。"],
   ];
+  // Windows・Mac（PC）では、ホーム画面のアプリの行は出さない。Safari の 7 日の行は Mac の Safari だけ
+  const rows = pcOnly ? all.filter(([k]) => k !== "Safari とホーム画面のアプリ" && k !== "ホーム画面のアプリで使っているとき" && (where.safari || k !== "Safari で使っているとき")) : all;
   /** 1つのファイル（JSON）にまとめ、共有シート（iPhone）かダウンロードで保存する。端末の中で作る */
   const exportNow = async () => {
+    if (desk) askPersist();
     const text = JSON.stringify(makeBundle(), null, 1);
     const name = bundleFileName();
     const f = new File([text], name, { type: "application/json" });
@@ -241,9 +277,11 @@ export function StorageSheet({ open, onClose, standalone, onImported }: { open: 
   };
   const apply = () => {
     if (!pending) return;
+    if (desk) askPersist();
     const r = importBundle(pending.text);
     const a = r.added;
-    setMsg(r.ok ? { text: `読み込みました。履歴 ${a.history}件・お気に入り ${a.favorites}件・確認の記録 ${a.records}件・済んだ印 ${a.checklist}件を足しました（元の記録はそのまま）。` } : { text: "読み込めませんでした。", warn: true });
+    const other = a.other ? `・差出人・照会・地図で直した場所・筆 ${a.other}件` : "";
+    setMsg(r.ok ? { text: `読み込みました。履歴 ${a.history}件・お気に入り ${a.favorites}件・確認の記録 ${a.records}件・済んだ印 ${a.checklist}件${other}を足しました（元の記録はそのまま）。` } : { text: "読み込めませんでした。", warn: true });
     setPending(null);
     onImported?.();
   };
@@ -253,7 +291,9 @@ export function StorageSheet({ open, onClose, standalone, onImported }: { open: 
   };
   return (
     <Sheet title="調査記録の書き出し・読み込み" open={open} onClose={onClose}>
-      <p className="text-[13px] leading-[1.6] text-ink">履歴・お気に入り・確認の記録・済んだ印を1つのファイルにまとめます。機種変更や、Safari のデータ削除への備えに。</p>
+      <p className="text-[13px] leading-[1.6] text-ink">
+        履歴・お気に入り・確認の記録・済んだ印・書類の差出人・照会の文面と宛先などを1つのファイルにまとめます。{desk ? "ブラウザのデータ削除や、端末を替えるときの備えに。" : "機種変更や、Safari のデータ削除への備えに。"}
+      </p>
       <div className="mt-3 flex gap-2">
         <button onClick={() => void exportNow()} className="press flex h-[46px] flex-1 items-center justify-center gap-1.5 rounded-[14px] font-semibold leading-none text-white" style={{ fontSize: 15, background: NAVY }}>
           <Download size={17} strokeWidth={2} absoluteStrokeWidth />
@@ -282,6 +322,12 @@ export function StorageSheet({ open, onClose, standalone, onImported }: { open: 
             書き出した日時：{fmt(pending.summary.exportedAt)}
             <br />
             履歴 {pending.summary.history}件・お気に入り {pending.summary.favorites}件・確認の記録 {pending.summary.records}件
+            {pending.summary.extras.length > 0 && (
+              <>
+                <br />
+                ほかに：{pending.summary.extras.join("・")}
+              </>
+            )}
             {pending.summary.first.length > 0 && (
               <>
                 <br />
@@ -309,9 +355,15 @@ export function StorageSheet({ open, onClose, standalone, onImported }: { open: 
           </div>
         ))}
       </dl>
-      <Callout title={standalone ? "ホーム画面のアプリで開いています" : "ホーム画面に追加すると消えにくくなります"}>
-        {standalone ? "この開き方なら、Safari の7日の条件は当てはまりません。念のため、ときどき書き出しておくと安心です。" : "右上の ≡ の「ホーム画面に追加」から追加できます。追加したアプリは Safari とは別の保存場所になるので、履歴は引き継がれません（書き出して読み込めば移せます）。"}
-      </Callout>
+      {pcOnly ? (
+        <Callout title="会社の PC で使うとき">会社の PC では、ブラウザを閉じるとデータを消す設定のことがあります。ときどき書き出しておくと安心です。</Callout>
+      ) : desk && where.kind === "ipad" ? (
+        <Callout title="ホーム画面に追加すると消えにくくなります">Safari の共有ボタンから「ホーム画面に追加」したアプリで使うと、7 日の条件では消えません。追加したアプリは Safari とは別の保存場所になるので、履歴は引き継がれません（書き出して読み込めば移せます）。</Callout>
+      ) : (
+        <Callout title={standalone ? "ホーム画面のアプリで開いています" : "ホーム画面に追加すると消えにくくなります"}>
+          {standalone ? "この開き方なら、Safari の7日の条件は当てはまりません。念のため、ときどき書き出しておくと安心です。" : "右上の ≡ の「ホーム画面に追加」から追加できます。追加したアプリは Safari とは別の保存場所になるので、履歴は引き継がれません（書き出して読み込めば移せます）。"}
+        </Callout>
+      )}
     </Sheet>
   );
 }

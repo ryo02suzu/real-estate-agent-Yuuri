@@ -19,11 +19,10 @@
 // 寸法は幅393ptの値で、画面の幅に合わせて拡大・縮小する（components/app/zoom.ts）。PC はこの画面を使わない（PC の設定・使い方は
 // components/desk/overlays.tsx）。CSS は app/globals.css の .menu-*
 import { Activity, ArrowRight, Bell, Building2, Check, ChevronRight, CircleHelp, Database, Download, FilePenLine, FileText, LoaderCircle, LocateFixed, Map as MapIcon, MapPin, Monitor, Search, ShieldCheck, Smartphone, Sparkles, Star, UserRound, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { stamp } from "@/lib/app/history-view";
 import { backupNote, recordedCount, resumeTarget, senderNote, templateNote } from "@/lib/app/menu";
 import { placeLine } from "@/lib/app/scene";
-import { EXPORTED_EVENT, lastExported } from "@/lib/backup";
 import type { HistoryItem } from "@/lib/history";
 import { useInquirySettings } from "@/lib/inquiry-store";
 import { allRecords } from "@/lib/records";
@@ -40,6 +39,7 @@ import { TABS, tabOf } from "./result-head";
 import { reducedMotion } from "./tokens";
 import { composing } from "@/lib/app/ime";
 import { openDiag } from "../diag-sheet";
+import { useLastExported } from "./info";
 import { useBackLayer } from "./back-layer";
 
 /** メニューのページ（下のメニューのページと、その他） */
@@ -88,22 +88,6 @@ const GLASS_BTN: CSSProperties = {
 
 /** 上から順に浮き上がる遅れ（.menu-rise） */
 const rise = (i: number): CSSProperties => ({ "--d": `${i * 42}ms` }) as CSSProperties;
-
-/** 最後に書き出した日時（書き出すと読み直す） */
-function useLastExported(): number | null {
-  return useSyncExternalStore(
-    (cb) => {
-      addEventListener(EXPORTED_EVENT, cb);
-      addEventListener("storage", cb);
-      return () => {
-        removeEventListener(EXPORTED_EVENT, cb);
-        removeEventListener("storage", cb);
-      };
-    },
-    lastExported,
-    () => null,
-  );
-}
 
 /** 円の真ん中と大きさ（画面の px）。r0 はボタンの円、r1 は画面のいちばん遠い角まで */
 type Circle = { x: number; y: number; r0: number; r1: number };

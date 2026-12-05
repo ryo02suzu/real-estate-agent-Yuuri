@@ -55,6 +55,26 @@ export function setLotOk(key: string, ok: boolean): void {
   save(ok ? [key, ...rest] : rest);
 }
 
+/** 書き出し：覚えている筆の全部（新しい順） */
+export const exportLotOk = (): string[] => parse(lotOkSnapshot());
+
+/** 読み込み：覚えていない筆を足す（いまの筆はそのまま前に。上限まで）。足した数を返す */
+export function mergeLotOk(list: unknown): number {
+  if (!Array.isArray(list)) return 0;
+  const mine = parse(lotOkSnapshot());
+  const seen = new Set(mine);
+  const add: string[] = [];
+  for (const k of list) {
+    if (typeof k !== "string" || !k || k.length > 200 || seen.has(k)) continue;
+    seen.add(k);
+    add.push(k);
+  }
+  const next = [...mine, ...add].slice(0, LOT_OK_MAX);
+  const added = next.length - mine.length;
+  if (added > 0) save(next);
+  return added;
+}
+
 /** 覚えた筆を全部消す（PC の「履歴を全部消す」で、履歴・覚えた場所と一緒に消す） */
 export function clearLotOk(): void {
   save([]);

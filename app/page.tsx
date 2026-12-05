@@ -323,6 +323,10 @@ export default function Home() {
         }}
         onForgetPlace={forgetPicked}
         onShowLot={showLot}
+        onReloadStores={() => {
+          setHistory(loadHistory());
+          setFavorites(loadFavorites());
+        }}
         onHome={shown ? () => void backHome() : undefined}
       />
     );

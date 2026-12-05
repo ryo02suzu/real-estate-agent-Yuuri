@@ -4,6 +4,10 @@ import { toggleDone } from "./checklist";
 import { loadFavorites, toggleFavorite } from "./favorites";
 import { addHistory, loadHistory } from "./history";
 import { loadRecords, writeRecord } from "./records";
+import { loadSender, saveSender } from "./sender";
+import { exportInquiryBook, loadInquirySettings, saveInquirySettings, saveInquiryTo } from "./inquiry-store";
+import { exportPlaces, rememberPlace } from "./app/picked-places";
+import { clearLotOk, exportLotOk, setLotOk } from "./app/lot-ok";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -16,6 +20,7 @@ beforeEach(() => {
     key: () => null,
     length: 0,
   };
+  clearLotOk();
 });
 
 describe("書き出しと読み込み", () => {
@@ -28,16 +33,63 @@ describe("書き出しと読み込み", () => {
     const s = bundleSummary(text);
     expect(s).toMatchObject({ ok: true, history: 1, favorites: 1, records: 1, first: ["東京都渋谷区神南一丁目19番11号"] });
 
-    // 別の端末（空）に読み込む
+    // 別の端末（空）に読み込む（筆の記録は、保存できない端末用の「開いている間だけ」の分も空にする）
     store.clear();
+    clearLotOk();
     const r = importBundle(text);
-    expect(r.added).toEqual({ history: 1, favorites: 1, records: 1, checklist: 1 });
+    expect(r.added).toEqual({ history: 1, favorites: 1, records: 1, checklist: 1, other: 0 });
     expect(loadHistory()).toHaveLength(1);
     expect(loadFavorites()).toHaveLength(1);
     expect(loadRecords("a:x").items.road?.kind.done).toBe(true);
     // もう一度読み込んでも増えない
-    expect(importBundle(text).added).toEqual({ history: 0, favorites: 0, records: 0, checklist: 0 });
+    expect(importBundle(text).added).toEqual({ history: 0, favorites: 0, records: 0, checklist: 0, other: 0 });
   });
+  it("版 2：差出人・照会のひな形と宛先・地図で直した場所・「この筆で進める」の筆も入れ、足すだけで読み込む（CMP-06）", () => {
+    saveSender({ company: "株式会社テスト不動産", person: "担当", phone: "03-0000-0000", email: "" });
+    saveInquirySettings({ list: [{ id: "t-1", name: "自分の文面", subject: "件名", body: "本文" }], fax: "{番号}@fax.example", pick: "t-1" });
+    saveInquiryTo("東京都渋谷区|建築指導課", { email: "a@example.jp", fax: "", phone: "" }, 1000);
+    rememberPlace("渋谷区神南1-19-11", 35.6625, 139.7, 1000);
+    setLotOk("渋谷区神南一丁目|51-3", true);
+    const text = JSON.stringify(makeBundle(new Date("2026-12-01T00:00:00Z")));
+    const b = JSON.parse(text);
+    expect(b.version).toBe(2);
+    expect(bundleSummary(text)).toMatchObject({ ok: true, extras: ["書類の差出人", "照会の文面と宛先", "地図で直した場所 1件", "「この筆で進める」の筆 1件"] });
+
+    // 別の端末（空）に読み込む（筆の記録は、保存できない端末用の「開いている間だけ」の分も空にする）
+    store.clear();
+    clearLotOk();
+    expect(importBundle(text).added.other).toBe(1 + 2 + 1 + 1 + 1);
+    expect(loadSender().company).toBe("株式会社テスト不動産");
+    expect(loadInquirySettings().list.map((t) => t.id)).toEqual(["t-1"]);
+    expect(loadInquirySettings().fax).toBe("{番号}@fax.example");
+    expect(Object.keys(exportInquiryBook())).toEqual(["東京都渋谷区|建築指導課"]);
+    expect(exportPlaces().map((p) => p.q)).toEqual(["渋谷区神南1-19-11"]);
+    expect(exportLotOk()).toEqual(["渋谷区神南一丁目|51-3"]);
+    // もう一度読み込んでも増えない
+    expect(importBundle(text).added.other).toBe(0);
+  });
+
+  it("版 2 の読み込みは上書きしない：差出人はこの端末が空のときだけ、同じひな形・同じ住所の新しい場所は残す", () => {
+    saveSender({ company: "ファイルの会社", person: "", phone: "", email: "" });
+    saveInquirySettings({ list: [{ id: "t-1", name: "ファイルの文面", subject: "", body: "" }], fax: "", pick: "t-1" });
+    rememberPlace("渋谷区神南1-19-11", 35.0, 139.0, 1000);
+    const text = JSON.stringify(makeBundle());
+    store.clear();
+    saveSender({ company: "この端末の会社", person: "", phone: "", email: "" });
+    saveInquirySettings({ list: [{ id: "t-1", name: "この端末の文面", subject: "", body: "" }], fax: "", pick: "t-1" });
+    rememberPlace("渋谷区神南1-19-11", 35.6625, 139.7, 2000);
+    expect(importBundle(text).added.other).toBe(0);
+    expect(loadSender().company).toBe("この端末の会社");
+    expect(loadInquirySettings().list[0].name).toBe("この端末の文面");
+    expect(exportPlaces()[0].lat).toBe(35.6625);
+  });
+
+  it("版 1 のファイル（前の書き出し）も、今までどおり読み込める", () => {
+    const v1 = JSON.stringify({ app: "michilu", version: 1, exportedAt: "2026-10-25T00:00:00Z", history: [{ address: "東京都渋谷区神南一丁目19番11号", city: "渋谷区", at: 1000 }], favorites: [], records: [], checklist: {} });
+    expect(bundleSummary(v1)).toMatchObject({ ok: true, history: 1, extras: [] });
+    expect(importBundle(v1).added).toEqual({ history: 1, favorites: 0, records: 0, checklist: 0, other: 0 });
+  });
+
   it("MICHILU のファイルでなければ断る", () => {
     expect(bundleSummary("{}")).toMatchObject({ ok: false });
     expect(bundleSummary("not json")).toMatchObject({ ok: false });

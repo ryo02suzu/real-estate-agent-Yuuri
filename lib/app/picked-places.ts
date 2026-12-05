@@ -67,6 +67,29 @@ function save(list: PickedPlace[]): void {
   }
 }
 
+/** 書き出し：覚えた場所の全部（新しい順） */
+export const exportPlaces = (): PickedPlace[] => load();
+
+/**
+ * 読み込み：覚えていない住所・地番の場所を足す（同じ住所・地番は、新しく覚えた方を残す）。新しい順に並べ直し、上限まで。足した数を返す
+ */
+export function mergePlaces(list: unknown): number {
+  if (!Array.isArray(list)) return 0;
+  const mine = load();
+  const byKey = new Map(mine.map((p) => [placeKey(p.q), p]));
+  let added = 0;
+  for (const p of list as Partial<PickedPlace>[]) {
+    if (!p || typeof p.q !== "string" || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || !Number.isFinite(p.at)) continue;
+    const k = placeKey(p.q);
+    const have = byKey.get(k);
+    if (!k || (have && have.at >= (p.at as number))) continue;
+    byKey.set(k, { q: p.q.slice(0, 200), lat: p.lat as number, lng: p.lng as number, at: p.at as number, ...(typeof p.address === "string" && p.address ? { address: p.address.slice(0, 200) } : {}) });
+    added++;
+  }
+  if (added) save([...byKey.values()].sort((a, b) => b.at - a.at));
+  return added;
+}
+
 /** 前に地図で選んだ場所（無ければ undefined） */
 export function recallPlace(q: string): PickedPlace | undefined {
   const k = placeKey(q);

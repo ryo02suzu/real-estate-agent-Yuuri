@@ -39,6 +39,17 @@ export function backupNote(last: number | null, now: number, items: number): { t
   return { text: "機種変更・データの消失への備え", warn: false };
 }
 
+/**
+ * PC・iPad の「調査記録の書き出し・読み込み」で出す一言の分け方（CMP-03）：ホーム画面に追加したアプリ（app）・iPad の Safari の
+ * タブ（ipad。iPadOS の Safari は Mac と名のるので、指で触れる点の数で見分ける）・そのほかの PC（pc）。safari は Safari の
+ * 「使った日が7日分たまると消すことがある」決まりが当てはまるブラウザか（iPad と Mac の Safari）
+ */
+export function deskStorageKind(ua: string, touchPoints: number, standalone: boolean): { kind: "app" | "ipad" | "pc"; safari: boolean } {
+  const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+  const safari = ipad || (/Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|OPR/.test(ua));
+  return { kind: standalone ? "app" : ipad ? "ipad" : "pc", safari };
+}
+
 /** 確認の記録がある物件の数（確認事項を1つでも書いた物件。消して空になった物件は数えない） */
 export function recordedCount(list: readonly PropertyRecords[]): number {
   return list.filter((r) => Object.values(r.items).some((t) => !!t && Object.keys(t).length > 0)).length;

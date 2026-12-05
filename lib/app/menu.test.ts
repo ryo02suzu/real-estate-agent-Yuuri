@@ -3,7 +3,7 @@ import { lastExported, noteExported } from "../backup";
 import { EMPTY_SETTINGS } from "../inquiry-store";
 import type { PropertyRecords } from "../records";
 import { EMPTY_SENDER, senderShort } from "../sender";
-import { backupNote, recordedCount, resumeTarget, senderNote, templateNote } from "./menu";
+import { backupNote, deskStorageKind, recordedCount, resumeTarget, senderNote, templateNote } from "./menu";
 
 // 端末の localStorage の代わり（テストの間だけ）
 const store = new Map<string, string>();
@@ -70,5 +70,23 @@ describe("右上のメニューの一言", () => {
     const rec = (key: string, items: PropertyRecords["items"]): PropertyRecords => ({ key, label: key, items, updatedAt: 1 });
     expect(recordedCount([])).toBe(0);
     expect(recordedCount([rec("a", { road: { kind: { done: true, at: 1 } } }), rec("b", {}), rec("c", { road: {} }), rec("d", { hazard: { flood: { done: false, note: "メモ", at: 1 } } })])).toBe(2);
+  });
+});
+
+describe("PC・iPad の書き出しの一言の分け方（CMP-03）", () => {
+  const IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+  const WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+  const MAC_CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+  it("iPad の Safari（Mac と名のる）は、触れる点の数で iPad と見分ける", () => {
+    expect(deskStorageKind(IPAD, 5, false)).toEqual({ kind: "ipad", safari: true });
+    expect(deskStorageKind("Mozilla/5.0 (iPad; CPU OS 16_7 like Mac OS X) AppleWebKit/605.1.15 Version/16.6 Mobile/15E148 Safari/604.1", 5, false).kind).toBe("ipad");
+  });
+  it("Mac の Safari は PC（7日の決まりは当てはまる）、Mac の Chrome・Windows は当てはまらない", () => {
+    expect(deskStorageKind(IPAD, 0, false)).toEqual({ kind: "pc", safari: true });
+    expect(deskStorageKind(MAC_CHROME, 0, false)).toEqual({ kind: "pc", safari: false });
+    expect(deskStorageKind(WIN, 0, false)).toEqual({ kind: "pc", safari: false });
+  });
+  it("ホーム画面に追加したアプリで開いていれば app", () => {
+    expect(deskStorageKind(IPAD, 5, true).kind).toBe("app");
   });
 });
