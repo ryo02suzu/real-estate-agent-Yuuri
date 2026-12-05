@@ -432,6 +432,30 @@ describe("住所検索の答えを分け合う", () => {
     expect(await other).toHaveLength(1);
     expect(asked).toHaveLength(1);
   });
+  it("ほかの人（入力途中の候補）が聞いている途中の答えが 0 件だったら、待っていた人はいま聞き直す（候補のときの 0 件で「見つからない」にしない）", async () => {
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    let n = 0;
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(decodeURIComponent(url.split("AddressSearch?q=")[1] ?? ""));
+        // 1 回目（候補）は、障害で 0 件。2 回目（聞き直し）は見つかる
+        if (++n === 1) {
+          await gate;
+          return { ok: true, status: 200, json: async () => [] };
+        }
+        return { ok: true, status: 200, json: async () => [item("東京都渋谷区神南一丁目１９番１１号")] };
+      }),
+    );
+    const suggest = geocodeCandidates("渋谷区神南1-19-11");
+    const search = geocodeCandidates("渋谷区神南1-19-11");
+    open();
+    expect(await suggest).toEqual([]);
+    expect(await search).toHaveLength(1);
+    expect(asked).toEqual(["渋谷区神南1-19-11", "渋谷区神南1-19-11"]);
+  });
   it("住所検索が動いているかの確かめは、覚えた答えを使わず、いま聞く", async () => {
     const asked = stub({ 東京都千代田区: ["東京都千代田区"] });
     expect(await geocoderAlive()).toBe(true);

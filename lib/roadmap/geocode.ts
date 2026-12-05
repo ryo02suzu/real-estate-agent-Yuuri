@@ -64,14 +64,15 @@ const ANSWER_MS = 120_000;
 /** 答えを読んだ fetch（替わったら、前の答えは使わない。試験で答えを替えたとき） */
 let answersBy: typeof fetch | undefined;
 
-function sharedAnswer(url: string): Promise<AddressItem[]> {
+/** shared：ほかの人（入力途中の候補など）が先に聞いた答え（この呼び出しでは聞いていない） */
+function sharedAnswer(url: string): { items: Promise<AddressItem[]>; shared: boolean } {
   if (answersBy !== globalThis.fetch) {
     answers.clear();
     answersBy = globalThis.fetch;
   }
   const now = Date.now();
   const hit = answers.get(url);
-  if (hit && now - hit.at < ANSWER_MS) return hit.items;
+  if (hit && now - hit.at < ANSWER_MS) return { items: hit.items, shared: true };
   // 分け合うので、一人が止めても読み続ける（止めた人は下の stopWith で先に抜ける。答えは約 1KB）
   const items = answered(netJson<AddressItem[]>(url, GEO()), () => new GeocoderUnavailable("住所検索が失敗を返しました")).then((x) => x ?? []);
   answers.set(url, { at: now, items });
@@ -80,7 +81,7 @@ function sharedAnswer(url: string): Promise<AddressItem[]> {
     if (answers.get(url)?.items === items) answers.delete(url);
   };
   items.then((list) => !list.length && forget(), forget);
-  return items;
+  return { items, shared: false };
 }
 
 /** 止める合図が来たら、答えを待たずに抜ける（読み込みそのものは、ほかの人のために続ける） */
@@ -100,9 +101,16 @@ function stopWith<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
  */
 export async function geocodeCandidates(address: string, { signal, fresh = false }: { signal?: AbortSignal; fresh?: boolean } = {}): Promise<GeocodeResult[]> {
   const url = `https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(address)}`;
-  const items = fresh
-    ? ((await answered(netJson<AddressItem[]>(url, GEO(signal)), () => new GeocoderUnavailable("住所検索が失敗を返しました"))) ?? [])
-    : await stopWith(sharedAnswer(url), signal);
+  const ask = async () => (await answered(netJson<AddressItem[]>(url, GEO(signal)), () => new GeocoderUnavailable("住所検索が失敗を返しました"))) ?? [];
+  let items: AddressItem[];
+  if (fresh) items = await ask();
+  else {
+    const share = sharedAnswer(url);
+    items = await stopWith(share.items, signal);
+    // ほかの人（入力途中の候補）が聞いた答えが 0 件だったら、いま聞き直す（住所検索は障害などで 0 件を返すことがある。分け合う前は
+    // 「検索」を押すと必ず聞き直していたので、候補のときの 0 件で「見つかりませんでした」にしない。PERF-10）
+    if (!items.length && share.shared) items = await ask();
+  }
   const seen = new Set<string>();
   const list = items
     .map((it) => ({ lat: it.geometry.coordinates[1], lng: it.geometry.coordinates[0], matchedAddress: it.properties.title }))
