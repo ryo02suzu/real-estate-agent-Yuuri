@@ -44,7 +44,8 @@ describe("駅を場所ごとのますで読む（PERF-02）", () => {
       pts.push([p[1] + 0.004, p[0] - 0.003]);
     }
     for (const [lat, lng] of pts) same(await nearStations(lat, lng), nearbyStations(lat, lng, full));
-  });
+    // 1 つだけで約 3 秒。全部のテストを一緒に動かすと 5 秒（決まりの待ち時間）を超えて落ちることがあるので、待ち時間を延ばす
+  }, 30_000);
   it("ますの一覧に無いますは読まない（海の上は読まない）", () => {
     expect(stationCellsAround(30.0, 135.0, 2000)).toEqual([]);
   });
