@@ -110,6 +110,13 @@ function openingAtStart(): boolean {
 }
 
 /** 時計に合わせた時間帯と太陽（物件の場所の太陽。5 分ごとに見直す） */
+/** 検索欄へ（入っている住所を選んだ状態。⌘K・Ctrl+K・「/」と、キーボードで最初に止まる「検索欄へ」） */
+function focusAddress(): void {
+  const field = document.getElementById("address") as HTMLInputElement | null;
+  field?.focus();
+  field?.select();
+}
+
 function useClockSun(lat: number, lng: number): { tod: DeskTod; az: number; alt: number } {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -185,6 +192,20 @@ export function DesktopShell({
   useEffect(() => {
     if (shown) announce(resultMessage(displayAddress(shown.query)));
   }, [shown]);
+  // キーボードで調べた（Enter・キーで選んだ候補）ときだけ、結果を出したらフォーカスをカルテの見出し（見つからない・選ぶときは
+  // 真ん中のカード）へ移す（前は body に落ち、Tab で地図の部品から順にたどり直していた）。マウス・指で調べたときは動かさない
+  const focusAfter = useRef(false);
+  const viaKeys = (kb: boolean) => (focusAfter.current = kb);
+  useEffect(() => {
+    if (!shown || !focusAfter.current) return;
+    focusAfter.current = false;
+    const id = requestAnimationFrame(() => document.querySelector<HTMLElement>(".desk-karte [data-focus-home], .desk-card[tabindex]")?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(id);
+  }, [shown]);
+  // 調べ終わっても結果が変わらなかった（読めなかった・止めた）ときは、あとで別の操作で結果が変わってもフォーカスを動かさない
+  useEffect(() => {
+    if (!loading) focusAfter.current = false;
+  }, [loading]);
   const reduced = useReduced();
   const motion = useMotionSetting();
   const [mac] = useState(isMac);
@@ -289,11 +310,9 @@ export function DesktopShell({
       const k = e.key.toLowerCase();
       if ((k === "k" && (e.metaKey || e.ctrlKey) && !e.altKey) || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
         if (composing(e)) return;
-        const field = document.getElementById("address") as HTMLInputElement | null;
-        if (!field) return;
+        if (!document.getElementById("address")) return;
         e.preventDefault();
-        field.focus();
-        field.select();
+        focusAddress();
         return;
       }
       if (e.key === "Escape" && wide && !composing(e) && !document.querySelector("[role=dialog]")) setWide(false);
@@ -380,8 +399,18 @@ export function DesktopShell({
 
   return (
     <div className="desk" data-theme={prefs.theme} data-karte={karteShown ? "1" : undefined} data-wide={wide ? "1" : undefined} data-ovwide={overlay === "docs" || overlay === "compare" ? "1" : undefined} data-ov={overlay ? "1" : undefined} data-view={view} data-motion={motionOn ? undefined : "off"} style={deskStyle}>
+      {/* キーボードで最初に止まる所（ふだんは見えない。Tab で止まると左上に出る）。前は地図・ズーム・出典・地図の道具の
+          17 番目にやっと検索欄だった。リンク（#…）にしないのは、URL の # を住所の受け渡しに使っているため */}
+      <button type="button" className="btn desk-skip" onClick={() => focusAddress()}>
+        検索欄へ
+      </button>
+      {ok && (
+        <button type="button" className="btn desk-skip" onClick={() => document.querySelector<HTMLElement>(".desk-karte [data-focus-home]")?.focus()}>
+          物件のカルテへ
+        </button>
+      )}
       {/* 全面：地図（いつも読み込んでおき、3D の間は見せない）と 3D */}
-      <div className="desk-stage">
+      <div className="desk-stage" role="region" aria-label="地図と 3D">
         <div className="desk-layer" hidden={view !== "map"} aria-hidden={view !== "map"}>
           <MapPanel
             point={point}
@@ -418,7 +447,7 @@ export function DesktopShell({
         <h1 className="sr-only">MICHILU：住所か地番から、物件のまわりの道路・法令・ハザードを地図と 3D で調べる</h1>
         {/* 画面読み上げへのお知らせ（見えない。結果を出した・読めなかった・読み直した。lib/app/announce.ts） */}
         <LiveRegion />
-        <Topbar input={input} setInput={setInput} loading={loading} searching={searching} onSearch={onSearch} onPick={onSuggest} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={onPickHistory} />
+        <Topbar input={input} setInput={setInput} loading={loading} searching={searching} onSearch={(kb) => (viaKeys(kb), onSearch())} onPick={(a, kb) => (viaKeys(kb), onSuggest(a))} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={(h, kb) => (viaKeys(kb), onPickHistory(h))} />
         <Rail
           open={overlay}
           onOpen={onRail}
@@ -559,7 +588,8 @@ export function DesktopShell({
           <Banner loading={loading} error={error ?? (offline ? OFFLINE_NOTE : null)} />
 
           {shown && !ok && !overlay && (
-            <div className="desk-card glass">
+            // tabIndex：キーボードで調べて見つからなかった・選ぶとき、ここへフォーカスを移す
+            <div className="desk-card glass" tabIndex={-1}>
               <ResultView query={shown.query} result={shown.result} onPick={onPickAddress} desktop />
             </div>
           )}

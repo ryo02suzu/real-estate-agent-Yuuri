@@ -44,9 +44,10 @@ export function Topbar({
   loading: boolean;
   /** いま調べている住所・地番（地図で選んだ地点は null） */
   searching?: string | null;
-  onSearch: () => void;
+  /** kb：キーボードで調べた（Enter・キーで選んだ候補。結果を出したら、カルテの見出しへフォーカスを移す。マウス・指では移さない） */
+  onSearch: (kb: boolean) => void;
   /** 入力途中の候補を選んだ（その住所で調べる） */
-  onPick?: (address: string) => void;
+  onPick?: (address: string, kb: boolean) => void;
   onHome: () => void;
   tod: DeskTod;
   /** 時計に合わせている（押すと上の帯で選ぶに変わる） */
@@ -57,9 +58,16 @@ export function Topbar({
   mac: boolean;
   /** 入力が空のとき、検索欄の下に例と一緒に出す最近の検索（押すとその物件を開く） */
   recent?: HistoryItem[];
-  onPickHistory?: (item: HistoryItem) => void;
+  onPickHistory?: (item: HistoryItem, kb: boolean) => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  // 調べた字（Enter・調べる・候補）。打ち直すまでは候補を聞き直さない（前は調べ終わると候補をまた出し、結果のカルテや
+  // 「見つかりませんでした」のカードの上に、候補の一覧が残っていた）
+  const submitted = useRef<string | null>(null);
+  // キーボードで押した（Enter・Space）。マウス・指で押したら消す
+  const keyed = useRef(false);
+  // 検索欄を指・ペンで押してから打っている（iPad の画面のキーボード）。調べたらキーボードを閉じ、フォーカスは動かさない
+  const touched = useRef(false);
   // 調べている住所のままなら「調べています」。打ち直したら「調べる」（押すと新しい検索が前の検索に代わる）
   const busy = loading && (searching == null || input.trim() === searching.trim());
   // 入力途中の候補：入力が止まって 0.35 秒たったら、国土地理院の住所検索に聞く（古い返事は捨てる）
@@ -68,7 +76,7 @@ export function Topbar({
   const [focused, setFocused] = useState(false);
   const asked = useRef("");
   useEffect(() => {
-    if (!onPick || !focused || loading || !wantsSuggest(input)) return;
+    if (!onPick || !focused || loading || !wantsSuggest(input) || input === submitted.current) return;
     const q = input;
     const timer = setTimeout(() => {
       asked.current = q;
@@ -86,24 +94,38 @@ export function Topbar({
   const showSugs = !!onPick && focused && !loading && wantsSuggest(input) && sugs.length > 0;
   // 入力が空で検索欄を押したとき：例の住所・地番と最近の検索（前はホームの真ん中のカードにあった。日本の絵を隠さないように、ここへ移した）
   const homeOpts = [
-    ...EXAMPLES.map((q) => ({ key: `ex:${q}`, label: q, recent: false, run: () => { setInput(q); onPick?.(q); } })),
-    ...recent.slice(0, 3).map((h) => ({ key: `h:${historyKey(h)}`, label: placeTitle(h).title || h.address, recent: true, run: () => onPickHistory?.(h) })),
+    ...EXAMPLES.map((q) => ({ key: `ex:${q}`, label: q, recent: false })),
+    ...recent.slice(0, 3).map((h) => ({ key: `h:${historyKey(h)}`, label: placeTitle(h).title || h.address, recent: true })),
   ];
   const showHome = !!onPick && focused && !loading && !input.trim();
   const listSize = showSugs ? sugs.length : showHome ? homeOpts.length : 0;
-  const runHome = (i: number) => {
-    setActive(-1);
-    field.current?.blur();
-    homeOpts[i]?.run();
-  };
-  const pick = (s: Suggestion, i: number) => {
+  // 調べたら候補を閉じる。キーボードで調べたときは検索欄にフォーカスを残し（読めなかったときに打ち直せる。結果が出たら
+  // カルテの見出しへ移る。desktop-shell.tsx）、マウス・指のときは外す（iPad の画面のキーボードを閉じる）
+  const done = (q: string, kb: boolean) => {
+    submitted.current = q;
     setSugs([]);
     setActive(-1);
-    field.current?.blur();
+    if (!kb) field.current?.blur();
+  };
+  const viaKeys = () => keyed.current && !touched.current;
+  const runHome = (i: number, kb: boolean) => {
+    const o = homeOpts[i];
+    if (!o) return;
+    const h = o.recent ? recent[i - EXAMPLES.length] : null;
+    // 最近の検索は、その住所が検索欄に入る（app/page.tsx の pickHistory）
+    done(h ? h.address : o.label, kb);
+    if (h) onPickHistory?.(h, kb);
+    else {
+      setInput(o.label);
+      onPick?.(o.label, kb);
+    }
+  };
+  const pick = (s: Suggestion, i: number, kb: boolean) => {
     // 号・枝番まで当たらない先頭の候補は、入れたとおりの住所で調べる（lib/roadmap/suggest.ts の suggestPickQuery）
     const q = suggestPickQuery(s, i, input);
+    done(q, kb);
     setInput(q);
-    onPick?.(q);
+    onPick?.(q, kb);
   };
   return (
     <header className="desk-topbar glass">
@@ -117,8 +139,14 @@ export function Topbar({
         aria-label="住所・地番で調べる"
         onSubmit={(e) => {
           e.preventDefault();
-          onSearch();
+          const kb = viaKeys();
+          done(input, kb);
+          onSearch(kb);
         }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") keyed.current = true;
+        }}
+        onPointerDown={() => (keyed.current = false)}
       >
         <Search size={18} strokeWidth={1.9} aria-hidden className="shrink-0 text-[var(--muted)]" />
         <label htmlFor="address" className="sr-only">
@@ -133,7 +161,11 @@ export function Topbar({
             if (!wantsSuggest(e.target.value)) setSugs([]);
           }}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            touched.current = false;
+          }}
+          onPointerDown={(e) => (touched.current = e.pointerType === "touch" || e.pointerType === "pen")}
           onKeyDown={(e) => {
             // 日本語の変換中（変換を確定する Enter・候補を選ぶ矢印・変換をやめる Esc）は、候補の操作にしない（lib/app/ime.ts）
             if (!listSize || composing(e)) return;
@@ -143,8 +175,8 @@ export function Topbar({
               setActive((a) => (e.key === "ArrowDown" ? (a + 1) % n : (a - 1 + n) % n));
             } else if (e.key === "Enter" && active >= 0) {
               e.preventDefault();
-              if (showSugs) pick(sugs[active], active);
-              else runHome(active);
+              if (showSugs) pick(sugs[active], active, !touched.current);
+              else runHome(active, !touched.current);
             } else if (e.key === "Escape") {
               setSugs([]);
               setActive(-1);
@@ -194,7 +226,7 @@ export function Topbar({
                 // 押したときに検索欄の focus が外れて候補が消える前に選ぶ
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  pick(s, i);
+                  pick(s, i, false);
                 }}
                 onMouseEnter={() => setActive(i)}
               >
@@ -222,7 +254,7 @@ export function Topbar({
                   className={i === active ? "on" : undefined}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    runHome(i);
+                    runHome(i, false);
                   }}
                   onMouseEnter={() => setActive(i)}
                 >

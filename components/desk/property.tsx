@@ -471,7 +471,8 @@ export function DeskProperty(props: Props) {
   const statusLabel = `調査の進み具合 ${doneN}/${data.triage.actions.length}。要注意${!warns && unread ? "は未確定" : `${warns}件`}・要確認${checks}件${failedN ? `・読み込めず${failedN}件` : ""}・次にやること${left}件。押すと要注意点と次にやることを開く`;
 
   const karte = (
-    <aside className="desk-karte glass is-new" aria-label="物件のカルテ">
+    // 物件のカルテがこの画面の主な中身（main。キーボード・画面読み上げで「本文へ」飛べる）
+    <main className="desk-karte glass is-new" aria-label="物件のカルテ">
       <div className="desk-scroll" ref={scrollRef}>
         <div className="head">
           <div className="town">
@@ -497,12 +498,15 @@ export function DeskProperty(props: Props) {
             {lotNumber ? (
               <>
                 <span className="label">地番</span>
-                <h2 className="num" title={`${kuikiLabel(lotParcel!.kuiki)} ${chibanLabel(lotParcel!.chibanRaw)}`}>
+                {/* data-focus-home：キーボードで調べた・「物件のカルテへ」・重ねた画面を閉じたあとに、フォーカスを戻す所 */}
+                <h2 className="num" tabIndex={-1} data-focus-home title={`${kuikiLabel(lotParcel!.kuiki)} ${chibanLabel(lotParcel!.chibanRaw)}`}>
                   {lotNumber}
                 </h2>
               </>
             ) : (
-              <h2 className="addr">{`${where}${placeSuffix(result, query)}`}</h2>
+              <h2 className="addr" tabIndex={-1} data-focus-home>
+                {`${where}${placeSuffix(result, query)}`}
+              </h2>
             )}
             <span className="acts">
               <button type="button" className="btn ghost icon" onClick={copyAddress} aria-label={copyAddressName} title={`${copyAddressName}（地図の住所検索に貼る）`}>
@@ -681,7 +685,7 @@ export function DeskProperty(props: Props) {
           結果をコピー
         </button>
       </div>
-    </aside>
+    </main>
   );
 
   const title = `${where}${lotNumber ? ` ${lotNumber}` : ""}`;

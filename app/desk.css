@@ -126,6 +126,24 @@
   outline: 2px solid var(--gold-3);
   outline-offset: 2px;
 }
+/* キーボードで最初に止まる「検索欄へ」「物件のカルテへ」（desktop-shell.tsx）。ふだんは見えず、Tab で止まったときだけ左上に出す */
+.desk .desk-skip {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  z-index: 50;
+  box-shadow: var(--shadow-sm);
+}
+.desk .desk-skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .desk .num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
