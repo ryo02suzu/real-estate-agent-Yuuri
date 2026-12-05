@@ -200,7 +200,8 @@ function History({ hit }: { hit: LandPriceHit }) {
             <stop offset="1" stopColor="#f4c25a" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {[hi, lo].map((v) => (
+        {/* 推移がずっと同じ値の地点（檜原村467-1 の 2.36万など）は上下の線が同じ値なので 1 本だけ（前は同じ key が 2 つで、React が警告していた） */}
+        {(hi === lo ? [hi] : [hi, lo]).map((v) => (
           <g key={v}>
             <line x1={PAD.l} x2={CW - PAD.r} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
             <text x={PAD.l - 5} y={y(v) + 3.5} textAnchor="end" fontSize={10} fill="rgba(255,255,255,0.55)">
