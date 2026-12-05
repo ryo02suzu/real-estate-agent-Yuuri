@@ -30,6 +30,7 @@ import { MORIDO_CREDIT, moridoLine } from "@/lib/roadmap/morido";
 import { zoningRows } from "@/lib/roadmap/zoning";
 import { ZONING_CREDIT } from "@/lib/roadmap/zoning-data";
 import { COVERAGE } from "./coverage";
+import { refLandPoint } from "@/lib/app/ratio-hint";
 import type { BuildingState } from "./building-card";
 import type { HazardState } from "./hazard-card";
 import type { LandPriceState } from "./land-price-card";
@@ -130,9 +131,11 @@ function Memo({
   const walks = stations.status === "ok" ? stations.stations : [];
   const facilities = pois.status === "ok" ? pois.pois : [];
   const bHit = building.status === "ok" ? building.result.hit : undefined;
-  // 近くの地価：一番近い地価公示と地価調査を1つずつ（1枚に収めるため）
+  // 近くの地価：1行目は画面と同じ代表の地点（物件の用途地域に合う用途の地点。lib/app/ratio-hint.ts の refLandPoint。確かめ直し 7）。
+  // 2行目は、もう一方の種類（地価公示か地価調査）のいちばん近い地点（1枚に収めるため2つまで）
   const hits = landPrice.status === "ok" ? landPrice.hits : [];
-  const prices = [hits.find((h) => h.kind === "公示"), hits.find((h) => h.kind === "調査")].filter((h) => h !== undefined);
+  const ref = refLandPoint(hits, zoning.status === "ok" ? zoning.zoning.youto[0]?.name : undefined).top;
+  const prices = ref ? [ref, hits.find((h) => h.kind !== ref.kind)].filter((h) => h !== undefined) : [];
   // 調べた日時（印刷した日ではなく、この結果を出した日時）
   const [at] = useState(() => new Date());
   const m = result.municipality;

@@ -238,8 +238,10 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
   const loading = triage.pending.length > 0 && !triage.issues.length;
   // 読み込み中・読めなかったデータがあるときは、要注意が 0 でも「0」と言い切らない（「要注意 —」と、読めなかった数）
   const unread = triage.pending.length + triage.failed.length > 0;
-  // いちばん上の注意と残りの数（前は 2 つを「・」でつなぎ、幅 375px では 2 つめの途中で切れた。COPY-21）
-  const titles = triage.issues[0] ? `${triage.issues[0].title}${triage.issues.length > 1 ? ` ほか${triage.issues.length - 1}件` : ""}` : "";
+  // いちばん上の注意と残りの数（前は 2 つを「・」でつなぎ、幅 375px では 2 つめの途中で切れた。COPY-21）。残りの数は切らずに
+  // 右に残し、長い題のほうを「…」で切る（前は「洪水の浸水想定区域（0.5〜3m） ほか7件」の数が切れた。確かめ直し 7）
+  const first = triage.issues[0]?.title ?? "";
+  const more = triage.issues.length > 1 ? ` ほか${triage.issues.length - 1}件` : "";
   const left = triage.actions.filter((a) => !checklist.done.has(a.id)).length;
   return (
     <div>
@@ -261,9 +263,16 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
               </>
             )}
           </span>
-          <span className="mt-[2px] block truncate leading-[1.35]" style={{ fontSize: 12, color: G.sub }}>
-            {loading ? `${itemList(triage.pending)}を読み込んでいます` : titles || (triage.failed.length ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません")}
-          </span>
+          {!loading && first ? (
+            <span className="mt-[2px] flex leading-[1.35]" style={{ fontSize: 12, color: G.sub }}>
+              <span className="min-w-0 truncate">{first}</span>
+              {more && <span className="shrink-0 whitespace-pre">{more}</span>}
+            </span>
+          ) : (
+            <span className="mt-[2px] block truncate leading-[1.35]" style={{ fontSize: 12, color: G.sub }}>
+              {loading ? `${itemList(triage.pending)}を読み込んでいます` : triage.failed.length ? "読めたデータでは注意は見つかっていません" : "データで見つかった注意はありません"}
+            </span>
+          )}
         </span>
         <span className="flex shrink-0 items-center gap-[2px] font-semibold" style={{ fontSize: 12, color: warns.length ? G.warn : "rgba(255,255,255,0.8)" }}>
           次にやること

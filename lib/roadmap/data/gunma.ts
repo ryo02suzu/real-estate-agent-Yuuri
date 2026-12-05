@@ -92,7 +92,8 @@ const CITIES: Municipality[] = [
     codes: ["10204"],
     coverage: "partial",
     maps: [PREF_ROAD_MAP],
-    contact: { dept: "都市計画部 建築指導課 建築指導係", phone: "0270-27-2762", note: "道路種別は原則、窓口で回答", noPhoneInquiry: true },
+    // 市「土地の調査をする人へ」は道路の種別を「原則、建築指導課窓口にて回答」とし、電話で答えないとは書いていない（確かめ直し 7。前は noPhoneInquiry）
+    contact: { dept: "都市計画部 建築指導課 建築指導係", phone: "0270-27-2762", note: "道路種別は原則、窓口で回答" },
     note: "県の地図で指定道路の一部が確認できる。道路種別は建築指導課の窓口で確認。",
   },
   {

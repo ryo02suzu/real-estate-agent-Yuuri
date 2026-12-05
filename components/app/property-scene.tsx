@@ -547,7 +547,7 @@ export function PropertyBackdrop({ result, data, tab, motion, hold, neighbors, p
       // 地点が近ければ柱の上に、遠ければ土地のそばに「地点の方向」の札
       const far = top.distance > 200;
       const at = far ? within(topAt, c, 90) : topAt;
-      labels.push({ key: "lp", title: `${kindText(top.kind)} ${priceText(top.price)}`, sub: `${top.bearing}へ${metersText(top.distance)}`, color: "#ffd27a", kind: "big", at: [at[0], far ? 6 : 8 + (52 * top.price) / max + 4, at[1]], tabs: ["price"] });
+      labels.push({ key: "lp", title: `${kindText(top.kind)} ${priceText(top.price)}`, sub: `${top.usage}・${top.bearing}へ${metersText(top.distance)}`, color: "#ffd27a", kind: "big", at: [at[0], far ? 6 : 8 + (52 * top.price) / max + 4, at[1]], tabs: ["price"] });
     }
     // 調べた土地の札と隣の土地の札は最後に（重なったら、タブの札を先に出す）
     const lot = parcel && isLotChiban(parcel.chibanRaw) ? registryChiban(parcel.chibanRaw) : null;

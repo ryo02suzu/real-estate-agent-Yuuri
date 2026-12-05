@@ -72,7 +72,7 @@ export type Note = { icon: NoteIcon; title: string; body: string; /** 注意が�
 export type NoteInput = {
   zoning: Zoning;
   /**
-   * その市の都市計画のデータの有無（statusFor）。「都市計画区域の外」と言えるのは、その市の都市計画区域のデータがあるとき
+   * その市区町村の都市計画のデータの有無（statusFor）。「都市計画区域の外」と言えるのは、その市区町村の都市計画区域のデータがあるとき
    * （st.layers.tokei が 1）か、市区町村に都市計画区域が無いと分かっているとき（outside）だけ。どちらでもなければ言わない
    */
   st?: ZoningStatus;

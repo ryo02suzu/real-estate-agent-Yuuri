@@ -87,7 +87,8 @@ const WARDS: Municipality[] = [
     codes: ["13102"],
     coverage: "full",
     maps: [{ kind: "road_type", label: "中央区都市計画情報等閲覧システム", build: chuoMap, verified: true, tip: "開いたら画面の「地図【A】用途地域等」を押し、「【L】建築基準法上の道路種別」に切り替えてください。" }],
-    contact: { dept: "都市整備部 建築課 建築調整係（区役所5階）", phone: "03-3546-5453", note: "場所の取り違えを防ぐため、道路種別は窓口で案内", noPhoneInquiry: true },
+    // 区のよくある質問・道路種別のページは、幅の狭い道・短い道は場所間違いのおそれがあるので窓口へ来るよう案内し、電話で答えないとは書いていない（確かめ直し 7。前は noPhoneInquiry）
+    contact: { dept: "都市整備部 建築課 建築調整係（区役所5階）", phone: "03-3546-5453", note: "場所の取り違えを防ぐため、道路種別は窓口で案内" },
   },
   {
     pref,

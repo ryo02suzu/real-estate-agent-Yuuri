@@ -84,9 +84,9 @@ export const OTHER_LAWS_UNCHECKED = ["景観法", "生産緑地法", "土壌汚�
 /** 調べていない法令の並び（「景観法・生産緑地法・…・建築協定」） */
 export const otherLawsText = (): string => OTHER_LAWS_UNCHECKED.join("・");
 /** 重説で説明する法令の一覧の在りか（宅地建物取引業法施行令3条） */
-/** 道路種別を電話で答えない市区町村の、アプリ自身の一言（結果の文面・下書きで同じ言い方にする） */
-export const PHONE_NOTE = "道路種別は電話では答えてもらえません。窓口で確認してください";
 export const OTHER_LAWS_LIST = "宅地建物取引業法施行令3条";
+/** 道路種別を電話で答えない市区町村（データの noPhoneInquiry）の、アプリ自身の一言（結果の文面・下書きで同じ言い方にする） */
+export const PHONE_NOTE = "道路種別は電話では答えてもらえません。窓口で確認してください";
 
 /** 重要事項説明書（法令上の制限・道路・災害）と販売図面（物件概要）の欄の並びの下書き */
 export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, landRef, schools, stations, pois, confirmed, failed, pending }: DraftInput = {}): DraftSection[] {

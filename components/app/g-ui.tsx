@@ -142,7 +142,7 @@ export function GCell({ label, value, sub, onClick, warn, height = 66, action }:
 }
 
 /** 一覧の1行（丸いアイコン・名前・説明・右の値）。押せる行は右に ›、外のページに行く行は ↗。札の中に重ねて使う */
-export function GRow({ icon, iconBg = "rgba(255,255,255,0.1)", title, titleLines = 1, sub, right, rightColor = G.text, onClick, href, minH = 56, line = true }: { icon?: ReactNode; iconBg?: string; title: ReactNode; /** 見出しを何行まで出すか（避難場所の名前のように、切れると意味が変わるもの。COPY-21） */ titleLines?: 1 | 2; sub?: ReactNode; right?: ReactNode; rightColor?: string; onClick?: () => void; href?: string; minH?: number; line?: boolean }) {
+export function GRow({ icon, iconBg = "rgba(255,255,255,0.1)", title, titleLines = 1, sub, right, rightColor = G.text, onClick, href, minH = 56, line = true }: { icon?: ReactNode; iconBg?: string; title: ReactNode; /** 見出しを何行まで出すか（避難場所の名前のように、切れると意味が変わるもの。COPY-21） */ titleLines?: 1 | 2 | 3; sub?: ReactNode; right?: ReactNode; rightColor?: string; onClick?: () => void; href?: string; minH?: number; line?: boolean }) {
   const body = (
     <>
       {icon && (
@@ -151,7 +151,7 @@ export function GRow({ icon, iconBg = "rgba(255,255,255,0.1)", title, titleLines
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className={`${titleLines === 2 ? "line-clamp-2" : "block truncate"} font-semibold leading-[1.3]`} style={{ fontSize: 15, color: G.text }}>
+        <span className={`${titleLines === 3 ? "line-clamp-3" : titleLines === 2 ? "line-clamp-2" : "block truncate"} font-semibold leading-[1.3]`} style={{ fontSize: 15, color: G.text }}>
           {title}
         </span>
         {sub && (

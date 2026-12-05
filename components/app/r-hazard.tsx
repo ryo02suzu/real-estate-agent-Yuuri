@@ -177,7 +177,9 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
           icon={<Runner size={20} color="#8ff0c8" />}
           iconBg="rgba(69,211,158,0.14)"
           title={`避難場所${site ? `：${site.name}` : ""}`}
-          titleLines={2}
+          // 名前に使える災害の注記まで入っていることがある（「菅刈小学校及び菅刈公園（菅刈公園は地震時のみ使用）」）。2 行では幅 375〜390px で
+          // 注記が切れたので 3 行まで出す（確かめ直し 7）
+          titleLines={3}
           right={<GBadge tone={siteM !== undefined && siteM <= EVAC_NEAR_M ? "near" : "none"}>{evac.status === "loading" ? WAIT_CHIP : evac.status === "error" ? "読み込めず" : site ? (site.walk ? walkMinText(site.walk.minutes) : `直線${metersText(site.straight)}`) : EVAC_NONE_SHORT}</GBadge>}
           onClick={() => open("evac")}
           minH={52}

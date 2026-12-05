@@ -271,7 +271,8 @@ export function PlaceBanner({ warn, short, children, onFix, fixLabel = "場所�
           children
         ) : (
           <span className="flex items-center gap-[3px]">
-            <span className="min-w-0 truncate">{short}</span>
+            {/* 「筆で表示する」も並ぶときは字の幅が半分ほどになり、1 行では「地番 1082-1 の筆が…」で切れたので、2 行まで出す（確かめ直し 7） */}
+            <span className={`min-w-0 ${extra ? "line-clamp-2" : "truncate"}`}>{short}</span>
             <ChevronDown size={13} strokeWidth={2} absoluteStrokeWidth className="shrink-0 opacity-70" />
           </span>
         )}
