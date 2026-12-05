@@ -5,6 +5,7 @@ import { DesktopShell } from "@/components/desktop-shell";
 import { useDesktop } from "@/lib/use-desktop";
 import { MobileApp } from "@/components/app/mobile-app";
 import { clearEarlySearch, EARLY_ATTR } from "@/components/app/early-search";
+import { markBooted } from "@/components/app/boot-check";
 import { loadFavorites, type FavoriteItem } from "@/lib/favorites";
 import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory, restoreHistory, type HistoryItem } from "@/lib/history";
 import { propertyIdOf } from "@/lib/property-id";
@@ -32,6 +33,8 @@ type SeedPlace = NonNullable<HistoryItem["place"]> & { at: number };
 
 export default function Home() {
   const [input, setInput] = useState("");
+  // 画面が動き出した（<head> の見張りが「部品を読めませんでした」を出さない。components/app/boot-check.ts）
+  useEffect(markBooted, []);
   // 検索欄のいまの字（調べている間に打ち直した字を、前の検索の結果で書き換えないため）
   const inputRef = useRef(input);
   useEffect(() => {

@@ -3,6 +3,7 @@ import { Jost, Noto_Sans_JP } from "next/font/google";
 import "./globals.css";
 // PC の「調査デスク」の見た目（.desk の中だけに効く。components/desktop-shell.tsx）
 import "./desk.css";
+import { BOOT_CHECK_SCRIPT, BOOT_PROBE, BOOT_TEXT } from "@/components/app/boot-check";
 import { LAUNCH_CITY_SCRIPT } from "@/components/app/launch-city-script";
 import { LAUNCH_SCRIPT } from "@/components/app/launch-script";
 import { APP_ZOOM_SCRIPT } from "@/components/app/zoom";
@@ -38,6 +39,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // suppressHydrationWarning：<head> のスクリプトが <html> の style に --app-zoom を書くため（React に DOM を優先させる）
     <html lang="ja" className={`${notoSansJP.variable} ${jost.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
+        {/* 画面が動き出せないとき（古いブラウザ・部品を読めない）に、理由と次にすることを出す。読めるかの一行と、見張り（ES5）。
+            ほかのスクリプトより先に置く（components/app/boot-check.ts） */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT_PROBE }} />
+        <script dangerouslySetInnerHTML={{ __html: BOOT_CHECK_SCRIPT }} />
         {/* スマホの画面の拡大率を、最初に描く前に決める（components/app/zoom.ts） */}
         <script dangerouslySetInnerHTML={{ __html: APP_ZOOM_SCRIPT }} />
         {/* 時間連動の空の色を、最初に描く前に決める（lib/app/sky-vars.ts。夜に開いても昼の空が一瞬出ない） */}
@@ -49,7 +54,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* 動き出す前に検索欄で「検索」を押したら、すぐ「調べています」を出す（React の覚える仕組みより先に聞く。components/app/early-search.ts） */}
         <script dangerouslySetInnerHTML={{ __html: EARLY_SEARCH_SCRIPT }} />
       </head>
-      <body className="flex h-dvh flex-col overflow-hidden">{children}</body>
+      <body className="flex h-dvh flex-col overflow-hidden">
+        {children}
+        {/* JavaScript が切られているとき（components/app/boot-check.ts） */}
+        <noscript>
+          <div style={{ position: "fixed", inset: 0, zIndex: 2147483647, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "#fbfaf8", color: "#242e37", fontSize: 14, lineHeight: 1.7, textAlign: "center" }}>
+            {BOOT_TEXT.noscript}
+          </div>
+        </noscript>
+      </body>
     </html>
   );
 }

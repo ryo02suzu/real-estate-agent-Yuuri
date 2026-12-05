@@ -8,12 +8,15 @@
 import { useEffect, useState } from "react";
 import { useOffline } from "@/components/use-offline";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
+import { markBooted } from "@/components/app/boot-check";
 import { checkBuild, siteProblem, siteProblemText, type SiteProblem } from "@/lib/diag";
 
 export default function ErrorPage({ error }: { error: unknown }) {
   // オフラインのまま読み込み直すと、ブラウザの「接続できません」になるので、そのときは一言添える
   const offline = useOffline();
   const [problem, setProblem] = useState<SiteProblem | null>(siteProblem);
+  // React は動いている（<head> の見張りの案内を重ねない。components/app/boot-check.ts）
+  useEffect(markBooted, []);
   useEffect(() => {
     let alive = true;
     void checkBuild(error).then((p) => alive && p && setProblem(p));

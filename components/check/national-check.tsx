@@ -4,6 +4,7 @@
 // 将来推計人口・駅別乗降客数・医療機関と幼稚園・鑑定評価書）が正しく読めるかを、飾りのない一覧で確かめる。
 // 本番の画面からはつないでいない（URL を直接開く）。データの読み方は components/app/use-national.ts と lib/roadmap/*
 import { useEffect, useState, type ReactNode } from "react";
+import { markBooted } from "@/components/app/boot-check";
 import { useLandPrices } from "@/components/land-price-card";
 import { useStations } from "@/components/station-card";
 import { lookup, lookupPoint, type LookupResult } from "@/lib/roadmap";
@@ -23,6 +24,8 @@ import { TriageBody } from "@/components/triage-sheet";
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
 export function NationalCheck() {
+  // 画面が動き出した（<head> の見張り。components/app/boot-check.ts）
+  useEffect(markBooted, []);
   const [input, setInput] = useState("");
   const [result, setResult] = useState<LookupResult | null>(null);
   const [busy, setBusy] = useState(false);

@@ -6,6 +6,7 @@
 // 新しい版が出た・ログインが切れたと分かれば、そう言う（lib/diag.ts の checkBuild。app/error.tsx と同じ）
 import { useEffect, useState } from "react";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
+import { markBooted } from "@/components/app/boot-check";
 import { checkBuild, siteProblem, siteProblemText, type SiteProblem } from "@/lib/diag";
 
 const INK = "#242e37";
@@ -14,6 +15,8 @@ const LINE = "#ebe4d8";
 
 export default function GlobalError({ error }: { error: unknown }) {
   const [problem, setProblem] = useState<SiteProblem | null>(siteProblem);
+  // React は動いている（<head> の見張りの案内を重ねない。components/app/boot-check.ts）
+  useEffect(markBooted, []);
   useEffect(() => {
     let alive = true;
     void checkBuild(error).then((p) => alive && p && setProblem(p));
