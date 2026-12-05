@@ -977,20 +977,26 @@ export function MobileApp(props: MobileAppProps) {
   // ホームを開いている間に、地球の演出の部品と、はじめに見える地球の絵を先に読んでおく（押してからの待ちを減らす）
   // （検索欄を押したら、待たずに読み始める）。ページを読み終えて手が空いてから（前は 2.5 秒後で、遅い端末ではまだ画面の
   // 部品を読んでいる間に読み始め、検索欄が使えるようになるのを遅らせていた。lib/app/idle.ts。PERF-05）。
-  // 回線が遅い・データを節約する設定では読まない（prefetchFlight）
+  // 回線が遅い・データを節約する設定では読まない（prefetchFlight）。調べている間は始めない（飛ぶかは「検索」を押したときに決まるので、
+  // そのあとの先読みは今の検索の役に立たず、調べるデータと回線を取り合うだけ。ホームに戻ったら、また手が空いたら読む）
   useEffect(() => {
-    if (!showHome || !motionOn || reducedMotion()) return;
+    if (!showHome || !motionOn || reducedMotion() || loading) return;
     const cancel = afterLoadIdle(prefetchFlight);
+    let cancelFocus = () => {};
     const onFocus = (e: FocusEvent) => {
       // 調べる部品（app/page.tsx）を読み終えてから（回線を取り合って、最初の検索を遅くしない。PERF-01）
-      if (e.target === inputRef.current) afterFirst(prefetchFlight);
+      if (e.target === inputRef.current) {
+        cancelFocus();
+        cancelFocus = afterFirst(prefetchFlight);
+      }
     };
     document.addEventListener("focusin", onFocus);
     return () => {
       cancel();
+      cancelFocus();
       document.removeEventListener("focusin", onFocus);
     };
-  }, [showHome, motionOn]);
+  }, [showHome, motionOn, loading]);
   const failure = failNow ?? (offline ? OFFLINE : null);
   const homeMessage: HomeMessage = failure
     ? { text: failure }
