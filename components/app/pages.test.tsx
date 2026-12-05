@@ -73,6 +73,9 @@ describe("町名が見つからないときの画面", () => {
     const nf = renderToStaticMarkup(<ResultView query="茨城県つくば市さくらの森15番10" result={{ status: "not_found", miss: { typed: "さくらの森", found: "つくば市", kind: "city" } }} onPick={noop} desktop />);
     expect(nf).toContain("町名「さくらの森」が見つかりませんでした");
     expect(nf).toContain("ここで調べる");
+    // マウスの言葉にしない（iPad でも同じ画面。PC-15）
+    expect(nf).toContain("地図の上を押して");
+    expect(nf).not.toContain("クリック");
     const ch = renderToStaticMarkup(
       <ResultView
         query="高知県南国市大ソネ字永道甲1519番13"
@@ -83,5 +86,7 @@ describe("町名が見つからないときの画面", () => {
     );
     expect(ch).toContain("町名「大ソネ」が見つかりませんでした");
     expect(ch).toContain("高知県南国市大埆字永道甲1519番13");
+    expect(ch).toContain("地図の上を押して");
+    expect(ch).not.toContain("クリック");
   });
 });

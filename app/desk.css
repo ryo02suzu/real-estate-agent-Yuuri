@@ -583,7 +583,7 @@
   color: var(--gold-3);
   border-color: color-mix(in srgb, var(--gold) 55%, transparent);
 }
-.desk-rail .tab:disabled {
+.desk-rail .tab:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -732,6 +732,18 @@
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+/* 3D の操作の言葉：主に指で使う画面（iPad など）は指の言葉、ほかはマウスの言葉。検索欄の近道（⌘K・Ctrl+K）も指の画面では出さない（PC-15） */
+@media (pointer: coarse) {
+  .desk-hints .hint-fine,
+  .desk .desk-keyhint {
+    display: none;
+  }
+}
+@media not all and (pointer: coarse) {
+  .desk-hints .hint-coarse {
+    display: none;
+  }
 }
 .desk-hints span {
   font-size: 11.5px;

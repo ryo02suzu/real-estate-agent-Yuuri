@@ -304,7 +304,7 @@ export function GuideOverlay({ onClose, mac }: { onClose: () => void; mac: boole
         <div className="desk-step">
           <div className="no">1</div>
           <b>住所か地番を入れる</b>
-          上の検索欄に入れて「調べる」。<span className="kbd">{k}</span> か <span className="kbd">/</span> で検索欄へ。住所が分からない土地は、地図をクリックして「ここで調べる」。場所がずれていたら、地図のピンを動かして直せます。
+          上の検索欄に入れて「調べる」。<span className="kbd">{k}</span> か <span className="kbd">/</span> で検索欄へ。住所が分からない土地は、地図の上を押して「ここで調べる」。場所がずれていたら、地図のピンを動かして直せます。
         </div>
         <div className="desk-step">
           <div className="no">2</div>
@@ -330,7 +330,7 @@ export function GuideOverlay({ onClose, mac }: { onClose: () => void; mac: boole
         <dt>
           <span className="kbd">←</span> <span className="kbd">→</span> <span className="kbd">＋</span> <span className="kbd">−</span>
         </dt>
-        <dd className="text-left">3D を回す・寄る・引く（3D をクリックしてから）</dd>
+        <dd className="text-left">3D を回す・寄る・引く（3D を一度押してから）</dd>
         <dt>
           <span className="kbd">Shift</span>＋ドラッグ
         </dt>

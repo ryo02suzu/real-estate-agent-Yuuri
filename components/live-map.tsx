@@ -668,7 +668,7 @@ export default function LiveMap({
       const el = document.createElement("div");
       el.innerHTML = PIN_SVG;
       el.className = "cursor-grab text-brand drop-shadow-md active:cursor-grabbing";
-      el.title = "ドラッグして物件の場所を直せます";
+      el.title = "ピンを動かして、物件の場所を直せます";
       const pin = new Marker({ element: el, anchor: "bottom", draggable: true }).setLngLat([lng, lat]).addTo(map);
       pin.on("dragend", () => {
         const p = pin.getLngLat();

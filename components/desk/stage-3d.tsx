@@ -305,6 +305,8 @@ function ModelStage({ result, data, view, neighbors, picked, hazard, tod, sun, d
       <div
         ref={wrap}
         className="absolute inset-0 outline-none"
+        // 指の操作（1本指で回す・2本指でずらす・広げて寄る）をブラウザの拡大・スクロールに取られない（iPad。Google の 3D の canvas と同じ）
+        style={{ touchAction: "none" }}
         tabIndex={0}
         role="application"
         aria-label="街の模型（地理院のデータ）。左右の矢印キーで回す、＋と−で寄る・引く、0 で元の向き"

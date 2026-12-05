@@ -206,7 +206,7 @@ export function Topbar({
             <X size={16} strokeWidth={2} />
           </button>
         )}
-        <span className="kbd" aria-hidden title="検索欄へ">
+        <span className="kbd desk-keyhint" aria-hidden title="検索欄へ">
           {mac ? "⌘K" : "Ctrl+K"}
         </span>
         {/* 調べている間も押せる（応答の無い検索で検索欄が止まらない。新しい検索が前の検索に代わる）。打ち直した字なら「調べる」 */}
@@ -265,7 +265,7 @@ export function Topbar({
             ))}
             <li role="presentation" className="src">
               <MapPin size={13} aria-hidden className="mr-1 inline-block align-[-2px]" />
-              住所が分からない土地は、地図をクリックして「ここで調べる」
+              住所が分からない土地は、地図の上を押して「ここで調べる」
             </li>
           </ul>
         )}
@@ -295,7 +295,8 @@ export function Topbar({
 /** 左の列のボタン（形はアイコン、名前は読み上げと、押せる所に乗せたときの札） */
 function Tab({ label, icon, onClick, current, badge, disabled }: { label: string; icon: ReactNode; onClick: () => void; current?: boolean; badge?: number; disabled?: boolean }) {
   return (
-    <button type="button" className="tab" onClick={onClick} aria-pressed={current} aria-label={badge ? `${label}（${badge}件）` : label} disabled={disabled}>
+    // 使えないときも disabled にしない（押すと理由の一言を出す。Tab でも止まる）。見た目は app/desk.css の aria-disabled
+    <button type="button" className="tab" onClick={onClick} aria-pressed={current} aria-label={badge ? `${label}（${badge}件）` : label} aria-disabled={disabled || undefined}>
       {icon}
       {!!badge && (
         <span className="badge" aria-hidden>

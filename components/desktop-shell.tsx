@@ -389,6 +389,7 @@ export function DesktopShell({
     }
     if (k === "docs") {
       if (ok) setOverlay(overlay === "docs" ? null : "docs");
+      else showToast("物件を調べると、書類を作れます");
       return;
     }
     setOverlay(overlay === k ? null : k);
@@ -591,11 +592,23 @@ export function DesktopShell({
                 </button>
               </div>
               <div className="desk-foot">
+                {/* マウスの言葉と指の言葉（主に指で使う画面＝iPad など。app/desk.css で片方だけ出す）。指の言葉は、その 3D で本当にできる操作だけ
+                    （街の模型は 1本指で回す・2本指でずらす・広げて寄る・土地を押す。Google の 3D は 1本指で回すだけ。寄るのは右のボタン） */}
                 <div className="desk-hints" aria-label="3D の操作のしかた">
-                  <span>ドラッグで回す</span>
-                  <span>Shift＋ドラッグで動かす</span>
-                  <span>ホイールで寄る</span>
-                  {engine?.e === "model" && <span>土地をクリックで地番</span>}
+                  <span className="hint-fine">ドラッグで回す</span>
+                  <span className="hint-fine">Shift＋ドラッグで動かす</span>
+                  <span className="hint-fine">ホイールで寄る</span>
+                  {engine?.e === "model" && <span className="hint-fine">土地をクリックで地番</span>}
+                  <span className="hint-coarse">1本指で回す</span>
+                  {engine?.e === "model" ? (
+                    <>
+                      <span className="hint-coarse">2本指でずらす</span>
+                      <span className="hint-coarse">2本指で広げて寄る</span>
+                      <span className="hint-coarse">土地を押して地番</span>
+                    </>
+                  ) : (
+                    <span className="hint-coarse">右の ＋ − で寄る</span>
+                  )}
                 </div>
                 <div ref={setCreditBox} className="desk-credits">
                   {credit3d && <p className="desk-credit">{credit3d.join("・")}</p>}
