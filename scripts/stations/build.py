@@ -342,6 +342,10 @@ def main() -> None:
             meta["doorsDate"] = d["doorsDate"]
         json.dump(meta, open(SOURCE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         open(SOURCE, "a").write("\n")
+        # 場所ごとの小さなファイルに分ける（アプリは物件のまわりだけを読む。split.py）
+        from split import split
+
+        split()
 
 
 if __name__ == "__main__":

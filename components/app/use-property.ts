@@ -116,6 +116,8 @@ export function useEvacuation(lat: number, lng: number): EvacState {
 
 export type DealsState =
   | { status: "none" }
+  /** まだ読んでいない（相場の画面を開くまで読まない。PERF-02） */
+  | { status: "idle" }
   | { status: "loading" }
   | { status: "error"; error?: NetError }
   | {
@@ -128,13 +130,27 @@ export type DealsState =
       all: DealRecord[];
     };
 
-/** 実際の取引事例（不動産情報ライブラリ）。データがまだ無い（API キーの登録待ち）・データの無い市区町村は none */
-export function useDeals(result: Ok): DealsState {
+/** 相場の画面を開くまでの取引事例（描くたびに同じ値を返す。lib/app/load-state.ts） */
+const IDLE = { status: "idle" } as const;
+
+/**
+ * 実際の取引事例（不動産情報ライブラリ）。データがまだ無い（API キーの登録待ち）・データの無い市区町村は none。
+ * want：相場の画面（スマホの「相場」のタブ・PC の「価格」の項目と取引事例の一覧）を出している。市区町村ごとのファイルは大きい
+ * （東京 23 区で約 0.8MB。置き場所が圧縮して送らない）ので、前のように調べたらすぐ全部の物件で読むのをやめ、その画面を開いたときに
+ * 読む（PERF-02）。一度開いた物件は、ほかの画面に移っても読んだまま。読む前は idle（読み込み中・読めなかったデータに入れない。
+ * 書類・コピー・印刷は取引事例を使わない）
+ */
+export function useDeals(result: Ok, want = true): DealsState {
   const code = DEALS_DATA.url ? dealCity(result.municipality.codes, result.matchedAddress) : undefined;
   const key = useReadKey("deals", `${code ?? ""}|${result.town}`);
   const [state, setState] = useState<{ key: string; value: DealsState }>();
+  // 相場の画面を開いた物件（市区町村と町）。開いたら、閉じても読んだまま
+  const place = `${code ?? ""}|${result.town}`;
+  const [opened, setOpened] = useState<string>();
+  if (want && code && opened !== place) setOpened(place);
+  const go = !!code && (want || opened === place);
   useEffect(() => {
-    if (!code) return;
+    if (!code || !go) return;
     let alive = true;
     loadDeals(code)
       .then((file) => {
@@ -148,15 +164,18 @@ export function useDeals(result: Ok): DealsState {
     };
     // key に市区町村と町が入っている
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, go]);
   const value = state?.key === key ? state.value : LOADING;
-  const shown = useReadState("deals", key, code ? value : NONE);
+  const shown = useReadState("deals", key, code ? (go ? value : IDLE) : NONE);
   if (!code) return NONE;
   return shown;
 }
 
-/** 1つの物件で読むデータすべて */
-export function useProperty(result: Ok) {
+/**
+ * 1つの物件で読むデータすべて。open.deals：相場の画面を出している（取引事例は、そのときに読む。useDeals）。
+ * 省くと今までどおりすぐ読む（点検の画面）
+ */
+export function useProperty(result: Ok, open: { deals: boolean } = { deals: true }) {
   const { lat, lng, municipality: m } = result;
   const zoning = useZoning(lat, lng, m);
   const parcels = useParcelInfo(result);
@@ -169,7 +188,7 @@ export function useProperty(result: Ok) {
   const stations = useStations(lat, lng);
   const around = useAround(lat, lng);
   const evac = useEvacuation(lat, lng);
-  const deals = useDeals(result);
+  const deals = useDeals(result, open.deals);
   // 国の地点データ（液状化の発生傾向・大規模盛土造成地・災害履歴）。ハザードの画面と、要注意点に使う
   const liq = useLiquefaction(lat, lng);
   const zousei = useZousei(lat, lng);

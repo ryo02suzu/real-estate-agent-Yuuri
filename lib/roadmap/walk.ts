@@ -330,7 +330,69 @@ export function walkDistances(lines: LngLat[][], from: LngLat, targets: { id: nu
 
 // ---- ブラウザで読む ----
 
+/** 2km 以内に駅が無いときに探す広さ（nearbyStations のいちばん近い駅の上限） */
+const FAR_MAX = 20_000;
+
+/**
+ * nearbyStations と同じ答え（全国の駅で調べたときと同じ駅・同じ順）を、まわりのますだけで出す。2km の四角を読み、2km 以内に
+ * 駅が無ければ 20km の四角を読み直す（いちばん近い駅は 20km まで）
+ */
+export async function nearStations(lat: number, lng: number): Promise<{ station: Station; straight: number }[]> {
+  const near = nearbyStations(lat, lng, await stationsWithin(lat, lng, MAX_STRAIGHT));
+  if (!CELLS || (near.length && near[0].straight <= MAX_STRAIGHT)) return near;
+  return nearbyStations(lat, lng, await stationsWithin(lat, lng, FAR_MAX));
+}
+
+/** 物件から r m の四角に点のある駅（ますの一覧が無ければ全国の駅） */
+const stationsWithin = (lat: number, lng: number, r: number): Promise<Station[]> => (CELLS ? stationsAround(lat, lng, r) : loadStations());
+
+/**
+ * 駅は、場所ごと（緯度・経度 0.25 度のます）の小さなファイルで読む（scripts/stations/split.py。PERF-02）。前は 1 回目の検索で全国の駅の
+ * ファイル（約 1.9MB）を全部読んでいた。駅は、その駅の点が入るますのすべてに入っているので、物件から r m の四角に重なるますを読めば、
+ * r m 以内に点のある駅は全部そろう（距離は projector の平らな近似なので、四角は緯度・経度でちょうど決まる）。並びは全国のファイルの順
+ * （ids）に戻す（距離が同じ駅の順も前と同じ）。ますのどれかを読めなければ、駅は読めなかったことにする（足りないまま出さない）
+ */
+type StationCell = { stations: Station[]; ids: number[] };
+const CELLS = (SOURCE as { cells?: { dir: string; size: number; keys: string[] } }).cells;
+const CELL_KEYS = new Set(CELLS?.keys ?? []);
+const cellPromises = new Map<string, Promise<StationCell>>();
+
+/** 物件から r m の四角に重なる、駅の入っているますの名前 */
+export function stationCellsAround(lat: number, lng: number, r: number): string[] {
+  if (!CELLS) return [];
+  const size = CELLS.size;
+  // 端のぴったりの駅を落とさないよう、ほんの少し広く
+  const dLat = (r / M_LAT) * 1.001;
+  const dLng = (r / (111_320 * Math.cos((lat * Math.PI) / 180))) * 1.001;
+  const keys: string[] = [];
+  for (let la = Math.floor((lat - dLat) / size); la <= Math.floor((lat + dLat) / size); la++)
+    for (let lo = Math.floor((lng - dLng) / size); lo <= Math.floor((lng + dLng) / size); lo++) if (CELL_KEYS.has(`${la}_${lo}`)) keys.push(`${la}_${lo}`);
+  return keys;
+}
+
+function loadCell(key: string): Promise<StationCell> {
+  let p = cellPromises.get(key);
+  if (!p) {
+    p = netJson<StationCell>(`${CELLS!.dir}/${key}.json`, { source: FROM.store, timeoutMs: 30_000 }).then((d) => {
+      if (!Array.isArray(d?.stations) || !Array.isArray(d.ids) || d.ids.length !== d.stations.length) throw new NetError("unreadable", FROM.store);
+      return d;
+    });
+    p.catch(() => cellPromises.delete(key));
+    cellPromises.set(key, p);
+  }
+  return p;
+}
+
+/** 物件から r m の四角に点のある駅（全国のファイルの順）。ますを読む */
+async function stationsAround(lat: number, lng: number, r: number): Promise<Station[]> {
+  const cells = await Promise.all(stationCellsAround(lat, lng, r).map(loadCell));
+  const byId = new Map<number, Station>();
+  for (const c of cells) c.ids.forEach((id, i) => byId.set(id, c.stations[i]));
+  return [...byId.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s);
+}
+
 let stationsPromise: Promise<Station[]> | undefined;
+/** 全国の駅のファイル（ますの一覧が無いとき。前の形） */
 function loadStations(): Promise<Station[]> {
   // 駅のファイルは大きい（約 2MB）ので、応答の無い時間を長めに待つ（遅い回線でも、届き続けている間は待つ。lib/net.ts）
   stationsPromise ??= netJson<{ stations: Station[] }>(STATION_DATA.url, { source: FROM.store, timeoutMs: 30_000 })
@@ -439,8 +501,7 @@ function nearestPoint(points: LngLat[], lat: number, lng: number): LngLat | unde
  * 2km 以内に駅が無ければ、いちばん近い駅（20km まで）の直線距離だけ。それも無ければ空
  */
 export async function nearestStations(lat: number, lng: number): Promise<StationWalk[]> {
-  const stations = await loadStations();
-  const near = nearbyStations(lat, lng, stations);
+  const near = await nearStations(lat, lng);
   /** 直線距離だけの目安（歩いて行ける範囲に駅が無いとき） */
   const straightOnly = ({ station: s, straight }: { station: Station; straight: number }): StationWalk[] => [
     { name: s.n, lines: s.l, meters: straight, minutes: walkMinutes(straight), straight, routed: false, at: nearestPoint(targetsOf(s), lat, lng), to: toOf(s) },
@@ -462,6 +523,7 @@ export async function nearestStations(lat: number, lng: number): Promise<Station
     .slice(0, 3);
   if (out.length) return out;
   // 近くにケーブルカーの駅しか無く、道のりも出なかった：ケーブルカーではない、いちばん近い駅の直線距離
-  const far = nearbyStations(lat, lng, stations.filter((s) => !isCableOnly(s)), 0);
+  // （20km の四角を読む。全国の駅で調べたときと同じ駅になる）
+  const far = nearbyStations(lat, lng, (await stationsWithin(lat, lng, FAR_MAX)).filter((s) => !isCableOnly(s)), 0);
   return far.length ? straightOnly(far[0]) : [];
 }

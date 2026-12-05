@@ -193,7 +193,7 @@ function Transactions({ data, town }: { data: TabProps["data"]; town: string }) 
   if (d.status !== "ok")
     return (
       <div className="rounded-[18px] px-[14px] py-[14px]" style={{ ...TILE, fontSize: 13, color: G.sub }}>
-        {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : failText("取引事例", d.error)}
+        {d.status === "error" ? failText("取引事例", d.error) : <Wait state={d} text="取引事例を読み込んでいます…" />}
         {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="glass" className="ml-[8px]" />}
       </div>
     );

@@ -28,6 +28,8 @@ describe("URL からデータの名前（利用者の言葉）を決める。URL
     expect(datasetOf("https://pub-x.r2.dev/reinfolib/20261115/liq/533945.json", SOURCE.store)).toBe("液状化の発生傾向");
     expect(datasetOf("https://pub-x.r2.dev/reinfolib/20261115/zousei.pmtiles", SOURCE.store)).toBe("大規模盛土造成地");
     expect(datasetOf("/data/stations-2025.json", SOURCE.store)).toBe("最寄り駅");
+    // 場所ごとの駅のファイル（PERF-02）も同じ名前（ますの番号は残さない）
+    expect(datasetOf("/data/stations-2025/142_558.json", SOURCE.store)).toBe("最寄り駅");
     expect(datasetOf("/data/land-price-2026-2026.pmtiles", SOURCE.store)).toBe("地価");
     expect(datasetOf("/data/school-2023.pmtiles", SOURCE.store)).toBe("学区");
     expect(datasetOf("/data/poi-20261114.pmtiles", SOURCE.store)).toBe("周辺の施設");

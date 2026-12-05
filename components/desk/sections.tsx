@@ -519,7 +519,7 @@ export function DealsBlock({ data, limit }: { data: PropertyData; limit?: number
   if (d.status !== "ok")
     return (
       <p className="desk-small">
-        {d.status === "loading" ? <Wait state={d} text="取引事例を読み込んでいます…" /> : failText("取引事例", d.error)}
+        {d.status === "error" ? failText("取引事例", d.error) : <Wait state={d} text="取引事例を読み込んでいます…" />}
         {d.status === "error" && <RetryButton source="deals" what="取引事例" tone="desk" error={d.error} className="ml-1.5" />}
       </p>
     );

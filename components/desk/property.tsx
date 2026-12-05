@@ -172,7 +172,8 @@ const openDesk = new Map<string, number>();
 
 export function DeskProperty(props: Props) {
   const { query, result, mode, section, setSection, overlay, setOverlay, docKind, setDocKind, layers3d, stageSlot, centerEl, creditSlot, toast } = props;
-  const data = useProperty(result);
+  // 取引事例は「価格」の項目・取引事例の一覧を開いたときに読む（components/app/use-property.ts の useDeals。PERF-02）
+  const data = useProperty(result, { deals: section === "price" || overlay === "deals" });
   // つながったとき・タブに戻ったときに、読めなかったものだけを読み直す（lib/app/reload.ts）
   useAutoRetry();
   // 読み込みが落ち着いたら、読めなかった項目の数・読み直した結果を画面読み上げに言う（lib/app/announce.ts）

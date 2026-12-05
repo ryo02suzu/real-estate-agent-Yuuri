@@ -1799,18 +1799,19 @@ function PropertyView({
   /** 直して出した住所を、入れたとおりに探す */
   onLiteral?: (fix: AddressFix) => void;
 }) {
-  const data = useProperty(result);
+  // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
+  const pid = propertyIdOf(query, result);
+  // 前回見ていた所（7日以内）：タブは戻す。シートは 30 分以内なら戻す（公式道路図・電話から戻ったとき）
+  const [resume] = useState(() => loadResume(pid));
+  const [tab, setTab] = useState<TabKey>(() => tabOf(resume?.tab) ?? "basic");
+  // 取引事例は「相場」のタブを開いたときに読む（components/app/use-property.ts の useDeals。PERF-02）
+  const data = useProperty(result, { deals: tab === "price" });
   // つながったとき・タブに戻ったときに、読めなかったものだけを読み直す（lib/app/reload.ts）
   useAutoRetry();
   // 読み込みが落ち着いたら、読めなかった項目の数・読み直した結果を画面読み上げに言う（lib/app/announce.ts）
   useLoadAnnouncer(data.triage.pending.length, data.triage.failed.length);
-  // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
-  const pid = propertyIdOf(query, result);
   // この物件の公式の道路の地図を開いたか（このタブのメモリだけ。lib/app/map-visit.ts）。戻ってきたら下の帯を記録にする（R12）
   const roadVisit = useMapOpened(pid, ["road", "reference"]);
-  // 前回見ていた所（7日以内）：タブは戻す。シートは 30 分以内なら戻す（公式道路図・電話から戻ったとき）
-  const [resume] = useState(() => loadResume(pid));
-  const [tab, setTab] = useState<TabKey>(() => tabOf(resume?.tab) ?? "basic");
   const [detail, setDetail] = useState<{
     kind: SheetKind;
     arg?: number;
