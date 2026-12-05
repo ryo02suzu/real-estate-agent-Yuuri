@@ -480,7 +480,8 @@ export function DesktopShell({
         </button>
       )}
       {/* 全面：地図（いつも読み込んでおき、3D の間は見せない）と 3D */}
-      <div className="desk-stage" role="region" aria-label="地図と 3D">
+      {/* 名前は真ん中の操作の欄（desk-center の「地図と 3D」）と分ける（同じ名前の目印が 2 つにならないように。確かめ 8 の L1） */}
+      <div className="desk-stage" role="region" aria-label="地図と 3D の表示">
         <div className="desk-layer" hidden={view !== "map"} aria-hidden={view !== "map"}>
           <MapPanel
             point={point}
@@ -515,8 +516,6 @@ export function DesktopShell({
       </div>
 
       <div className="desk-ui">
-        {/* ページの見出し（画面には出さない。前はホームの真ん中のカードにあった） */}
-        <h1 className="sr-only">MICHILU：住所か地番から、物件のまわりの道路・法令・ハザードを地図と 3D で調べる</h1>
         {/* 画面読み上げへのお知らせ（見えない。結果を出した・読めなかった・読み直した。lib/app/announce.ts） */}
         <LiveRegion />
         <Topbar input={input} setInput={setInput} loading={loading} searching={searching} onSearch={(kb) => (viaKeys(kb), onSearch())} onPick={(a, kb) => (viaKeys(kb), onSuggest(a))} onHome={goHome} tod={tod} todAuto={prefs.todMode === "clock"} onTod={pickTod} onOpen={(k) => setOverlay(overlay === k ? null : k)} open={overlay} mac={mac} recent={history} onPickHistory={(h, kb) => (viaKeys(kb), onPickHistory(h))} />

@@ -129,6 +129,8 @@ export function Topbar({
   };
   return (
     <header className="desk-topbar glass">
+      {/* ページの見出し（画面には出さない。前はホームの真ん中のカードにあった）。目印（上の帯）の中に置く（目印の外の中身にしない。確かめ 8 の L1） */}
+      <h1 className="sr-only">MICHILU：住所か地番から、物件のまわりの道路・法令・ハザードを地図と 3D で調べる</h1>
       <button type="button" className="desk-brand" onClick={onHome} aria-label="MICHILU のホームへ" title="ホームへ">
         <Image src={MARK.src} alt="" width={Math.round((30 * MARK.w) / MARK.h)} height={30} priority />
         <Wordmark className="text-[19px] leading-none" />
