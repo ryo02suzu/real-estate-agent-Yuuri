@@ -326,6 +326,32 @@ export function placeNotFound(input: string, matched: string): boolean {
 }
 
 /**
+ * 番地・地番の数字だけで、市区町村も町名も無い入力（「1-2-3」「２－３」「地番 391-3」）。国土地理院に聞くと、遠くの町に当てて
+ * しまう（「1-2-3」が京都市伏見区の町の中心になった。COPY-14）ので、聞かずに「足りない」と返す
+ */
+export function numbersOnly(input: string): boolean {
+  const s = input.normalize("NFKC").replace(/^〒?\s*\d{3}-?\d{4}/, "").replace(/^\s*地番\s*/, "");
+  return /^[\d\s\-‐‑–—−―ー－の番地号丁目〇一二三四五六七八九十百千]*$/.test(s);
+}
+
+/**
+ * 都道府県だけ・市区町村だけの入力（「東京都」「渋谷区」「横浜市中区」）で、国土地理院も都道府県・市区町村にしか当たらなかった。
+ * そこ（県庁・区役所のあたり）を物件の場所として出さず、足りない所を言う（前は「（町の中心）」の物件の画面を出した。COPY-14）。
+ * 返すのは、足りないもの（pref：市区町村から、muni：町名から）と、地図で選ぶ画面に出す名前
+ */
+export function onlyArea(input: string, matched: string): { reason: "pref" | "muni"; name: string } | null {
+  const t = typedParts(input);
+  if (t.num) return null;
+  if (!t.place) return t.pref ? { reason: "pref", name: t.pref } : null;
+  const off = splitOfficial(matched);
+  if (!off || !off.muni || off.town || off.num) return null;
+  // 「渋谷区」「横浜市中区」、市・区・町・村を書かない「川越」
+  const p = vary(t.place);
+  const same = [off.muni, off.city].some((n) => n && (p === vary(n) || (vary(n).startsWith(p) && vary(n).length === p.length + 1 && /[市区町村]$/.test(n))));
+  return same ? { reason: "muni", name: off.muni } : null;
+}
+
+/**
  * 結果が入れた住所をどこまで説明できているか：0 = 別の市区町村・住所でない、1 = 市区町村まで（町が見つからない）、
  * 2 = 別の町、3 = 入れた町（書き方違いを含む）、そのあと番地の数が1つ合うごとに +2
  */

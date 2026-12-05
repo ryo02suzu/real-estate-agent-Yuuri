@@ -12,6 +12,7 @@ import { NAVY } from "./ui";
 import { ScaledInput } from "./frame";
 import { SuggestList, useAddressSuggest } from "./address-suggest";
 import { suggestPickQuery } from "@/lib/roadmap/suggest";
+import { vagueInput } from "@/lib/app/vague-input";
 
 /** 上の欄（戻る・見出し・副題） */
 function Top({ title, sub, onBack, backLabel = "ホームに戻る" }: { title: string; sub?: string; onBack: () => void; backLabel?: string }) {
@@ -99,16 +100,18 @@ const mapLabel = (r: { area?: { name: string } }) => (r.area ? `${r.area.name}�
 
 /** 住所が見つからない・候補が複数・未対応の市区町村 */
 export function NotOkPage({ query, result, onPick, onMap, onBack, backLabel, banner }: { query: string; result: Exclude<LookupResult, { status: "ok" }>; onPick: (address: string) => void; onMap: () => void; onBack: () => void; backLabel?: string; banner?: ReactNode }) {
-  if (result.status === "not_found")
+  if (result.status === "not_found") {
+    // 入力が足りない（番地だけ・都道府県だけ・市区町村だけ）ときは、見つからないのではなく、足りない所を言う（COPY-14。PC と同じ字）
+    const vague = result.reason ? vagueInput(result.reason) : null;
     return (
       <>
-        <Top title="住所が見つかりませんでした" sub={`「${query}」`} onBack={onBack} backLabel={backLabel} />
+        <Top title={vague ? "住所が足りません" : "住所が見つかりませんでした"} sub={`「${query}」`} onBack={onBack} backLabel={backLabel} />
         {banner}
         <div className="px-[16px] pt-[8px]">
           <Empty
             icon={<TriangleAlert size={30} strokeWidth={1.6} absoluteStrokeWidth color="#c99700" />}
-            title={result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : "入れ方を変えると見つかることがあります"}
-            body={result.miss ? MISS_BODY : "都道府県・市区町村から入力してください。建物名や部屋番号は外すと見つかりやすくなります。地番は「松戸市古ヶ崎四丁目3556-1」のように、町名のあとに地番を続けます。"}
+            title={vague ? vague.title : result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : "入れ方を変えると見つかることがあります"}
+            body={vague ? vague.body : result.miss ? MISS_BODY : "都道府県・市区町村から入力してください。建物名や部屋番号は外すと見つかりやすくなります。地番は「松戸市古ヶ崎四丁目3556-1」のように、町名のあとに地番を続けます。"}
           >
             <RetypeBox key={query} query={query} onPick={onPick} />
             <Primary onClick={onMap} icon={<MapIcon size={18} strokeWidth={1.8} absoluteStrokeWidth />}>
@@ -119,6 +122,7 @@ export function NotOkPage({ query, result, onPick, onMap, onBack, backLabel, ban
         </div>
       </>
     );
+  }
   if (result.status === "choose")
     return (
       <>

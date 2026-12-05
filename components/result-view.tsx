@@ -10,6 +10,7 @@ import type { HazardKind } from "@/lib/roadmap/hazard";
 import { linkTexts } from "@/lib/roadmap/link-texts";
 import { chibanLabel, chibanQueryOf, isLotChiban, kuikiLabel, parcelMark, registryChiban } from "@/lib/roadmap/parcel";
 import { PARCEL_DATA } from "@/lib/roadmap/parcel-data";
+import { vagueInput } from "@/lib/app/vague-input";
 import { awayNote, elsewhereNote } from "@/lib/roadmap/parcel-sub";
 import { centeredPdfUrl } from "@/lib/roadmap/sheet-pdf";
 import { sheetName } from "@/lib/roadmap/sheets";
@@ -83,15 +84,19 @@ export function ResultView({
 }
 
 function NotFound({ query, result }: { query: string; result: Extract<LookupResult, { status: "not_found" }> }) {
+  // 入力が足りない（番地だけ・都道府県だけ・市区町村だけ）ときは、見つからないのではなく、足りない所を言う（COPY-14）
+  const vague = result.reason ? vagueInput(result.reason) : null;
   return (
     <div className={`${CARD} p-6 text-center`}>
       <SearchIcon className="mx-auto h-9 w-9 text-muted" />
-      <p className="mt-3 font-bold text-ink">{result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : "住所が見つかりませんでした"}</p>
+      <p className="mt-3 font-bold text-ink">{vague ? vague.title : result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : "住所が見つかりませんでした"}</p>
       <p className="mt-1 break-all text-sm text-muted">「{query}」</p>
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        {result.miss
-          ? "国土地理院の住所のデータに、この町名がありませんでした（新しい町名や字の名前は、まだ入っていないことがあります）。町名を確かめて入れ直すか、地図の上を押して「ここで調べる」で物件の場所を選んでください。"
-          : "都道府県・市区町村から入力してください。建物名や部屋番号は外すと見つかりやすくなります。"}
+        {vague
+          ? vague.body
+          : result.miss
+            ? "国土地理院の住所のデータに、この町名がありませんでした（新しい町名や字の名前は、まだ入っていないことがあります）。町名を確かめて入れ直すか、地図の上を押して「ここで調べる」で物件の場所を選んでください。"
+            : "都道府県・市区町村から入力してください。建物名や部屋番号は外すと見つかりやすくなります。"}
       </p>
     </div>
   );

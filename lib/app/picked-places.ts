@@ -131,7 +131,8 @@ export type FixBase = {
  * 地番で探して見つかった筆・ふつうに地図で選んだ地点・未対応の市町村は、元にならない（そこから選んだ地点は別の場所）
  */
 export function fixBaseOf(query: string, result: LookupResult, place?: { q: string; address?: string }): FixBase | undefined {
-  if (result.status === "not_found") return placeKey(query) ? { q: query, loose: true } : undefined;
+  // 入力が足りない（数字だけ・都道府県だけ・市区町村だけ）ときは、選んだ地点をその字の場所として覚えない（物件の名前になっていない。COPY-14）
+  if (result.status === "not_found") return placeKey(query) && !result.reason ? { q: query, loose: true } : undefined;
   if (result.status !== "ok") return undefined;
   const at = { lat: result.lat, lng: result.lng, town: result.town };
   const muni = { pref: result.municipality.pref, name: result.municipality.name };

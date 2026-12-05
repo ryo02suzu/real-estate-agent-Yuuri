@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedMarks, correctAddress, describeMatch, fixMunicipality, missChoices, missIsElsewhere, placeNotFound, similarTown, typedParts } from "./address-fix";
+import { changedMarks, correctAddress, describeMatch, fixMunicipality, missChoices, missIsElsewhere, numbersOnly, onlyArea, placeNotFound, similarTown, typedParts } from "./address-fix";
 import type { GeocodeResult } from "./geocode";
 
 /** 国土地理院の住所検索の代わり（実際に返った住所の形をまねる）。表に無い住所を引いたら空 */
@@ -413,5 +413,24 @@ describe("入れた町名が見つからないとき（別の場所を物件の�
     ]);
     // 市区町村の中心しか無ければ候補なし（見つからないとして出す）
     expect(missChoices("茨城県つくば市さくらの森15番10", { typed: "さくらの森", found: "つくば市", kind: "city" }, [c("茨城県つくば市")])).toEqual([]);
+  });
+});
+
+describe("入力が足りない（COPY-14）", () => {
+  it("番地・地番の数字だけ", () => {
+    for (const q of ["1-2-3", "２－３", "地番 391-3", "19番11号", "一丁目2-3", "〒150-0041"]) expect(numbersOnly(q), q).toBe(true);
+    for (const q of ["神南1-19-11", "渋谷区", "三田1-2", "八千代2-3", "十日町1"]) expect(numbersOnly(q), q).toBe(false);
+  });
+
+  it("都道府県だけ・市区町村だけ（町名から入れた住所・施設の名前は違う）", () => {
+    expect(onlyArea("東京都", "東京都")).toEqual({ reason: "pref", name: "東京都" });
+    expect(onlyArea("渋谷区", "東京都渋谷区")).toEqual({ reason: "muni", name: "渋谷区" });
+    expect(onlyArea("東京都渋谷区", "東京都渋谷区")).toEqual({ reason: "muni", name: "渋谷区" });
+    expect(onlyArea("川越", "埼玉県川越市")).toEqual({ reason: "muni", name: "川越市" });
+    expect(onlyArea("横浜市中区", "神奈川県横浜市中区")).toEqual({ reason: "muni", name: "横浜市中区" });
+    expect(onlyArea("渋谷区役所", "東京都渋谷区")).toBeNull();
+    expect(onlyArea("渋谷区神南", "東京都渋谷区神南一丁目")).toBeNull();
+    expect(onlyArea("神南1-19-11", "東京都渋谷区神南一丁目１９番１１号")).toBeNull();
+    expect(onlyArea("渋谷区 1", "東京都渋谷区")).toBeNull();
   });
 });

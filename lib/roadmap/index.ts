@@ -1,5 +1,5 @@
 import { followLot, type LotFollow } from "./lot-follow";
-import { correctAddress, describeMatch, missChoices, missIsElsewhere, placeNotFound, type AddressFix, type AddressMiss } from "./address-fix";
+import { correctAddress, describeMatch, missChoices, missIsElsewhere, numbersOnly, onlyArea, placeNotFound, type AddressFix, type AddressMiss } from "./address-fix";
 import { geocodeCandidates, geocoderAlive, GeocoderUnavailable, isApproximate, kyotoChoices, kyotoStreet, kyotoTown, matchedNumbers, needsChoice, numbersAgree, pastedAddress, spokenNumbers, reverseGeocode, streetSide, subAreaDropped, subAreaRequery, withoutNumbers, type GeocodeResult, type ReverseResult } from "./geocode";
 import { MUNI_CODES } from "./muni-codes";
 import { PREF_NAME_RE } from "./regions";
@@ -26,6 +26,11 @@ export type LookupResult =
       /** 入れた町名が見つからず、市区町村の中心にしか当たらなかった（その中心を物件の場所として出さない） */
       miss?: AddressMiss;
       area?: LookupArea;
+      /**
+       * 入力が足りない（見つからないのではない）：numbers は番地・地番の数字だけ、pref は都道府県だけ、muni は市区町村だけ。
+       * 足りない所を言う（COPY-14）。この結果から地図で選んだ地点は、入れた字の場所として覚えない（物件の名前になっていない）
+       */
+      reason?: "numbers" | "pref" | "muni";
     } // 住所が見つからない
   | {
       status: "choose";
@@ -155,6 +160,8 @@ export async function lookup(
   const search = (q: string) => geocodeCandidates(q, { signal });
   // 貼り付けた住所の郵便番号・「日本、」・「住所：」などを外す（付いたままだと国土地理院が何も返さない）
   address = spokenNumbers(pastedAddress(address));
+  // 番地・地番の数字だけ（「1-2-3」「地番 391-3」）は、国土地理院に聞かない（遠くの町に当たるだけ。COPY-14）
+  if (numbersOnly(address)) return { status: "not_found", reason: "numbers" };
   // 「本通14北5-35」（丁目を書かない、通りの北・南に分かれた丁目）を「本通14丁目北5-35」に（南北の取り違えを防ぐ）
   // 京都市の通り名の住所（「上京区下長者町通七本松西入鳳瑞町233番10」）は、通り名を外して町名から探す（別の町に当たるのを防ぐ）。
   // 同じ区に同じ名前の町がある住所は、通り名から決めた町（kyoto）の位置と地番区域で探す
@@ -203,6 +210,10 @@ export async function lookup(
   if (!rev || !municipality) {
     return { status: "unsupported", lat: geo.lat, lng: geo.lng, muniCd: rev?.muniCd ?? "", matchedAddress: geo.matchedAddress };
   }
+  // 都道府県だけ・市区町村だけ（「東京都」「渋谷区」）：県庁・区役所のあたりを物件の場所として出さず、足りない所を言う。
+  // 地図で選ぶ画面は、その都道府県・市区町村を出して開く（COPY-14。前は「（町の中心）」の物件の画面だった）。対応していない市町村は上で先に言う
+  const only = onlyArea(query, geo.matchedAddress);
+  if (only) return { status: "not_found", reason: only.reason, area: { lat: geo.lat, lng: geo.lng, name: only.name, zoom: only.reason === "pref" ? 9 : 13 } };
   const approximate = isApproximate(address, geo.matchedAddress);
   // 入れた住所と出す住所の違い（直した・別の町に当たった）。入れたとおりに探したときは「直した」とは言わない
   const said = describeMatch(query, geo.matchedAddress, fixed?.query);

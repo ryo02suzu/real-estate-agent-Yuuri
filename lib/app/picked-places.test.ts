@@ -114,6 +114,9 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
   it("場所の直しの元：住所で調べた結果は元になる。地番で見つけた筆・ふつうに地図で選んだ地点・候補を選ぶ画面は元にならない", () => {
     expect(fixBaseOf(Q, full)).toEqual({ q: Q, loose: false, address: "東京都渋谷区神南一丁目１９番１１号", at: HERE, muni: S });
     expect(fixBaseOf(Q, { status: "not_found" })).toEqual({ q: Q, loose: true });
+    // 入力が足りない（数字だけ・都道府県だけ・市区町村だけ）なら覚えない（COPY-14）
+    expect(fixBaseOf("1-2-3", { status: "not_found", reason: "numbers" })).toBeUndefined();
+    expect(fixBaseOf("渋谷区", { status: "not_found", reason: "muni", area: { lat: 35.66, lng: 139.7, name: "渋谷区", zoom: 13 } })).toBeUndefined();
     expect(fixBaseOf("地番 渋谷区神南1丁目34-1", ok({ parcel: { chibanRaw: "34-1" } as never }))).toBeUndefined();
     expect(fixBaseOf("東京都渋谷区神南一丁目", ok({ picked: true }))).toBeUndefined();
     expect(fixBaseOf("新宿3-1-1", { status: "choose", candidates: [] })).toBeUndefined();

@@ -1091,6 +1091,48 @@ describe("lookup", () => {
     expect(await lookup("存在しない住所")).toEqual({ status: "not_found" });
   });
 
+  describe("入力が足りない（番地だけ・都道府県だけ・市区町村だけ。COPY-14）", () => {
+    const noParcels = { parcels: { tile: async () => null }, loadIndex: async () => null };
+    const stub = (table: Record<string, string[]>, rev: unknown = { results: { muniCd: "13113", lv01Nm: "宇田川町" } }) => {
+      const asked: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          const q = decodeURIComponent(url.split("AddressSearch?q=")[1] ?? "");
+          if (url.includes("AddressSearch")) asked.push(q);
+          return {
+            ok: true,
+            json: async () => (url.includes("AddressSearch") ? (table[q] ?? []).map((title) => ({ geometry: { coordinates: [139.7, 35.66] }, properties: { title } })) : rev),
+          };
+        }),
+      );
+      return asked;
+    };
+
+    it("番地・地番の数字だけなら、国土地理院に聞かずに「足りない」（前は「1-2-3」が京都市伏見区の町の中心になった）", async () => {
+      for (const q of ["1-2-3", "２－３", "地番 391-3", "１９番１１号"]) {
+        const asked = stub({ "1-2-3": ["京都府京都市伏見区竹田向代町川町"] });
+        expect(await lookup(q, noParcels)).toEqual({ status: "not_found", reason: "numbers" });
+        expect(asked).toEqual([]);
+      }
+    });
+
+    it("市区町村だけなら、区役所のあたりを物件として出さず、その市区町村を地図で選ぶ画面に出す", async () => {
+      stub({ 渋谷区: ["東京都渋谷区"] });
+      expect(await lookup("渋谷区", noParcels)).toEqual({ status: "not_found", reason: "muni", area: { lat: 35.66, lng: 139.7, name: "渋谷区", zoom: 13 } });
+      stub({ 東京都渋谷区: ["東京都渋谷区"] });
+      expect(await lookup("東京都渋谷区", noParcels)).toMatchObject({ status: "not_found", reason: "muni" });
+      stub({ 横浜市中区: ["神奈川県横浜市中区"] }, { results: { muniCd: "14104", lv01Nm: "日本大通" } });
+      expect(await lookup("横浜市中区", noParcels)).toMatchObject({ status: "not_found", reason: "muni", area: { name: "横浜市中区" } });
+    });
+
+    it("町名から入れた住所は、市区町村を書かなくても今までどおり調べる", async () => {
+      stub({ "神南1-19-11": ["東京都渋谷区神南一丁目１９番１１号"], "渋谷区神南1-19-11": ["東京都渋谷区神南一丁目１９番１１号"] }, { results: { muniCd: "13113", lv01Nm: "神南一丁目" } });
+      expect(await lookup("神南1-19-11", noParcels)).toMatchObject({ status: "ok", matchedAddress: "東京都渋谷区神南一丁目１９番１１号" });
+      expect(await lookup("渋谷区神南1-19-11", noParcels)).toMatchObject({ status: "ok" });
+    });
+  });
+
   it("「神南1の19の11」は「神南1-19-11」として住所検索に聞く（「1の」を町名、19-11 を地番と読まない。MF-13）", async () => {
     const asked: string[] = [];
     vi.stubGlobal(
@@ -1248,9 +1290,9 @@ describe("lookup", () => {
       const asked = stubGsi({ "東京都存在しない町1-2-3": ["東京都"] }, { results: { muniCd: "13104", lv01Nm: "西新宿二丁目" } });
       expect(await lookup("東京都存在しない町1-2-3")).toEqual({ status: "not_found" });
       expect(asked).toEqual(["東京都存在しない町1-2-3", "存在しない町1-2-3", "存在しない町1-2"]);
-      // 「東京都」とだけ入れたときは、入れたとおりなので今までどおり
+      // 「東京都」とだけ入れたときは、都道府県だけなので足りない所を言う（前は「（町の中心）」の物件の画面。COPY-14）
       stubGsi({ 東京都: ["東京都"] }, { results: { muniCd: "13104", lv01Nm: "西新宿二丁目" } });
-      expect((await lookup("東京都")).status).toBe("ok");
+      expect(await lookup("東京都")).toEqual({ status: "not_found", reason: "pref", area: { lat: 35.66, lng: 139.7, name: "東京都", zoom: 9 } });
     });
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestLabel, suggestLevel, wantsSuggest, suggestPickQuery } from "./suggest";
+import { suggestable, suggestLabel, suggestLevel, wantsSuggest, suggestPickQuery } from "./suggest";
 
 describe("入力途中の住所の候補", () => {
   it("短い入力・地番で探す入力は聞かない", () => {
@@ -25,5 +25,17 @@ describe("候補を選んだときに調べる字（suggestPickQuery。PC・ス�
     expect(suggestPickQuery(block, 0, "千代田区丸の内1-9-1")).toBe("千代田区丸の内1-9-1");
     expect(suggestPickQuery(block, 1, "千代田区丸の内1-9-1")).toBe("東京都千代田区丸の内一丁目9番");
     expect(suggestPickQuery(full, 0, "千代田区丸の内1-10-1")).toBe("東京都千代田区丸の内一丁目10番1号");
+  });
+});
+
+describe("候補に出せる住所（町名まであるものだけ。PC-11）", () => {
+  const c = (matchedAddress: string) => ({ matchedAddress, lat: 35.66, lng: 139.7 });
+  it("施設の名前・市区町村だけは出さない", () => {
+    expect(suggestable(c("渋谷区役所"))).toBe(false);
+    expect(suggestable(c("東京都渋谷区"))).toBe(false);
+    expect(suggestable(c("東京都"))).toBe(false);
+    expect(suggestable(c("東京都渋谷区宇田川町"))).toBe(true);
+    expect(suggestable(c("東京都渋谷区神南一丁目１９番１１号"))).toBe(true);
+    expect(suggestable(c("神奈川県横浜市中区本町六丁目５０番地"))).toBe(true);
   });
 });
