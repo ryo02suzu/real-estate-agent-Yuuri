@@ -96,6 +96,8 @@ export function planStep(cur: Snap, under: Snap[], want: Snap, gestureRecent: bo
 }
 
 type Layer = { close: () => void; closing: boolean; absorbed: boolean };
+/** 調べ始めたページを、どう離れたか（back：「戻る」「進む」、page：下のメニューなどで別のページへ移った） */
+export type LeaveHow = "back" | "page";
 
 export function createBackStack(env: BackEnv) {
   const layers: Layer[] = [];
@@ -123,8 +125,21 @@ export function createBackStack(env: BackEnv) {
    */
   let adopting = false;
   let awaiting = false;
-  /** ページから調べ始めた検索（結果を書く前に「戻る」「進む」でそのページの項目を離れたら、cancel で止める） */
-  let leave: { page: string | undefined; cancel: () => void } | null = null;
+  /**
+   * ページから調べ始めた検索（結果を書く前に「戻る」「進む」・下のメニューでそのページの項目を離れたら、cancel で止める）。
+   * depth は調べ始めたときの項目の深さ（≡ のメニューの項目と、その下の履歴の項目は、どちらもページが履歴なので、ページだけでは
+   * 「戻る」で離れたのが分からない）
+   */
+  let leave: { page: string | undefined; depth: number; cancel: (how: LeaveHow) => void } | null = null;
+  /** 調べ終わる前に、そのページを離れた：検索を止める */
+  const leaveNow = (how: LeaveHow) => {
+    if (!leave) return;
+    const cancel = leave.cancel;
+    leave = null;
+    holding = false;
+    quietUntil = env.now();
+    cancel(how);
+  };
 
   const open = () => layers.filter((l) => !l.closing && !l.absorbed);
   const want = (): Snap => {
@@ -180,15 +195,13 @@ export function createBackStack(env: BackEnv) {
   function onPop() {
     if (traversing) env.cancel(traversing);
     traversing = null;
-    const snap = snapOf(env.history.state);
-    // ページから開いた物件を調べている間に、そのページの項目を離れた：検索を止める（戻った先の上に、あとから物件を積まない）
-    if (leave && (snap.page ?? "") !== (leave.page ?? "")) {
-      const cancel = leave.cancel;
-      leave = null;
-      holding = false;
-      quietUntil = env.now();
-      cancel();
-    }
+    const st = env.history.state;
+    const snap = snapOf(st);
+    // ページから開いた物件を調べている間に、そのページの項目を離れた：検索を止める（戻った先の上に、あとから物件を積まない）。
+    // 画面を先にホームにして待っている（hold）ときは、ページが同じでも、調べ始めた項目より下へ戻ったら離れた（≡ の「続きから」を
+    // 押して閉じている間の「戻る」で、≡ の項目から下の履歴の項目へ戻ったとき。前は止めずに、あとから物件を出していた）。
+    // hold の間は、この仕組みは重ねたものを閉じる「戻る」をしない（待つ）ので、下へ戻ったのは利用者の「戻る」
+    if (leave && ((snap.page ?? "") !== (leave.page ?? "") || (holding && depthOf(st) < leave.depth))) leaveNow("back");
     // 戻った・進んだ先の項目のページを出す（無ければ検索の画面：ホームか開いている物件）
     if ((snap.page ?? "") !== (page ?? "")) {
       page = snap.page;
@@ -254,6 +267,9 @@ export function createBackStack(env: BackEnv) {
     pageChanged(p: string | undefined) {
       if ((p ?? "") === (page ?? "")) return;
       page = p;
+      // ページ（履歴・書類・出力）の行から調べている間に、下のメニューなどで別のページへ移った：その検索を止める（「戻る」で
+      // 離れたときと同じ。前は、移った先のページから、あとで物件の画面へ引き戻していた）。hold（画面は先にホーム）は除く
+      if (leave && !holding && (p ?? "") !== (leave.page ?? "")) leaveNow("page");
       schedule();
     },
     /**
@@ -275,10 +291,11 @@ export function createBackStack(env: BackEnv) {
     /**
      * ページ（履歴・お気に入り・書類・出力・≡ の続きから）から物件を調べ始めた：結果を書く前に「戻る」「進む」でそのページの項目から
      * 離れたら、cancel で検索を止める（前は、遅い検索があとから終わって、戻った先の物件の上にその物件を積んで出していた）。
-     * 調べ終わる（write・release）までのあいだだけ
+     * 調べ終わる（write・release）までのあいだだけ。下のメニューなどで別のページへ移ったときも止める（pageChanged。how は "page"）
      */
-    cancelOnLeave(cancel: () => void) {
-      leave = { page: snapOf(env.history.state).page, cancel };
+    cancelOnLeave(cancel: (how: LeaveHow) => void) {
+      const st = env.history.state;
+      leave = { page: snapOf(st).page, depth: depthOf(st), cancel };
     },
     /**
      * 読み込み直した物件を調べ始めた（app/page.tsx）。重ねていたものの項目は、結果を出して画面が開き直すまで残す

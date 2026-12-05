@@ -437,4 +437,90 @@ describe("createBackStack", () => {
     await tick();
     expect(stopped).toBe(2);
   });
+
+  it("≡ の「続きから」を押してすぐ「戻る」：≡ の項目から、ページが同じ履歴の項目へ戻っても、検索を止める（「戻る」を押さなければ止めない）", async () => {
+    const { h, back, setPage, layer } = setup("/#q=a");
+    back.gesture();
+    setPage("history");
+    await tick();
+    // ≡ を開く（項目は page: history、layers: 1）
+    back.gesture();
+    const menu = layer("menu");
+    await tick();
+    expect(snapOf(h.history.state)).toEqual({ page: "history", layers: 1 });
+    expect(h.index).toBe(2);
+    // 続きから：≡ を閉じ、画面は先にホーム（hold）で調べ始める。閉じ終わる前に「戻る」
+    let stopped = 0;
+    const how: string[] = [];
+    back.cancelOnLeave((x) => {
+      stopped++;
+      how.push(x);
+    });
+    back.hold();
+    setPage(undefined);
+    h.back();
+    menu.close();
+    await tick(300);
+    expect(snapOf(h.history.state)).toEqual({ page: "history", layers: 0 });
+    expect(stopped).toBe(1);
+    expect(how).toEqual(["back"]);
+    // 「戻る」を押さなければ止めない（≡ の項目を結果の項目に書き換える）
+    back.gesture();
+    const menu2 = layer("menu");
+    await tick();
+    expect(h.index).toBe(2);
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    menu2.close();
+    await tick(3000);
+    expect(stopped).toBe(1);
+    await back.write("push", "/#q=b");
+    await tick(AFTER_WRITE_MS + 50);
+    expect(stopped).toBe(1);
+    expect(h.url()).toBe("/#q=b");
+    expect(snapOf(h.history.state)).toEqual({ layers: 0 });
+    h.back();
+    await tick();
+    expect(snapOf(h.history.state)).toEqual({ page: "history", layers: 0 });
+  });
+
+  it("ページの行から調べている間に、下のメニューで別のページへ移ったら、検索を止める（hold で先にホームにしたときは止めない）", async () => {
+    const { h, back, setPage } = setup("/#q=a");
+    back.gesture();
+    setPage("docs");
+    await tick();
+    let stopped = 0;
+    const how: string[] = [];
+    back.cancelOnLeave((x) => {
+      stopped++;
+      how.push(x);
+    });
+    // 同じページのままでは止めない
+    back.pageChanged("docs");
+    await tick();
+    expect(stopped).toBe(0);
+    // 下のメニューで履歴へ（「戻る」ではないので、押す前の戻る先には戻さない：how は page）
+    back.gesture();
+    setPage("history");
+    await tick();
+    expect(stopped).toBe(1);
+    expect(how).toEqual(["page"]);
+    expect(snapOf(h.history.state).page).toBe("history");
+    // 履歴の行から調べている間に、ホームへ
+    back.cancelOnLeave(() => stopped++);
+    setPage(undefined);
+    await tick();
+    expect(stopped).toBe(2);
+    // お気に入りから（hold）：画面を先にホームにしても止めない
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    await tick(300);
+    expect(stopped).toBe(2);
+    back.release();
+  });
 });

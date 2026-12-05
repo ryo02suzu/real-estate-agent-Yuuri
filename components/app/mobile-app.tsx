@@ -739,16 +739,18 @@ export function MobileApp(props: MobileAppProps) {
    */
   /**
    * ページ（履歴・お気に入り・書類・出力・≡ の続きから）から開いた物件を調べている間に、「戻る」でそのページを離れたら、検索を止めて
-   * 押す前に戻す（前は、遅い検索があとから終わって、戻った先の物件の上にその物件を積んで出していた。lib/app/back-stack.ts）
+   * 押す前に戻す（前は、遅い検索があとから終わって、戻った先の物件の上にその物件を積んで出していた。lib/app/back-stack.ts）。
+   * 下のメニューなどで別のページへ移ったときも止める（前は、移った先のページから、あとで物件の画面へ引き戻していた）
    */
   const cancelOnLeave = (restore?: () => void) =>
-    back.cancelOnLeave(() => {
+    back.cancelOnLeave((how) => {
       props.onCancelSearch();
       setOpening(null);
       setDocsOpening(null);
       setReport(false);
       setWanted(null);
-      restore?.();
+      // 下のメニューなどで別のページへ移ったとき（how が "page"）は、移った操作が戻る先を消しているので、押す前の戻る先に戻さない
+      if (how === "back") restore?.();
     });
   const resumeFromMenu = (h: HistoryItem) => {
     forgetBack();
