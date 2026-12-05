@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { DESKTOP_QUERY, useDesktop } from "@/lib/use-desktop";
 import { MobileApp } from "@/components/app/mobile-app";
 import { clearEarlySearch, EARLY_ATTR } from "@/components/app/early-search";
@@ -37,7 +37,7 @@ type SeedPlace = NonNullable<HistoryItem["place"]>;
  * 画面の部品は、使う分だけ読む（PERF-01）。前は PC の画面とスマホの画面の両方と、調べる部品（住所の検索・市区町村の表・地番の索引。
  * 約 1MB）を、検索欄が使えるようになる前に全部読んでいた（遅い回線のスマホで約 3.5MB）。
  * - PC の画面：PC の幅のときだけ読む（このファイルが読まれたらすぐ読み始める。React が描き始めるのを待たない）。読み終えるまでは
- *   「読み込み中…」（PC-14 と同じ所・同じ字。app/globals.css の .boot-wait）。スマホは読まない。
+ *   スマホの画面のまま描き、PC-14 の決まり（app/globals.css）が隠して「読み込み中…」を出す（deskSettled）。スマホは読まない。
  *   スマホの画面は、最初の HTML がこの画面なので今までどおり一緒に読む（分けると、React 19 は大きな部分を「読み込み中…」の後ろに隠した
  *   形で HTML に書き、あとから見せるので、スマホの最初の表示が変わる）。
  * - 調べる部品：画面が動き出したらすぐ（PC の幅では PC の画面を描いてから）読み始める（検索欄に触れた・打った・調べるときにも頼む。
@@ -76,10 +76,33 @@ const loadDesk = once(() => importRetry(() => import("@/components/desktop-shell
 const loadLookup = once(() => importRetry(() => import("@/lib/roadmap"), 3, "調べる部品"));
 
 const DesktopShell = lazyNow(loadDesk.now, loadDesk, (m) => m.DesktopShell);
-// PC の幅で開いたら、PC の画面をすぐ読み始める
-if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) void loadDesk().catch(() => {});
 
-/** 画面を描いた（PC の画面を読んでいる間は呼ばれない）：<head> の見張りに「動き出した」と伝える（components/app/boot-check.ts） */
+/**
+ * PC の画面の部品を読み終えたか（読めなかったときも true。そのときは描いて、読み直しても読めなければ app/error.tsx の「読み込めません
+ * でした」）。読み終えるまではスマホの画面のまま描く（PC の幅では app/globals.css の PC-14 が隠し、同じ「読み込み中…」を出す）。
+ * Suspense の「読み込み中」を出してから PC の画面に替えると、React が中身を出すのを最大 0.3 秒遅らせる（続けて出し替えないための
+ * 決まり）ので、読み終えてから替える
+ */
+let deskSettled = false;
+const deskWatchers = new Set<() => void>();
+function settleDesk() {
+  if (deskSettled) return;
+  deskSettled = true;
+  for (const f of deskWatchers) f();
+}
+function startDesk() {
+  void loadDesk().then(settleDesk, settleDesk);
+}
+const watchDesk = (f: () => void) => {
+  deskWatchers.add(f);
+  return () => {
+    deskWatchers.delete(f);
+  };
+};
+// PC の幅で開いたら、PC の画面をすぐ読み始める
+if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) startDesk();
+
+/** 画面が動き出した：<head> の見張りに伝える（components/app/boot-check.ts） */
 function Booted() {
   useEffect(markBooted, []);
   return null;
@@ -121,6 +144,15 @@ export default function Home() {
   // 住所で調べた回数。変わると PC の地図が物件の場所へ戻る（同じ住所で調べ直したときも）
   const [focus, setFocus] = useState(0);
   const desktop = useDesktop();
+  // PC の画面の部品を読み終えたか（幅を広げて PC の幅になったときは、ここで読み始める）
+  const deskReady = useSyncExternalStore(
+    watchDesk,
+    () => deskSettled,
+    () => false,
+  );
+  useEffect(() => {
+    if (desktop) startDesk();
+  }, [desktop]);
   // いま出している結果（地図で選んだ地点が、この住所・地番の「場所の直し」かを決めるのに使う。ホームに戻ると無くなる）
   const shownRef = useRef<Shown | null>(null);
   useEffect(() => {
@@ -387,7 +419,7 @@ export default function Home() {
     }
   }
 
-  if (desktop) {
+  if (desktop && deskReady) {
     // PC：調査デスク（components/desktop-shell.tsx）。お気に入り・履歴・書類・比較・使い方・対応エリア・設定は、画面の真ん中に重ねて開く
     return (
       <Suspense fallback={<BootWait />}>
