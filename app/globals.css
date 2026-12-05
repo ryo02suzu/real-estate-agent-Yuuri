@@ -2946,7 +2946,9 @@ html[data-menu="open"] :is(.home-sunflare, .fav-halo, .fav-glint, .fav-star, .fa
   .pv-rothint {
     animation: page-fade 0.5s ease backwards;
   }
-  .pv-rothand {
+  /* 手の揺れは、ヒントを出している間だけ（前は、ヒントが消えたあとも・出さない人でも、見えないまま結果の画面でずっと揺れ続け、
+     電池を使っていた。PERF-09）。動きを減らす設定では、この @media の外なので揺れない */
+  .pv-rothint[aria-hidden="false"] .pv-rothand {
     animation: pv-sway 1.4s ease-in-out infinite;
   }
 }
