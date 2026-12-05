@@ -3,7 +3,7 @@
 // 上下水道・確認先のリンク・出典まで（社内の記録・報告書の元）。中身は PC の結果の文面（lib/summary.ts）と同じデータから作るが、
 // 順と書き方を読む人に合わせて並べ直す。法令上の判断（再建築の可否など）はしない
 import { deptLabel } from "../roadmap/dept";
-import type { LookupResult } from "../roadmap";
+import { roadDataOwner, type LookupResult } from "../roadmap";
 import { buildingSummary, type BuildingResult } from "../roadmap/building";
 import { BUILDING_CREDIT } from "../roadmap/building-data";
 import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
@@ -165,7 +165,7 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
   }
   if (roads?.length) {
     const r = roads[0];
-    outline.push({ label: "まわりの道路", text: `${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}`, note: "市区町村の地図データで読んだ参考。種別は窓口で確認", tone: "check" });
+    outline.push({ label: "まわりの道路", text: `${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}`, note: `${roadDataOwner(m, result.links)}の地図データで読んだ参考。種別は窓口で確認`, tone: "check" });
   }
   if (stations?.length) outline.push({ label: "最寄り駅", text: stationLine(stations[0]) });
   if (schools?.elementary || schools?.junior) outline.push({ label: "学区", text: [schools.elementary && `小 ${schools.elementary.name}`, schools.junior && `中 ${schools.junior.name}`].filter(Boolean).join("・") });
