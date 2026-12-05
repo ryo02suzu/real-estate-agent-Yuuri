@@ -114,6 +114,14 @@
 .desk a {
   color: var(--gold-3);
 }
+/*
+ * 金色・茶色で塗ったリンクとボタン（道路の公式の図を開く・電話する・書類の欄の切り替えなど）の字は白にする（スマホと同じ）。
+ * 上の .desk a・.desk button は Tailwind の層（@layer utilities）の外にあるので、部品の text-white より強く、金の上に金・墨の字に
+ * なっていた。地図の道具の .desk .desk-tool.is-on（金の薄い地に金の字）はこれより強いので、そのまま
+ */
+.desk :is(a, button):is(.bg-gold, .bg-brand) {
+  color: #fff;
+}
 .desk :focus-visible {
   outline: 2px solid var(--gold-3);
   outline-offset: 2px;
@@ -1841,6 +1849,8 @@
  */
 .desk .desk-sec .inner,
 .desk .desk-card {
+  /* 押した切り替え（相場の「同じ町」など）の字の色にも使う。暗い見た目の --bg のままだと、墨の地に墨の字になっていた */
+  --bg: #ece6dc;
   --panel: rgba(255, 251, 245, 0.86);
   --panel-strong: rgba(255, 251, 245, 0.97);
   --panel-solid: #fffbf5;

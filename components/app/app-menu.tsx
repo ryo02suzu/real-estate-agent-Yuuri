@@ -549,7 +549,8 @@ function MenuBody({
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-[7px] leading-none">
-                <span className="rounded-full bg-[#f0263a] px-[7px] py-[3px] font-bold text-white" style={{ fontSize: 10.5 }}>
+                {/* 白い字が読める濃さの赤（前の #f0263a は白との差が 4.2:1 で、小さい字には足りなかった） */}
+                <span className="rounded-full bg-[#d81f32] px-[7px] py-[3px] font-bold text-white" style={{ fontSize: 10.5 }}>
                   新着
                 </span>
                 <span style={{ fontSize: 12, color: SUBTLE }}>{NEWS[0].date}</span>
