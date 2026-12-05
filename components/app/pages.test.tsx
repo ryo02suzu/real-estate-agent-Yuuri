@@ -84,6 +84,15 @@ describe("町名が見つからないときの画面", () => {
         desktop
       />,
     );
+    // 分かった市区町村を地図に出したときは、そう書き、拡大してから押すと書く（PC-09）
+    const area = renderToStaticMarkup(
+      <ResultView query="川越市存在しない町1-1" result={{ status: "not_found", miss: { typed: "存在しない町", found: "川越市", kind: "city" }, area: { lat: 35.92, lng: 139.49, name: "川越市", zoom: 14 } }} onPick={noop} desktop />,
+    );
+    expect(area).toContain("川越市を地図に出しました。");
+    expect(area).toContain("地図を拡大して物件の場所を押し、「ここで調べる」を押してください。");
+    const muni = renderToStaticMarkup(<ResultView query="渋谷区" result={{ status: "not_found", reason: "muni", area: { lat: 35.66, lng: 139.7, name: "渋谷区", zoom: 13 } }} onPick={noop} desktop />);
+    expect(muni).toContain("市区町村だけでは調べられません");
+    expect(muni).toContain("渋谷区を地図に出しました。");
     expect(ch).toContain("町名「大ソネ」が見つかりませんでした");
     expect(ch).toContain("高知県南国市大埆字永道甲1519番13");
     expect(ch).toContain("地図の上を押して");

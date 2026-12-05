@@ -83,6 +83,12 @@ export function ResultView({
   return desktop ? <DesktopFound query={query} result={result} onPick={onPick} /> : <Found result={result} onFix={onFix} onExpand={onExpand} onPick={onPick} />;
 }
 
+/** PC：分かった市区町村・都道府県を地図に出したときの一言と、地図での選び方（PC-09。地図は拡大してから押す） */
+const AREA_PICK = "地図を拡大して物件の場所を押し、「ここで調べる」を押してください。";
+function AreaShown({ area }: { area?: { name: string } }) {
+  return area ? <p className="mt-3 text-xs font-semibold text-ink">{area.name}を地図に出しました。</p> : null;
+}
+
 function NotFound({ query, result }: { query: string; result: Extract<LookupResult, { status: "not_found" }> }) {
   // 入力が足りない（番地だけ・都道府県だけ・市区町村だけ）ときは、見つからないのではなく、足りない所を言う（COPY-14）
   const vague = result.reason ? vagueInput(result.reason) : null;
@@ -91,11 +97,12 @@ function NotFound({ query, result }: { query: string; result: Extract<LookupResu
       <SearchIcon className="mx-auto h-9 w-9 text-muted" />
       <p className="mt-3 font-bold text-ink">{vague ? vague.title : result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : "住所が見つかりませんでした"}</p>
       <p className="mt-1 break-all text-sm text-muted">「{query}」</p>
-      <p className="mt-3 text-xs leading-relaxed text-muted">
+      <AreaShown area={result.area} />
+      <p className={`${result.area ? "mt-1" : "mt-3"} text-xs leading-relaxed text-muted`}>
         {vague
-          ? vague.body
+          ? `${vague.body}${result.area ? `地図で選ぶときは、${AREA_PICK}` : ""}`
           : result.miss
-            ? "国土地理院の住所のデータに、この町名がありませんでした（新しい町名や字の名前は、まだ入っていないことがあります）。町名を確かめて入れ直すか、地図の上を押して「ここで調べる」で物件の場所を選んでください。"
+            ? `国土地理院の住所のデータに、この町名がありませんでした（新しい町名や字の名前は、まだ入っていないことがあります）。町名を確かめて入れ直すか、${result.area ? AREA_PICK : "地図の上を押して「ここで調べる」で物件の場所を選んでください。"}`
             : "都道府県・市区町村から入力してください。建物名や部屋番号は外すと見つかりやすくなります。"}
       </p>
     </div>
@@ -117,9 +124,10 @@ function Choose({
       <p className="text-[14px] font-semibold text-ink">
         {result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : `「${query}」に当てはまる場所が複数あります`}
       </p>
+      {result.area && <p className="mt-1 text-[11px] font-semibold text-ink">{result.area.name}を地図に出しました。</p>}
       <p className="mt-1 text-[11px] text-muted">
         {result.miss
-          ? "同じ市区町村の町で探すときは、下から選んでください（入れた町と同じ場所とは限りません）。違うときは町名を確かめて入れ直すか、地図の上を押して「ここで調べる」で選んでください。"
+          ? `同じ市区町村の町で探すときは、下から選んでください（入れた町と同じ場所とは限りません）。違うときは町名を確かめて入れ直すか、${result.area ? AREA_PICK : "地図の上を押して「ここで調べる」で選んでください。"}`
           : result.omitted
             ? "市区町村が書かれていないので、同じ町名の場所を探しました。物件の場所を選んでください。無ければ市区町村から入れ直すと一度で見つかります。"
             : "物件の場所を選んでください。無ければ都道府県から入れ直すと一度で見つかります。"}

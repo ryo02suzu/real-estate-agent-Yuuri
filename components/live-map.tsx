@@ -11,7 +11,7 @@ import { addProtocol, AttributionControl, getVersion, MapLibreMap, Marker, Navig
 import type { DeskTod } from "@/lib/app/desk";
 import { airLayerOn, type AirIntro } from "@/lib/app/desk-air";
 import { addDeskAir, type DeskAir } from "@/lib/app/desk-air-layer";
-import { addDeskCinema, flyToProperty, headToward, setDeskTod } from "@/lib/app/desk-cinema";
+import { addDeskCinema, flyToProperty, headToward, reduceMotion, setDeskTod } from "@/lib/app/desk-cinema";
 import { waitViewOf } from "./app/flight-wait";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -173,6 +173,10 @@ const narrowView = (el: HTMLElement) => el.clientWidth < 640;
 /** これより引いて（日本の全体などを）見ているときは、筆・用途地域を表示しても寄らない（寄った先が物件の辺りとは限らない） */
 const AUTO_ZOOM_FROM = 12;
 
+/** これより引いた地図で押したときは、「ここで調べる」ではなく「ここを拡大」（PICK_ZOOM_TO まで寄る）。PC-09 */
+const PICK_MIN_ZOOM = 14;
+const PICK_ZOOM_TO = 16;
+
 /** 道路種別を読む範囲は、見ている範囲より縦横それぞれこの割合だけ広く（少し動かしただけで読み直さない） */
 const ROAD_MARGIN = 0.5;
 
@@ -240,6 +244,11 @@ export type LiveMapProps = {
   roads?: { read: RoadRead; city: string };
   /** 住所で調べるたびに変わる値。変わったら物件の場所へ戻る（同じ住所で調べ直したときも） */
   focusKey?: number;
+  /**
+   * PC：町名が見つからない・入力が足りないときに、分かった市区町村・都道府県を見せる所（物件の場所ではないので、ピンは立てない）。
+   * 渡されたとき・focusKey が変わったときに、そこへ動く（前は日本の全体のまま。PC-09）
+   */
+  view?: { lat: number; lng: number; zoom: number };
   /** スマホの全画面の地図。理由と凡例を左上に出す（右の道具・中央のピンと重ならないよう）。crosshair はいつもこの形 */
   compact?: boolean;
   /** 最初から重ねておくもの（「近くの道路」から開いたときの道路種別など） */
@@ -313,6 +322,7 @@ export default function LiveMap({
   onFail,
   roads,
   focusKey,
+  view,
   compact = mode === "crosshair",
   initial,
   legendTarget,
@@ -405,9 +415,9 @@ export default function LiveMap({
     hazardRef.current = hazard;
   });
   // 地図のイベントからは最新の関数を呼ぶ
-  const cb = useRef({ onPick, onCenter, onFail, parcelPick });
+  const cb = useRef({ onPick, onCenter, onFail, parcelPick, still: skin === "desk" && deskMotion === false });
   useEffect(() => {
-    cb.current = { onPick, onCenter, onFail, parcelPick };
+    cb.current = { onPick, onCenter, onFail, parcelPick, still: skin === "desk" && deskMotion === false };
   });
   // PC：地図ができたときの時間帯（最初は今の時間帯の絵だけを読む）・動き・物件・オープニング（空気の層を作るときに使う）
   const deskTodRef = useRef(deskTod);
@@ -631,6 +641,26 @@ export default function LiveMap({
         if (!cb.current.onPick) return;
         const box = document.createElement("div");
         box.className = "flex flex-col items-center gap-1.5 px-1 pt-1";
+        // 引いた地図（日本の全体・県・市の全体）では、押した所が数km〜数十kmずれるので、調べずに、まずそこを拡大する（PC-09。前は
+        // 日本の全体のまま「ここで調べる」を出し、遠くの別の町を調べることがあった）
+        if (map.getZoom() < PICK_MIN_ZOOM) {
+          const note = document.createElement("p");
+          note.className = "text-[11px] text-muted";
+          note.textContent = "この縮尺では土地を選べません";
+          const zoom = document.createElement("button");
+          zoom.type = "button";
+          zoom.className = "bg-gold rounded-full px-4 py-1.5 text-[13px] font-semibold text-white";
+          zoom.textContent = "ここを拡大";
+          zoom.onclick = () => {
+            popup.remove();
+            const camera = { center: e.lngLat, zoom: PICK_ZOOM_TO };
+            if (reduceMotion() || cb.current.still) map.jumpTo(camera);
+            else map.flyTo({ ...camera, duration: 900 });
+          };
+          box.append(note, zoom);
+          popup.setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+          return;
+        }
         const note = document.createElement("p");
         note.className = "text-[11px] text-muted";
         note.textContent = "この地点の道路図を調べますか？";
@@ -834,6 +864,18 @@ export default function LiveMap({
     if (skin === "desk") flyToProperty(mapRef.current, [lng, lat], { keepPhoto: basemapRef.current === "photo" });
     else mapRef.current.flyTo({ center: [lng, lat], zoom: 17, duration: 900 });
   }, [focusKey, lat, lng, skin]);
+
+  // 町名が見つからない・入力が足りないとき：分かった市区町村・都道府県を見せる（ピンは立てない。動きを減らす設定ではすぐに替える）
+  const viewLat = view?.lat;
+  const viewLng = view?.lng;
+  const viewZoom = view?.zoom;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded || viewLat === undefined || viewLng === undefined || viewZoom === undefined) return;
+    const camera = { center: [viewLng, viewLat] as [number, number], zoom: viewZoom };
+    if (reduceMotion() || cb.current.still) map.jumpTo(camera);
+    else map.flyTo({ ...camera, duration: 1200 });
+  }, [viewLat, viewLng, viewZoom, focusKey, loaded]);
 
   // 図の範囲の枠と、図の名前の札
   const sheetKey = sheet ? `${sheet.label}|${sheet.bounds.join(",")}` : "";

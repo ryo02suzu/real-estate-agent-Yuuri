@@ -454,6 +454,8 @@ export function DesktopShell({
               return l?.read ? { read: l.read, city: ok.municipality.name } : undefined;
             })() : undefined}
             focusKey={focus + recenter}
+            // 町名が見つからない・入力が足りないときは、分かった市区町村・都道府県を地図に出す（PC-09。カードにもそう書く）
+            view={shown && (shown.result.status === "not_found" || shown.result.status === "choose") ? shown.result.area : undefined}
             // 物件のピンを動かした・「場所を直す」を押してから選んだときだけ、場所の直し。ほかのクリックは、その地点を調べるだけ
             // （住所の地点が道路らしい筆の上でも、近くの別の建物を見ているだけのことがある。その建物に、いまの住所を付けない）
             onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || fixing ? "fix" : undefined)}
