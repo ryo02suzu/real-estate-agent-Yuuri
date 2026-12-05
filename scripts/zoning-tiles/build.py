@@ -390,6 +390,10 @@ def main() -> None:
     # 版ごとにファイル名を変える（ブラウザやCDNに古いタイルが残っても混ざらない）
     stamp = re.sub(r"\D", "", meta["modified"])[:8] or datetime.date.today().strftime("%Y%m%d")
     rel = f"data/zoning-{stamp}.pmtiles"
+    # 同じ名前で中身を変えない（vercel.json で、日付の入った名前のファイルは 1 年そのまま使わせる。PERF-08）。
+    # 同じ元データから作り直したときは、時刻を付けた別の名前にする
+    if os.path.exists(os.path.join(a.public, rel)):
+        rel = rel[: -len(".pmtiles")] + f"-{datetime.datetime.now():%H%M}.pmtiles"
     out_path = os.path.join(a.public, rel)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     write_status(status(list_path, build_tiles(zip_path, out_path, work, a.minzoom)), a.status)

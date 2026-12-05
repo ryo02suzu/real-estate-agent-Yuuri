@@ -244,6 +244,10 @@ def main() -> None:
         build(a.pbf, a.out, work)
         return
     rel = f"data/poi-{date.replace('-', '')}.pmtiles"
+    # 同じ名前で中身を変えない（vercel.json で、日付の入った名前のファイルは 1 年そのまま使わせる。PERF-08）。
+    # 同じ日に作り直したときは、時刻を付けた別の名前にする
+    if os.path.exists(os.path.join(a.public, rel)):
+        rel = rel[: -len(".pmtiles")] + f"-{datetime.datetime.now():%H%M}.pmtiles"
     out_path = os.path.join(a.public, rel)
     counts = build(a.pbf, out_path, work)
     # 前の回より大きく減っていたら（読み込みの失敗など）置き換えない

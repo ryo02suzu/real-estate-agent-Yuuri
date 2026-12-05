@@ -158,6 +158,10 @@ def main() -> None:
         stamp = max(y for by_pref in years.values() for y in by_pref.values())
         prefix = "tochi-" if r == "kanto" else f"tochi-{r}-"
         rel = f"data/{prefix}{stamp}-{datetime.date.today():%Y%m%d}.pmtiles"
+        # 同じ名前で中身を変えない（vercel.json で、日付の入った名前のファイルは 1 年そのまま使わせる。PERF-08）。
+        # 同じ日に作り直したときは、時刻を付けた別の名前にする
+        if os.path.exists(os.path.join(a.public, rel)):
+            rel = rel[: -len(".pmtiles")] + f"-{datetime.datetime.now():%H%M}.pmtiles"
         out_path = os.path.join(a.public, rel)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         counts = build(years, out_path, work)
