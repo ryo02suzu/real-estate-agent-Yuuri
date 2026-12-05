@@ -12,4 +12,12 @@ describe("「地価×地図の面積」の数（計算で出した値：上か�
     expect(okuText(9_876)).toBe("9,880円");
     expect(okuText(99_960_000)).toBe("1.00億円");
   });
+  it("億は上から3けたで、丸めたあとの数で桁を決める（1 けた多くしない。坪の目安と同じ）", () => {
+    expect(okuText(999_999_999)).toBe("10.0億円");
+    expect(okuText(999_499_999)).toBe("9.99億円");
+    expect(okuText(1_000_000_000)).toBe("10.0億円");
+    expect(okuText(9_995_000_000)).toBe("100億円");
+    expect(okuText(12_345_000_000)).toBe("123億円");
+    expect(okuText(123_456_000_000)).toBe("1,230億円");
+  });
 });

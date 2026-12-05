@@ -9,7 +9,7 @@ import { Map as MapIcon } from "lucide-react";
 import { useState } from "react";
 import { parcelAreaM2 } from "@/lib/app/area";
 import { refLandPoint, usageForZone } from "@/lib/app/ratio-hint";
-import { approxYen, asOfText, changeText, distanceText, kindText, priceNum, tsuboText, type LandPriceHit } from "@/lib/roadmap/land-price";
+import { approxYen, asOfText, changeText, distanceText, kindText, okuApprox, priceNum, tsuboText, type LandPriceHit } from "@/lib/roadmap/land-price";
 import { G, GBadge, GNote, GPill, GStat, NUM, PILL_HIT, TILE, TILE_GOLD } from "./g-ui";
 import { DealsSection, priceStat } from "./r-deals";
 import type { TabProps } from "./types";
@@ -22,9 +22,9 @@ import { failText } from "@/lib/app/load-words";
  * （前は 1億未満を整数の万に丸め、100万未満が2けた、1万未満が「0万円」になっていた。確かめ直し 7）
  */
 export function okuText(v: number): string {
-  if (v >= 1e9) return `${(Math.round(v / 1e7) / 10).toFixed(1)}億円`;
-  // 上から3けたで 1億になる数（99,960,000 など）も億で（「10,000万円」にしない）
-  if (approxYen(v) >= 1e8) return `${(Math.round(v / 1e6) / 100).toFixed(2)}億円`;
+  // 上から3けたで 1億になる数（99,960,000 など）も億で（「10,000万円」にしない）。億の書き方は坪の目安と同じ（999,999,999 は「10.0億円」、
+  // 100億以上は「123億円」。前は「10.00億円」「123.5億円」と 1 けた多かった。確かめ直し 2026-12-05・2回目）
+  if (approxYen(v) >= 1e8) return `${okuApprox(v)}円`;
   return `${priceNum(v, true)}円`;
 }
 

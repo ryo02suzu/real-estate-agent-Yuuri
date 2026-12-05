@@ -167,10 +167,17 @@ export function tsuboText(yen: number): string {
   const man = Math.round(v / 1e4);
   if (man >= 100 && man < 10_000) return `坪 約${man.toLocaleString("ja-JP")}万円`;
   if (man < 100) return `坪 約${manApprox(v)}円`;
-  // 1億以上：上から3けたの億（「2.22億」「12.3億」）
-  const oku = approxYen(v) / 1e8;
+  return `坪 約${okuApprox(v)}円`;
+}
+
+/**
+ * 計算で出した 1億以上の値の数：上から3けたの億（「2.22億」「12.3億」「123億」「1,230億」）。桁は丸めたあとの数で決める
+ * （999,999,999 は「10.0億」。「10.00億」と 1 けた多くしない）。坪の目安と「地価×地図の面積」（components/app/r-price.tsx の okuText）で同じ
+ */
+export function okuApprox(yen: number): string {
+  const oku = approxYen(yen) / 1e8;
   const d = oku < 10 ? 2 : oku < 100 ? 1 : 0;
-  return `坪 約${oku.toLocaleString("ja-JP", { minimumFractionDigits: d, maximumFractionDigits: d })}億円`;
+  return `${oku.toLocaleString("ja-JP", { minimumFractionDigits: d, maximumFractionDigits: d })}億`;
 }
 
 /** 「+3.2%」「-1.0%」「±0%」。前年の価格が無い地点は「新規」 */
