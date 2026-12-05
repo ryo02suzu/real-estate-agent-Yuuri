@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { publishDocStatus } from "@/lib/app/doc-status";
 import { favoriteKey } from "@/lib/favorites";
-import type { HistoryItem } from "@/lib/history";
+import { historyKey, type HistoryItem } from "@/lib/history";
 import { DOC_GROUPS, DOCS, MAIN_DOC, docOf } from "./doc-kinds";
 import { DocsPage } from "./docs";
 
@@ -35,6 +35,16 @@ describe("作れる書類の一覧（components/app/doc-kinds.tsx）", () => {
 });
 
 describe("書類・出力のページ（components/app/docs.tsx）", () => {
+  it("ほかの物件の行を押して調べている間は、その行に「調べています…」と回る印（前は物件の画面に移り、前の物件のレポートを出していた）", () => {
+    const html = render({ opening: historyKey(older[0]) });
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("調べています…");
+    expect(html).toContain('aria-label="調べています"');
+    // 押していない行はいつものまま
+    expect(html.match(/調べています…/g)).toHaveLength(1);
+    expect(render()).not.toContain("調べています…");
+  });
+
   it("開いている物件のカードに、大きな「要注意点と次にやること」と、流れの順の6つの書類を出す", () => {
     const html = render();
     expect(html).toContain("いま開いている物件");

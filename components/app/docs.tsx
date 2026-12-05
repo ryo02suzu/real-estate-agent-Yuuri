@@ -181,7 +181,10 @@ export function DocsPage({
   unread,
   motion,
   banner,
+  opening = null,
 }: {
+  /** ほかの物件の行を押して調べている途中なら、その物件（historyKey）。その行に「調べています」を出し、ほかの行は押しても開かない */
+  opening?: string | null;
   /** いま開いている物件（無ければ undefined） */
   current?: HistoryItem;
   history: HistoryItem[];
@@ -323,7 +326,7 @@ export function DocsPage({
           </div>
           <ul className="docs-rise overflow-hidden rounded-[22px]" style={{ ...BOARD, ...delay(200) }}>
             {shown.map((item, i) => (
-              <DocRow key={historyKey(item)} item={item} time={when(item.at, now)} style={delay(250 + i * 45)} onPick={() => onPick(item)} />
+              <DocRow key={historyKey(item)} item={item} time={when(item.at, now)} style={delay(250 + i * 45)} busy={opening === historyKey(item)} onPick={() => !opening && onPick(item)} />
             ))}
           </ul>
         </section>
@@ -340,19 +343,29 @@ export function DocsPage({
 }
 
 /** ほかの物件の1行（市区町村と町名・番地か地番と調べた日時）。押すとその物件のレポートの画面 */
-function DocRow({ item, time, style, onPick }: { item: HistoryItem; time: string; style: CSSProperties; onPick: () => void }) {
+/**
+ * ほかの物件の行。押すと、調べ終わるまでこの行に「調べています…」と回る印（履歴の行と同じ。components/app/history.tsx）を出し、
+ * 調べ終わったらその物件のレポートの画面（前はすぐ物件の画面に移り、調べている間、前の物件のレポートを出していた）
+ */
+function DocRow({ item, time, style, onPick, busy = false }: { item: HistoryItem; time: string; style: CSSProperties; onPick: () => void; busy?: boolean }) {
   return (
     <li className="docs-row border-t border-white/[0.12] first:border-t-0" style={style}>
-      <button onClick={onPick} aria-label={`${placeParts(item).full}のレポートを開く`} className="flex min-h-[62px] w-full items-center gap-[8px] py-[9px] pl-[18px] pr-[14px] text-left transition-colors active:bg-white/10">
+      <button onClick={onPick} aria-label={`${placeParts(item).full}のレポートを開く`} aria-busy={busy || undefined} className="flex min-h-[62px] w-full items-center gap-[8px] py-[9px] pl-[18px] pr-[14px] text-left transition-colors active:bg-white/10">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium leading-[1.3]" style={{ fontSize: 16, color: "rgba(255,255,255,0.95)" }}>
             {placeName(item)}
           </span>
-          <span className="mt-[3px] block truncate leading-[1.3]" style={{ fontSize: 13, color: "rgba(255,255,255,0.6)" }}>
-            {placeSubLine(item, time)}
+          <span className="mt-[3px] block truncate leading-[1.3]" style={{ fontSize: 13, color: busy ? "rgba(190,224,255,0.95)" : "rgba(255,255,255,0.6)" }}>
+            {busy ? "調べています…" : placeSubLine(item, time)}
           </span>
         </span>
-        <ChevronRight size={18} strokeWidth={1.8} absoluteStrokeWidth color="rgba(255,255,255,0.55)" className="shrink-0" />
+        {busy ? (
+          <span role="status" aria-label="調べています" className="flex size-[18px] shrink-0 items-center justify-center">
+            <span className="size-[18px] animate-spin rounded-full border-2 border-white/25 border-t-white" />
+          </span>
+        ) : (
+          <ChevronRight size={18} strokeWidth={1.8} absoluteStrokeWidth color="rgba(255,255,255,0.55)" className="shrink-0" />
+        )}
       </button>
     </li>
   );

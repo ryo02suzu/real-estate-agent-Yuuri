@@ -345,6 +345,8 @@ export function MobileApp(props: MobileAppProps) {
   const histSnap = useRef<HistorySnapshot | null>(null);
   const [histRestore, setHistRestore] = useState<HistorySnapshot | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
+  // 書類・出力などのページから、ほかの物件のレポートを開こうとして調べている物件（historyKey。その行に「調べています」）
+  const [docsOpening, setDocsOpening] = useState<string | null>(null);
   /** 物件の画面の戻るボタンの読み上げの名前 */
   const backLabel = fromHistory ? "履歴に戻る" : "ホームに戻る";
   /** 戻る先（履歴）を消す */
@@ -451,8 +453,10 @@ export function MobileApp(props: MobileAppProps) {
   useEffect(() => {
     // 出すページは、いまの「戻る」の項目のもの（新しく調べた物件の項目はホーム。「戻る」で履歴などのページの項目へ戻ったときは、そのページ）
     const landed = navOf(back.current().page);
-    // 履歴から開いた物件から戻った（物件の画面が閉じた）ときは、出たときの履歴へ戻る（絞り込み・位置は HistoryPage が戻す）
-    if (!resultKey && backTo.current === "history") {
+    // 履歴から開いた物件から戻った（物件の画面が閉じた・下にあった物件に替わって履歴の項目に戻った）ときは、出たときの履歴へ戻る
+    // （絞り込み・位置は HistoryPage が戻す）。戻る先も消す（前は、下にあった物件に替わったときは消さず、その物件の戻るボタンが
+    // 「履歴に戻る」のまま、押すとホームへ行っていた）。新しく調べた物件の項目はホームなので、ここには来ない
+    if (backTo.current === "history" && (!resultKey || landed !== "home")) {
       const snap = histSnap.current;
       backTo.current = null;
       histSnap.current = null;
@@ -669,6 +673,7 @@ export function MobileApp(props: MobileAppProps) {
   const searchFromMenu = () => {
     forgetBack();
     setOpening(null);
+    setDocsOpening(null);
     setHistRestore(null);
     setReport(false);
     if (shown) {
@@ -713,6 +718,7 @@ export function MobileApp(props: MobileAppProps) {
   const pageFromMenu = (k: MenuPage) => {
     forgetBack();
     setOpening(null);
+    setDocsOpening(null);
     setHistRestore(null);
     setReport(false);
     setMenu(false);
@@ -722,6 +728,7 @@ export function MobileApp(props: MobileAppProps) {
   const currentFromMenu = () => {
     forgetBack();
     setOpening(null);
+    setDocsOpening(null);
     setHistRestore(null);
     setMenu(false);
     go("home");
@@ -738,6 +745,7 @@ export function MobileApp(props: MobileAppProps) {
     back.cancelOnLeave(() => {
       props.onCancelSearch();
       setOpening(null);
+      setDocsOpening(null);
       setReport(false);
       setWanted(null);
       restore?.();
@@ -745,6 +753,7 @@ export function MobileApp(props: MobileAppProps) {
   const resumeFromMenu = (h: HistoryItem) => {
     forgetBack();
     setOpening(null);
+    setDocsOpening(null);
     setHistRestore(null);
     setReport(false);
     setMenu(false);
@@ -932,6 +941,17 @@ export function MobileApp(props: MobileAppProps) {
       queueMicrotask(() => setFlightTarget(!found ? "none" : land ? "land" : { lat: r.lat, lng: r.lng }));
     } else if (error && !loading) queueMicrotask(() => setFlightTarget("none"));
   }, [flight, shown, error, loading]);
+  // 書類・出力などのページでほかの物件のレポートを押して調べ終わったら、その物件の画面のレポートへ。調べられなかったらページのまま
+  useEffect(() => {
+    if (!docsOpening || loading) return;
+    queueMicrotask(() => {
+      setDocsOpening(null);
+      if (error) return;
+      setPage("home");
+      setReport(true);
+      scroller.current?.scrollTo(0, 0);
+    });
+  }, [docsOpening, loading, error]);
   // 履歴から開いた物件（地球から降りないとき）を調べ終わったら、物件の画面へ。調べられなかったら履歴のまま（下の札にわけが出る）
   useEffect(() => {
     if (!opening || loading) return;
@@ -1010,11 +1030,28 @@ export function MobileApp(props: MobileAppProps) {
   }, [pickerBusy, loading]);
   /** いま開いている物件（履歴・お気に入りと同じ形） */
   const current = ok ? itemOf(shown!.query, ok) : undefined;
-  /** その物件のレポートの画面を開く（開いている物件ならそのまま、ほかの物件なら調べ直してから） */
+  /**
+   * その物件のレポートの画面を開く（開いている物件ならそのまま、ほかの物件なら調べ直してから）。書類・出力のページでほかの物件を
+   * 押したときは、調べ終わるまで書類・出力のまま、押した行に「調べています」を出し、調べ終わったらその物件のレポート（前はすぐ
+   * 物件の画面に移り、調べている間、前に開いていた物件のレポートを出していた）。調べられなかったらページのまま（下の札にわけが出る）
+   */
   const openDocsFor = (h: HistoryItem) => {
-    setReport(true);
-    if (current && favoriteKey(current) === favoriteKey(h)) setPage("home");
-    else pickRecent(h);
+    if (current && favoriteKey(current) === favoriteKey(h)) {
+      setReport(true);
+      setPage("home");
+      return;
+    }
+    if (page !== "docs") {
+      setReport(true);
+      pickRecent(h);
+      return;
+    }
+    forgetBack();
+    setReport(false);
+    // 結果を書く前に「戻る」でこのページの項目から離れたら、検索を止める（fix-5 の cancelOnLeave。止めたら行の印も消す）
+    cancelOnLeave();
+    setDocsOpening(historyKey(h));
+    onPickHistory(h);
   };
   /** 書類の種類を押した：開いている物件（無ければ最近の物件）で、その書類をすぐ開く */
   const makeDoc = (kind: DocKind) => {
@@ -1113,6 +1150,7 @@ export function MobileApp(props: MobileAppProps) {
           setReport(true);
         }}
         onPick={openDocsFor}
+        opening={docsOpening}
         onHistory={() => go("history")}
         onHome={() => go("home")}
         onMenu={() => setMenu(true)}
@@ -1370,6 +1408,7 @@ export function MobileApp(props: MobileAppProps) {
               : null;
           forgetBack();
           setOpening(null);
+          setDocsOpening(null);
           setHistRestore(snap);
           // 物件のレポートのシートが開いたままほかのページへ移らない
           if (k !== "home") setReport(false);
