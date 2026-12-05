@@ -236,10 +236,8 @@ function TriageCard({ triage, checklist, onAll }: { triage: Triage; checklist: T
   const loading = triage.pending.length > 0 && !triage.issues.length;
   // 読み込み中・読めなかったデータがあるときは、要注意が 0 でも「0」と言い切らない（「要注意 —」と、読めなかった数）
   const unread = triage.pending.length + triage.failed.length > 0;
-  const titles = triage.issues
-    .slice(0, 2)
-    .map((i) => i.title)
-    .join("・");
+  // いちばん上の注意と残りの数（前は 2 つを「・」でつなぎ、幅 375px では 2 つめの途中で切れた。COPY-21）
+  const titles = triage.issues[0] ? `${triage.issues[0].title}${triage.issues.length > 1 ? ` ほか${triage.issues.length - 1}件` : ""}` : "";
   const left = triage.actions.filter((a) => !checklist.done.has(a.id)).length;
   return (
     <div>

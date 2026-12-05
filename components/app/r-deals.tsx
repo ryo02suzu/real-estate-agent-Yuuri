@@ -120,8 +120,13 @@ function DealRow({ hit, onClick }: { hit: LandPriceHit; onClick: () => void }) {
         <span className="block truncate font-semibold leading-[1.3]" style={{ fontSize: 14.5, color: G.text }}>
           {(hit.jukyo || hit.address || "所在不明").replace(PREF_HEAD, "")}
         </span>
+        {/* 2 行に分ける（前は 1 行で、幅 375px では「商業地・南西へ約220m・…」で切れ、年と駅までの距離が見えなかった。COPY-21） */}
         <span className="mt-[2px] block truncate leading-[1.3]" style={{ fontSize: 12, color: G.faint }}>
-          {hit.usage}・{hit.bearing}へ{distanceText(hit.distance)}・{hit.year}年{hit.station ? `・${stationText(hit, true)}` : ""}
+          {hit.usage}・{hit.bearing}へ{distanceText(hit.distance)}
+        </span>
+        <span className="block truncate leading-[1.3]" style={{ fontSize: 12, color: G.faint }}>
+          {hit.station ? `${stationText(hit, true)}・` : ""}
+          {hit.year}年
         </span>
       </span>
       <span className="shrink-0 text-right">

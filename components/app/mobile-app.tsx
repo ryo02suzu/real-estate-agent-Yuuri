@@ -3349,7 +3349,8 @@ function PlaceNote({
     warn = true;
     short =
       off === "large" && data.parcels.status === "ok"
-        ? `住所の地点が道路などの筆の可能性（${chibanLabel(data.parcels.parcel.chibanRaw)}）`
+        ? // 閉じた帯は 1 行で切れるので、言いたいことを先に短く（前は「住所の地点が道路などの筆の可能性（地番 51-3）」で、幅 375px では地番が切れた。COPY-21）
+          `道路などの可能性：${chibanLabel(data.parcels.parcel.chibanRaw)}`
         : `住所の地点が${off}の筆の上です`;
     text = (
       <>

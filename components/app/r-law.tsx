@@ -153,7 +153,7 @@ export function LawTab({ result, data, open }: TabProps) {
           icon={<AlertFill size={16} color={warnNotes.length ? "#ffb57a" : "#fff"} />}
           iconBg={warnNotes.length ? "rgba(255,183,94,0.18)" : "rgba(255,255,255,0.1)"}
           title="建築時の注意点"
-          sub={notes.length ? `${notes.length}件：${notePreview(notes).map((n) => n.title).join("・")}` : zoning.status === "loading" ? WAIT : zoning.status === "error" ? "都市計画のデータを読み込めず" : "都市計画のデータなし（窓口で確認）"}
+          sub={notes.length ? `${notes.length}件：${notePreview(notes, 1)[0].title}${notes.length > 1 ? " ほか" : ""}` : zoning.status === "loading" ? WAIT : zoning.status === "error" ? "都市計画のデータを読み込めず" : "都市計画のデータなし（窓口で確認）"}
           right={warnNotes.length ? <span style={{ color: G.warn }}>要注意 {warnNotes.length}</span> : undefined}
           minH={56}
           onClick={notes.length ? () => open("notes") : undefined}

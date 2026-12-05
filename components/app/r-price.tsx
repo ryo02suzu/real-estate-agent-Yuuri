@@ -74,8 +74,8 @@ export function PriceTab(props: TabProps) {
             </p>
             <div className="mt-[10px] flex items-center justify-between gap-[8px]">
               <p className="min-w-0 truncate leading-[1.4]" style={{ fontSize: 12, color: G.sub }}>
+                {/* 地点の所在は下の一覧と地図の吹き出しにある（前はここにも付け、幅 375px では切れていた。COPY-21） */}
                 {top.bearing}へ{distanceText(top.distance)}・{asOfText(top)}
-                {top.address && `・${top.address}`}
               </p>
               <GPill onClick={() => expand({ landPrice: top.point })} icon={<MapIcon size={14} strokeWidth={1.8} absoluteStrokeWidth />} className="h-[32px] px-[11px]">
                 地図
@@ -87,7 +87,15 @@ export function PriceTab(props: TabProps) {
           <div className="grid grid-cols-3 gap-[8px]">
             {/* 「1,771万」のような長い数は小さい字（幅 375px の 3 つ並びで単位が切れないように） */}
             <GStat label="周辺の平均" value={avg ? priceNum(avg) : "―"} unit={avg ? "円/㎡" : undefined} note={`半径2km・${top.usage}${sameAll.length}地点`} small={!!avg && priceNum(avg).length > 5} />
-            <GStat label="周辺の幅" value={prices.length > 1 ? `${man(Math.min(...prices))}〜${man(Math.max(...prices))}万` : "―"} note={prices.length > 1 ? `${top.usage}・近い${prices.length}地点` : "比べる地点なし"} small />
+            {/* 幅は 2 行（前は「314〜3530万」で単位が無く、幅 375px では切れていた。COPY-21） */}
+            <GStat
+              label="周辺の幅"
+              value={prices.length > 1 ? `${priceNum(Math.min(...prices))}〜` : "―"}
+              value2={prices.length > 1 ? priceNum(Math.max(...prices)) : undefined}
+              unit={prices.length > 1 ? "円/㎡" : undefined}
+              note={prices.length > 1 ? `${top.usage}・近い${prices.length}地点` : "比べる地点なし"}
+              small
+            />
             <GStat
               label="地価×地図の面積"
               value={area ? `約${okuText(area * top.price)}` : "―"}
@@ -133,11 +141,6 @@ export function PriceTab(props: TabProps) {
       <DealsSection {...props} />
     </div>
   );
-}
-
-/** 万円の数だけ（10万以上は整数、それ未満は小数1桁）：「314」「1640」「0.9」 */
-function man(v: number): string {
-  return v >= 100_000 ? String(Math.round(v / 10_000)) : (v / 10_000).toFixed(1);
 }
 
 const CW = 330;

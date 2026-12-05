@@ -142,7 +142,7 @@ export function GCell({ label, value, sub, onClick, warn, height = 66, action }:
 }
 
 /** 一覧の1行（丸いアイコン・名前・説明・右の値）。押せる行は右に ›、外のページに行く行は ↗。札の中に重ねて使う */
-export function GRow({ icon, iconBg = "rgba(255,255,255,0.1)", title, sub, right, rightColor = G.text, onClick, href, minH = 56, line = true }: { icon?: ReactNode; iconBg?: string; title: ReactNode; sub?: ReactNode; right?: ReactNode; rightColor?: string; onClick?: () => void; href?: string; minH?: number; line?: boolean }) {
+export function GRow({ icon, iconBg = "rgba(255,255,255,0.1)", title, titleLines = 1, sub, right, rightColor = G.text, onClick, href, minH = 56, line = true }: { icon?: ReactNode; iconBg?: string; title: ReactNode; /** 見出しを何行まで出すか（避難場所の名前のように、切れると意味が変わるもの。COPY-21） */ titleLines?: 1 | 2; sub?: ReactNode; right?: ReactNode; rightColor?: string; onClick?: () => void; href?: string; minH?: number; line?: boolean }) {
   const body = (
     <>
       {icon && (
@@ -151,7 +151,7 @@ export function GRow({ icon, iconBg = "rgba(255,255,255,0.1)", title, sub, right
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold leading-[1.3]" style={{ fontSize: 15, color: G.text }}>
+        <span className={`${titleLines === 2 ? "line-clamp-2" : "block truncate"} font-semibold leading-[1.3]`} style={{ fontSize: 15, color: G.text }}>
           {title}
         </span>
         {sub && (
@@ -248,7 +248,12 @@ export function GBadge({ tone, children, size = 12 }: { tone: Tone; children: Re
 }
 
 /** 3つ並べる小さな数字の札 */
-export function GStat({ label, value, unit, note, small = false }: { label: string; value: string; unit?: string; note?: string; small?: boolean }) {
+export function GStat({ label, value, value2, unit, note, small = false }: { label: string; value: string; /** 2 行目の数（幅「314万〜」「3,530万円/㎡」。単位は 2 行目に付く） */ value2?: string; unit?: string; note?: string; small?: boolean }) {
+  const unitEl = unit && (
+    <span className="ml-[2px] font-medium" style={{ fontSize: 10.5, color: G.sub }}>
+      {unit}
+    </span>
+  );
   return (
     <div className="min-w-0 rounded-[16px] px-[10px] py-[9px]" style={TILE}>
       <p className="truncate leading-none" style={{ fontSize: 11, color: G.faint }}>
@@ -256,12 +261,14 @@ export function GStat({ label, value, unit, note, small = false }: { label: stri
       </p>
       <p className="mt-[7px] flex items-baseline truncate font-semibold leading-none" style={{ fontSize: small ? 15 : 17.5, color: G.text, height: 18, ...NUM }}>
         {value}
-        {unit && (
-          <span className="ml-[2px] font-medium" style={{ fontSize: 10.5, color: G.sub }}>
-            {unit}
-          </span>
-        )}
+        {!value2 && unitEl}
       </p>
+      {value2 && (
+        <p className="mt-[3px] flex items-baseline truncate font-semibold leading-none" style={{ fontSize: small ? 15 : 17.5, color: G.text, height: 18, ...NUM }}>
+          {value2}
+          {unitEl}
+        </p>
+      )}
       <p className="mt-[6px] truncate leading-none" style={{ fontSize: 10.5, color: G.faint, minHeight: 11 }}>
         {note}
       </p>

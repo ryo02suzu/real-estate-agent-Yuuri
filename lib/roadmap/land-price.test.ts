@@ -125,11 +125,16 @@ describe("駅のすぐ近くの地点・地価調査の番号（国と府の公�
     expect(stationText({ station: "半蔵門", stationM: 500 })).toBe("半蔵門（約500m）");
     expect(stationText({ station: "半蔵門", stationM: 1500 })).toBe("半蔵門（約1,500m）");
     // 一覧の1行
-    expect(stationText({ station: "京橋", stationNear: "近接" }, true)).toBe("京橋 近接");
-    expect(stationText({ station: "半蔵門", stationM: 500 }, true)).toBe("半蔵門 500m");
+    // 一覧の1行は何の距離か分かるように（前は「京橋 近接」「半蔵門 500m」。COPY-21）。駅ではない所もあるので「駅」は足さない
+    expect(stationText({ station: "京橋", stationNear: "近接" }, true)).toBe("京橋に近接");
+    expect(stationText({ station: "高円寺", stationNear: "接面" }, true)).toBe("高円寺に接面");
+    expect(stationText({ station: "東京", stationNear: "駅前広場接面" }, true)).toBe("東京の駅前広場に接面");
+    expect(stationText({ station: "国道13号", stationNear: "接面" }, true)).toBe("国道13号に接面");
+    expect(stationText({ station: "半蔵門", stationM: 500 }, true)).toBe("半蔵門まで500m");
+    expect(stationText({ station: "半蔵門", stationM: 1500 }, true)).toBe("半蔵門まで1,500m");
     // 区分の入っていない前の版のタイルの、距離 0 の地価公示
     expect(stationText({ station: "東京", stationM: 0 })).toBe("東京（すぐ近く）");
-    expect(stationText({ station: "東京", stationM: 0 }, true)).toBe("東京");
+    expect(stationText({ station: "東京", stationM: 0 }, true)).toBe("東京のすぐ近く");
     expect(stationText({})).toBe("");
   });
 
