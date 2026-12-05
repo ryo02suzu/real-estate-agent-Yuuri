@@ -296,6 +296,14 @@ describe("FAX・メールでは答えない窓口（窓口のデータの注記�
     const { c, dept } = contactOf(name, pref);
     return inquiryLead(dept, c);
   };
+  it("注記が FAX だけ・メールだけで受けると書いている窓口は、その送り方だけを言う（確かめ直し 7。前は「メール・FAX で送れます」）", () => {
+    for (const name of ["熊谷市", "前橋市", "岡崎市"]) expect(leadOf(name).text, name).toContain("「送る」からFAX で送れます");
+    for (const name of ["豊川市", "室蘭市"]) expect(leadOf(name).text, name).toContain("「送る」からメールで送れます");
+    // 両方を受ける・どちらも書いていない注記は前のまま
+    expect(leadOf("一関市").text).toContain("「送る」からメール・FAX で送れます");
+    expect(inquiryLead("A市 建築課", { note: "道路種別は窓口、FAXで照会できる" }).text).toContain("「送る」からFAX で送れます");
+    expect(inquiryLead("A市 建築課", { note: "遠方の人はメールで照会できる" }).text).toContain("「送る」からメールで送れます");
+  });
   it("「電話などでは答えず窓口で」「電話等では答えない」「電話では答えず、…窓口へ」「窓口へ行く」は、FAX もメールも断ると読む（前は「送れます」）", () => {
     // 大阪府の28市町村・三重県の21市町・豊中市・高槻市・北九州市・札幌市・東大阪市・中野区・刈谷市・富山市・県北建設事務所
     for (const [name, pref] of [["柏原市"], ["松原市"], ["いなべ市"], ["志摩市"], ["豊中市"], ["高槻市"], ["北九州市"], ["札幌市"], ["東大阪市"], ["中野区"], ["刈谷市"], ["富山市"], ["二本松市"], ["伊達市", "福島県"]]) {

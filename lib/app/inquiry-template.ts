@@ -466,8 +466,11 @@ export function writtenRefusal(note?: string, dept?: string): WrittenRefusal {
 export function inquiryLead(dept: string, contact?: { note?: string; noPhoneInquiry?: boolean }): { text: string; memo: boolean; refusal: string; post: string } {
   const r = writtenRefusal(contact?.note, dept);
   const head = `${dept} あての照会文です。`;
-  if (!r.fax && !r.mail && !r.some && !r.counter)
-    return { text: `${head}中身を確かめて、「送る」からメール・FAX で送れます（コピー・印刷もできます）。${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "", post: "" };
+  if (!r.fax && !r.mail && !r.some && !r.counter) {
+    // 注記が FAX だけ・メールだけで受けると書いている窓口は、その送り方だけを言う（熊谷市「窓口、FAX…で照会」・豊川市「遠方はメールで照会」。確かめ直し 7）
+    const by = r.accept.fax && !r.accept.mail ? "FAX で" : r.accept.mail && !r.accept.fax ? "メールで" : "メール・FAX で";
+    return { text: `${head}中身を確かめて、「送る」から${by}送れます（コピー・印刷もできます）。${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "", post: "" };
+  }
   const quote = `窓口のデータの注記：「${contact!.note!.trim().replace(/[。．]$/, "")}」。`;
   const where = contact?.noPhoneInquiry ? "公式サイトで" : "公式サイトか電話で";
   const post = r.post ? `注記では、郵送は受けています（郵送できるものと送り方は、先に${where}確かめてください）。` : "";
