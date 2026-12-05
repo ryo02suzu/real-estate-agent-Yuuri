@@ -68,7 +68,7 @@ export function LegendButton({ legend, title }: { legend: LegendEntry[]; title: 
 export function LegendBlock({ legend }: { legend: LegendEntry[] }) {
   return (
     <details className="group mt-1.5 rounded-xl border border-line/80 px-3 py-2">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-[12.5px] font-semibold text-brand [&::-webkit-details-marker]:hidden">
+      <summary className="hit24 flex cursor-pointer list-none items-center gap-1 text-[12.5px] font-semibold text-brand [&::-webkit-details-marker]:hidden">
         地図の色の見方（{legend.length}色）
         <ChevronRightIcon className="h-3.5 w-3.5 rotate-90 transition-transform group-open:-rotate-90" />
       </summary>

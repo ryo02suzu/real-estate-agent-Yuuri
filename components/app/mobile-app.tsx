@@ -195,7 +195,7 @@ import {
   TabSegments,
   type TabKey,
 } from "./result-head";
-import { GPill } from "./g-ui";
+import { GPill, PILL_HIT } from "./g-ui";
 import { AccountPage, TabBanner } from "./tab-pages";
 import { HistoryBackdrop, HistoryPage, historyPhoto, historyTop, HistoryUndoToast, type HistorySnapshot } from "./history";
 import { LaunchIntro } from "./launch";
@@ -2831,7 +2831,8 @@ function PropertyView({
             ref={bigBtn}
             onClick={has3d ? enterBig : () => setFull({})}
             aria-label={has3d ? "街の模型を大きく見る（指で自由に動かせる）" : "地図を大きく見る"}
-            className="pv-bigbtn press pointer-events-auto flex h-[36px] items-center gap-[6px] rounded-full pl-[11px] pr-[13px] font-semibold text-white"
+            // 押せる所は上へ 8px・下へ 3px（下の出典との間の半分）広げる（見た目はそのまま。A11Y-09）
+            className="pv-bigbtn press pointer-events-auto relative flex h-[36px] items-center gap-[6px] rounded-full pl-[11px] pr-[13px] font-semibold text-white after:absolute after:inset-x-0 after:-bottom-[3px] after:-top-[8px] after:content-['']"
             style={{ ...LIGHT_GLASS, fontSize: 12.5, textShadow: "none" }}
           >
             <Maximize2 size={15} strokeWidth={2} absoluteStrokeWidth />
@@ -2924,14 +2925,14 @@ function PropertyView({
           {/* タブの終わりから、前・次のタブへ（上のタブまで指を伸ばさなくてよい。押せる所は上下に広げて 44px） */}
           <div className="mt-[18px] flex items-center justify-between gap-[8px]">
             {adj.prev ? (
-              <GPill onClick={() => changeTab(adj.prev!.key)} label={`前のタブ（${adj.prev.long}）へ`} icon={<ChevronLeft size={15} strokeWidth={2} absoluteStrokeWidth />} className="relative after:absolute after:inset-x-0 after:-inset-y-[4px] after:content-['']">
+              <GPill onClick={() => changeTab(adj.prev!.key)} label={`前のタブ（${adj.prev.long}）へ`} icon={<ChevronLeft size={15} strokeWidth={2} absoluteStrokeWidth />} className={PILL_HIT}>
                 前：{adj.prev.long}
               </GPill>
             ) : (
               <span />
             )}
             {adj.next && (
-              <GPill onClick={() => changeTab(adj.next!.key)} label={`次のタブ（${adj.next.long}）へ`} className="relative after:absolute after:inset-x-0 after:-inset-y-[4px] after:content-['']">
+              <GPill onClick={() => changeTab(adj.next!.key)} label={`次のタブ（${adj.next.long}）へ`} className={PILL_HIT}>
                 次：{adj.next.long}
                 <ChevronRight size={15} strokeWidth={2} absoluteStrokeWidth />
               </GPill>

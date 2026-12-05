@@ -10,7 +10,7 @@ import { useState } from "react";
 import { parcelAreaM2 } from "@/lib/app/area";
 import { refLandPoint, usageForZone } from "@/lib/app/ratio-hint";
 import { asOfText, changeText, distanceText, kindText, priceNum, tsuboText, type LandPriceHit } from "@/lib/roadmap/land-price";
-import { G, GBadge, GNote, GPill, GStat, NUM, TILE, TILE_GOLD } from "./g-ui";
+import { G, GBadge, GNote, GPill, GStat, NUM, PILL_HIT, TILE, TILE_GOLD } from "./g-ui";
 import { DealsSection, priceStat } from "./r-deals";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
@@ -113,7 +113,7 @@ export function PriceTab(props: TabProps) {
           {landPrice.status === "ok" && landPrice.rosenka.length > 0 && (
             <div className="flex gap-[8px]">
               {landPrice.rosenka.slice(0, 2).map((l) => (
-                <GPill key={l.kind} href={l.url} className="min-w-0 flex-1 justify-center">
+                <GPill key={l.kind} href={l.url} className={`min-w-0 flex-1 justify-center ${PILL_HIT}`}>
                   <span className="truncate">{l.name.replace(/等（.*$/, "").replace(/（.*$/, "")}</span>
                 </GPill>
               ))}

@@ -19,7 +19,7 @@ import { noCityPlanning } from "@/lib/roadmap/municipalities";
 import { noneLabel, YOUTO_COLORS, youtoShort, zoningArea } from "@/lib/roadmap/zoning";
 import { pointOffLot, pickKey, registryNeighbors, ROAD_LIKE_MARK, roadLikeNote } from "../parcel-card";
 import { useCopy } from "../use-copy";
-import { G, GCard, GCell, GFaint, GHead, GPill, NUM, TILE, TILE_GOLD, TILE_WARN } from "./g-ui";
+import { G, GCard, GCell, GFaint, GHead, GPill, NUM, PILL_HIT, TILE, TILE_GOLD, TILE_WARN } from "./g-ui";
 import { CoinStack } from "./icons";
 import { NeighborPlanSkeleton, NeighborPlanView } from "./neighbor-plan";
 import { PropertyMap } from "./property-map";
@@ -209,10 +209,10 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
       <ResearchCard statuses={statuses} summary={statusSummary(statuses)} onTopic={record} failed={data.triage.failed.length} />
 
       <div className="flex gap-[8px]">
-        <GPill onClick={() => expand()} icon={<MapIcon size={15} strokeWidth={1.8} absoluteStrokeWidth />} className="flex-1 justify-center">
+        <GPill onClick={() => expand()} icon={<MapIcon size={15} strokeWidth={1.8} absoluteStrokeWidth />} className={`flex-1 justify-center ${PILL_HIT}`}>
           大きな地図で見る
         </GPill>
-        <GPill onClick={mapApps} icon={<SquareArrowOutUpRight size={14} strokeWidth={1.8} absoluteStrokeWidth />} className="flex-1 justify-center">
+        <GPill onClick={mapApps} icon={<SquareArrowOutUpRight size={14} strokeWidth={1.8} absoluteStrokeWidth />} className={`flex-1 justify-center ${PILL_HIT}`}>
           地図アプリで開く
         </GPill>
       </div>

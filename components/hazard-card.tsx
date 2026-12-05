@@ -375,7 +375,7 @@ export function HazardDetail({ state, city, onShowMap, onMapOpen }: { state: Ext
       <div className="mt-2.5 rounded-xl bg-[#f7f3ec] px-3 py-2 dense:mt-2 dense:py-1.5 densest:mt-1.5 densest:py-1">
         <p className="text-[12.5px] font-semibold text-ink">重要事項説明は{city}のハザードマップで</p>
         {/* 種類ごとのページは「洪水・内水」のように並べる（見出しに市の名前があるので、リンクは種類だけ） */}
-        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 dense:mt-0.5">
+        <ul className="hit24-row mt-1 flex flex-wrap gap-x-3 gap-y-0.5 dense:mt-0.5">
           {groups.map((g) => (
             <li key={g.url}>
               <a
@@ -384,7 +384,7 @@ export function HazardDetail({ state, city, onShowMap, onMapOpen }: { state: Ext
                 rel="noreferrer"
                 onClick={onMapOpen && (() => onMapOpen({ url: g.url, label: hazardMapName(city, g.kinds) }))}
                 aria-label={mapTitle(city, g.kinds)}
-                className="flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline"
+                className="hit24 flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline"
               >
                 <ExternalIcon className="h-3 w-3 shrink-0" />
                 {g.kinds.map((k) => HAZARD_MAP_LABELS[k]).join("・")}
@@ -398,7 +398,7 @@ export function HazardDetail({ state, city, onShowMap, onMapOpen }: { state: Ext
               rel="noreferrer"
               onClick={onMapOpen && (() => onMapOpen({ url: wagamachiUrl(state.muniCd), label: WAGAMACHI_NAME }))}
               aria-label={`わがまちハザードマップ（国の一覧で${city}を開く）`}
-              className="flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline"
+              className="hit24 flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline"
             >
               <ExternalIcon className="h-3 w-3 shrink-0" />
               わがまちハザードマップ（国の一覧）
@@ -418,12 +418,12 @@ export function HazardDetail({ state, city, onShowMap, onMapOpen }: { state: Ext
             <p className="mt-1 text-[10.5px] text-muted">国の一覧に{city}のページの登録がありません。{city}の防災の窓口で確認してください。</p>
           ))}
         {/* 地盤（大規模盛土造成地・液状化）は読み取らず、国の重ねるハザードマップを物件の場所で開く */}
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line/70 pt-1.5 text-[13px] leading-[1.6] dense:mt-1 dense:pt-1">
+        <p className="hit24-row mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line/70 pt-1.5 text-[13px] leading-[1.6] dense:mt-1 dense:pt-1">
           <span className="text-[12px] text-muted" title={GROUND_NOTE}>
             地盤（国の地図）
           </span>
           {state.ground.map((g) => (
-            <a key={g.kind} href={g.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-brand underline-offset-2 hover:underline">
+            <a key={g.kind} href={g.url} target="_blank" rel="noreferrer" className="hit24 flex items-center gap-1 text-brand underline-offset-2 hover:underline">
               <ExternalIcon className="h-3 w-3 shrink-0" />
               {g.label}
             </a>

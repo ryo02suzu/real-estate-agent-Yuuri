@@ -182,7 +182,7 @@ function Item({ hit, onShowMap }: { hit: LandPriceHit; onShowMap?: (point: [numb
           <p className="text-[11.5px] text-muted">{asOfText(hit)}</p>
           {rows.length > 0 && (
             <details className="mt-1 text-[12.5px]">
-              <summary className="cursor-pointer text-brand">所在・前面道路・駅・用途地域など</summary>
+              <summary className="hit24 cursor-pointer text-brand">所在・前面道路・駅・用途地域など</summary>
               <dl className="mt-1 divide-y divide-line/70">
                 {rows.map((r) => (
                   <div key={r.label} className="flex gap-3 py-1">
@@ -230,10 +230,10 @@ export function LandPriceDetail({ hits, rosenka, onShowMap }: { hits: LandPriceH
       {rosenka && rosenka.length > 0 && (
         <div className="mt-2 rounded-xl bg-[#f7f3ec] px-3 py-2 dense:mt-1.5 dense:py-1.5 densest:py-1">
           <p className="text-[12.5px] font-semibold text-ink">路線価を地図で見る</p>
-          <ul className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+          <ul className="hit24-row mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
             {rosenka.map((l) => (
               <li key={l.kind}>
-                <a href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline">
+                <a href={l.url} target="_blank" rel="noreferrer" className="hit24 flex items-center gap-1 text-[13px] leading-[1.6] text-brand underline-offset-2 hover:underline">
                   <ExternalIcon className="h-3 w-3 shrink-0" />
                   {l.name.replace(/等（/, "（")}
                 </a>

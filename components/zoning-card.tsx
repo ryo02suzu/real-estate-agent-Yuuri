@@ -410,7 +410,7 @@ function MoridoRow({ morido }: { morido: Morido }) {
         <span className={`block ${VALUE} text-ink`}>
           {moridoValue(morido)}
           {morido.link && (
-            <a href={morido.link.url} target="_blank" rel="noreferrer" className="ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
+            <a href={morido.link.url} target="_blank" rel="noreferrer" className="hit24 ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
               {/^https:\/\/www2\.wagmap/.test(morido.link.url) ? "地図で見る" : "区域の資料"}
             </a>
           )}
@@ -510,7 +510,7 @@ function IsekiRow({ iseki }: { iseki: Iseki }) {
         <span className={`block ${VALUE} text-ink`}>
           {m && !m.ref ? "遺跡地図で確認" : `${iseki.city}の教育委員会で確認`}
           {m && (
-            <a href={m.url} target="_blank" rel="noreferrer" title={m.name} className="ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
+            <a href={m.url} target="_blank" rel="noreferrer" title={m.name} className="hit24 ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
               {m.ref ? "参考の地図" : m.at ? "地図で見る" : "開く"}
             </a>
           )}
@@ -555,7 +555,7 @@ function SuidoRow({ links, city, short }: { links: SuidoLink[]; city: string; sh
         <span className={`block ${VALUE} text-ink`}>
           {short ? "物件の場所で開く" : links.length ? "台帳の地図で確認" : `${city}の上下水道の担当で確認`}
           {links.map((l) => (
-            <a key={l.url} href={l.url} target="_blank" rel="noreferrer" title={l.name} className="ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
+            <a key={l.url} href={l.url} target="_blank" rel="noreferrer" title={l.name} className="hit24 ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
               {l.kind === "下水道" ? "下水道" : "水道"}
             </a>
           ))}
@@ -584,7 +584,7 @@ function UtilityRows({ u }: { u?: Utilities }) {
             {list.map((c) => (
               <span key={c.name} className="block">
                 <span className={`${VALUE} text-ink`}>{contactName(c)}</span>
-                <a href={c.url} target="_blank" rel="noreferrer" className="ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
+                <a href={c.url} target="_blank" rel="noreferrer" className="hit24 ml-2 whitespace-nowrap text-[12.5px] text-brand underline">
                   {contactLinkText(c)}
                 </a>
                 {c.how && <span className={SUB}>{c.how}</span>}

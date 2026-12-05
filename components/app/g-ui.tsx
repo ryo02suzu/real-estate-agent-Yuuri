@@ -219,6 +219,12 @@ export function GMain({ icon, title, sub, onClick, href }: { icon: ReactNode; ti
   );
 }
 
+/**
+ * 押せる所だけを上下に広げ、指で 44px にする（見た目は変えない。画面の拡大率が 1 より小さい幅の狭いスマホでも 44px。A11Y-09）。
+ * 上下に 4px 以上の空きがある、横に並べた行の 36px のボタンにだけ使う（横に流す行は、行の外が切れるので使わない）
+ */
+export const PILL_HIT = "relative after:absolute after:inset-x-0 after:-inset-y-[max(4px,calc(22px/var(--app-zoom,1)_-_50%))] after:content-['']";
+
 /** 小さな丸いボタン（絞り込み・外の地図など）。on で白く光る */
 export function GPill({ children, onClick, href, icon, on = false, className = "", label }: { children: ReactNode; onClick?: () => void; href?: string; icon?: ReactNode; on?: boolean; className?: string; /** 読み上げの名前（見えている字と違う言い方にするとき） */ label?: string }) {
   const cls = `press flex h-[36px] shrink-0 items-center gap-[5px] rounded-full px-[12px] font-semibold leading-none ${className}`;

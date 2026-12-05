@@ -821,7 +821,8 @@ function placeNotes({ query, result, data, onPick, onPickPoint, onFix, onLiteral
   const { approximate, picked, parcel, parcelMiss } = result;
   const notes: PlaceNote[] = [];
   const mini = (label: string, run: () => void) => (
-    <button key={label} type="button" className="mini" onClick={run}>
+    // tap44：iPad で押せる所を上下に広げる（app/desk.css。PC-07）
+    <button key={label} type="button" className="mini tap44" onClick={run}>
       {label}
     </button>
   );

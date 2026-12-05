@@ -246,6 +246,76 @@
     inset: -8px -2px;
   }
 }
+/* iPad（指で押す端末）：小さな道具の押せる所だけを広げる（見た目は変えない。隣と重ならない幅で。PC-07）。
+   上の帯の中のボタンは帯の高さの中で、地図の道具は間の 8px の半分ずつ、カルテの見出しのアイコンは上下と間の半分 */
+@media (pointer: coarse) {
+  .desk .desk-seg button,
+  .desk .desk-modebar .seg button,
+  .desk .desk-modebar .btn,
+  .desk .desk-tool,
+  .desk .desk-topbar .btn,
+  .desk .desk-topright .seg button,
+  .desk-karte .acts .btn,
+  .desk .maplibregl-ctrl-zoom-in,
+  .desk .maplibregl-ctrl-zoom-out {
+    position: relative;
+  }
+  .desk .desk-seg button::after,
+  .desk .desk-modebar .seg button::after,
+  .desk .desk-modebar .btn::after,
+  .desk .desk-tool::after,
+  .desk .desk-topbar .btn::after,
+  .desk .desk-topright .seg button::after,
+  .desk-karte .acts .btn::after,
+  .desk .maplibregl-ctrl-zoom-in::after,
+  .desk .maplibregl-ctrl-zoom-out::after {
+    content: "";
+    position: absolute;
+  }
+  /* 背景の地図（淡色・標準・写真）26px → 42px（下の「筆・地番」の広げた所に重ねない） */
+  .desk .desk-seg button::after {
+    inset: -10px 0 -6px;
+  }
+  /* 地図・3D・大きく見る 28px → 44px、朝・昼・夕・夜 26px → 42px */
+  .desk .desk-modebar .seg button::after,
+  .desk .desk-modebar .btn::after,
+  .desk .desk-topright .seg button::after {
+    inset: -8px 0;
+  }
+  /* 地図の道具 34px → 42px（間は 8px） */
+  .desk .desk-tool::after {
+    inset: -4px 0;
+  }
+  /* 上の帯のボタン（入力を消す・調べる・対応エリア・使い方・設定）34px → 44px */
+  .desk .desk-topbar .btn::after {
+    inset: -5px 0;
+  }
+  /* カルテの見出しのアイコン（コピー・お気に入り・結果をコピー）34px → 44px（横は間の 2px の半分） */
+  .desk-karte .acts .btn::after {
+    inset: -5px -1px;
+  }
+  /* 地図の拡大・縮小 29px → 横 45px（縦は上と下の外側だけ 8px） */
+  .desk .maplibregl-ctrl-zoom-in::after {
+    inset: -8px -8px 0;
+  }
+  .desk .maplibregl-ctrl-zoom-out::after {
+    inset: 0 -8px -8px;
+  }
+}
+/* 小さな字の開くボタン・リンク（色の見方・路線価・所在など・地盤の地図・台帳の地図など）：押せる所を上下に 3px ずつ広げて
+   24px 以上に（見た目は変えない。マウスでも。A11Y-09） */
+.desk .hit24 {
+  position: relative;
+}
+.desk .hit24::after {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+}
+/* 折り返して 2 行になるリンクの列は、行の間を 2px → 4px に（広げた押せる所が上下の行で重ならず、どの行も 24px 以上。PC だけ） */
+.desk .hit24-row {
+  row-gap: 4px;
+}
 .desk .chip {
   display: inline-flex;
   align-items: center;

@@ -599,6 +599,12 @@ html.launch-skip {
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
   }
+  /* 押せる所だけを 44px に（見た目は変えない。A11Y-09） */
+  .film-skip::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
   .film-skip:active {
     transform: scale(0.96);
     background: rgba(10, 24, 48, 0.5);
@@ -3510,4 +3516,13 @@ html[data-menu="open"] :is(.home-sunflare, .fav-halo, .fav-glint, .fav-star, .fa
 .picker-map .maplibregl-ctrl-bottom-right,
 .picker-map .maplibregl-ctrl-bottom-left {
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 136px);
+}
+
+/* 地図の札（ポップアップ）の × ：指で押す端末では、押せる所だけを約 40px に（見た目は変えない。PC の地図・スマホの大きな地図。PC-07） */
+@media (pointer: coarse) {
+  .michilu-popup .maplibregl-popup-close-button::after {
+    content: "";
+    position: absolute;
+    inset: -14px;
+  }
 }
