@@ -212,6 +212,30 @@ describe("createBackStack", () => {
     void p;
   });
 
+  it("PC：重ねたものを開いたまま読み込み直したら、sync でその項目を外す（PC は開き直さない。「戻る」1 回で前の物件へ。PC-12）", async () => {
+    const { h, back, layer } = setup("/");
+    await back.write("push", "/#q=a");
+    await tick(AFTER_WRITE_MS + 50);
+    await back.write("push", "/#q=b");
+    await tick(AFTER_WRITE_MS + 50);
+    back.gesture();
+    layer("history");
+    await tick();
+    expect(h.entries.length).toBe(4);
+    expect(snapOf(h.history.state)).toEqual({ layers: 1 });
+    // 読み込み直し：PC の画面は bindPage を呼ばず、sync だけ
+    const again = createBackStack({ history: h.history, listen: h.listen, now: () => Date.now(), later: (f, ms) => setTimeout(f, ms), cancel: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) });
+    again.sync();
+    await tick(100);
+    expect(h.index).toBe(2);
+    expect(h.url()).toBe("/#q=b");
+    expect(snapOf(h.history.state)).toEqual({ layers: 0 });
+    // 何も開いていなければ、何もしない
+    again.sync();
+    await tick(100);
+    expect(h.index).toBe(2);
+  });
+
   it("物件の画面でシートを開いたまま読み込み直し、調べ直すのが遅くても、開き直したシートがその項目を引き継ぐ（「戻る」で物件へ）", async () => {
     const { h, back, layer } = setup("/");
     await back.write("push", "/#q=a");

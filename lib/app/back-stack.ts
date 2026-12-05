@@ -234,6 +234,14 @@ export function createBackStack(env: BackEnv) {
     gesture() {
       lastGesture = env.now();
     },
+    /**
+     * いまの項目を、開いているものに合わせ直す（PC の画面を出したとき。PC は開いていたものを読み込み直しで開き直さないので、
+     * 重ねたものを開いたまま読み込み直した項目は、ここで外す。前は「戻る」を 2 回押さないと前の物件へ戻れなかった。PC-12）
+     */
+    sync() {
+      listen();
+      schedule();
+    },
     /** 重ねて開いた。返す関数で閉じたことを伝える */
     addLayer(close: () => void): { remove: () => void } {
       listen();

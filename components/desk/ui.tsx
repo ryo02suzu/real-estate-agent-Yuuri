@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { createPortal } from "react-dom";
 import { composing } from "@/lib/app/ime";
 import { hasModal } from "@/components/modal-focus";
+import { useBackLayer } from "@/components/app/back-layer";
 
 const noop = () => () => {};
 
@@ -26,6 +27,8 @@ export function BodyPortal({ children }: { children: ReactNode }) {
  */
 export function Overlay({ title, hint, actions, onClose, narrow, children, label }: { title: string; hint?: ReactNode; actions?: ReactNode; onClose: () => void; narrow?: boolean; children: ReactNode; label?: string }) {
   const head = useRef<HTMLHeadingElement>(null);
+  // 端末の「戻る」で閉じる（開いている間だけ履歴に 1 つ。左の列で別の画面に替えたときは積み増さない。PC-12）
+  useBackLayer(true, onClose);
   // 開く前にフォーカスのあった所（描く前に覚える。開くとカルテが隠れて、フォーカスが外れることがあるため）
   const [before] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   useEffect(() => {

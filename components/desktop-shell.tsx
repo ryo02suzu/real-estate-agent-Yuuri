@@ -43,6 +43,8 @@ import { announce, resultMessage } from "@/lib/app/announce";
 import { OFFLINE_NOTE, useOffline } from "./use-offline";
 import { composing } from "@/lib/app/ime";
 import { hasModal } from "./modal-focus";
+import { BackContext, useBackLayer } from "./app/back-layer";
+import { backStack } from "@/lib/app/back-stack";
 
 /** place：地図で選んだ場所を覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
 type PickedPlaceNote = { q: string; at: number; kind: "saved" | "recalled" };
@@ -262,6 +264,21 @@ export function DesktopShell({
   const [mode, setMode] = useState<"map" | "3d">("map");
   const view: "map" | "3d" = ok && mode === "3d" ? "3d" : "map";
   const [wide, setWide] = useState(false);
+  // 端末の「戻る」（iPad の端からのスワイプ・マウスの戻るボタン）：重ねて開いたもの（真ん中の画面・シート・大きく見る）を上から閉じる
+  // （スマホと同じ lib/app/back-stack.ts。前は物件ごと前の検索へ戻っていた。PC-12）。触った・キーを押した直後に開いたものだけ積む
+  const back = backStack();
+  useEffect(() => {
+    const touched = () => back.gesture();
+    document.addEventListener("pointerdown", touched, true);
+    document.addEventListener("keydown", touched, true);
+    // 重ねたものを開いたまま読み込み直した項目は外す（PC は開き直さない）
+    back.sync();
+    return () => {
+      document.removeEventListener("pointerdown", touched, true);
+      document.removeEventListener("keydown", touched, true);
+    };
+  }, [back]);
+  useBackLayer(wide, () => setWide(false), back);
   const [layers3d, setLayers3d] = useState<Layers3D>({ parcels: true, zoning: false, hazard: false, places: false });
 
   // 重ねて開く画面・カルテで開いている項目は、物件が変わったら閉じる・最初に戻す（開いたときの物件を覚えて比べる）
@@ -431,6 +448,7 @@ export function DesktopShell({
   const credit3d = view === "3d" && engine?.e === "model" && ok ? modelCredit(modelView, true) : null;
 
   return (
+    <BackContext.Provider value={back}>
     <div className="desk" data-theme={prefs.theme} data-karte={karteShown ? "1" : undefined} data-wide={wide ? "1" : undefined} data-ovwide={overlay === "docs" || overlay === "compare" ? "1" : undefined} data-ov={overlay ? "1" : undefined} data-view={view} data-motion={motionOn ? undefined : "off"} style={deskStyle}>
       {/* キーボードで最初に止まる所（ふだんは見えない。Tab で止まると左上に出る）。前は地図・ズーム・出典・地図の道具の
           17 番目にやっと検索欄だった。リンク（#…）にしないのは、URL の # を住所の受け渡しに使っているため */}
@@ -769,5 +787,6 @@ export function DesktopShell({
       </BodyPortal>
       {opening && <DeskOpening onLeave={(how) => setIntro(how === "end" ? "reveal" : "none")} onDone={() => setOpening(false)} />}
     </div>
+    </BackContext.Provider>
   );
 }
