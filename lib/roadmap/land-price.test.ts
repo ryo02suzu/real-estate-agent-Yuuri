@@ -15,6 +15,7 @@ import {
   priceNum,
   priceText,
   round3,
+  stationLabel,
   stationText,
   tsuboText,
   type LandPricePoint,
@@ -180,6 +181,14 @@ describe("駅のすぐ近くの地点・地価調査の番号（国と府の公�
     expect(stationText({ station: "東京", stationM: 0 })).toBe("東京（すぐ近く）");
     expect(stationText({ station: "東京", stationM: 0 }, true)).toBe("最寄り：東京・すぐ近く");
     expect(stationText({})).toBe("");
+  });
+
+  it("詳しい行の見出し：バス停・港・インターチェンジ・国道は「最寄り駅」でなく「交通施設」（確かめ直し 7）", () => {
+    for (const n of ["清水バス停", "本町停", "宮交バス綾待合所停留所", "新島港", "宮島桟橋", "大島港フェリーターミナル", "東松山IC", "国道13号", "県道山形天童線", "BRT大船渡", "淡路交通都志", "多良間空港"])
+      expect(stationLabel(n)).toBe("交通施設");
+    for (const n of ["半蔵門", "川越市", "港南台", "港北", "空港通り", "阪急伊丹", "大手町"]) expect(stationLabel(n)).toBe("最寄り駅");
+    const bus = { kind: "調査", no: "テスト(県)-1", point: [140, 36], price: 30_000, usage: "住宅地", year: 2026, history: [], station: "本町停", stationM: 200 } as LandPricePoint;
+    expect(landPriceRows(bus).find((r) => r.value.startsWith("本町停"))?.label).toBe("交通施設");
   });
 
   it("タイルの読み込み：新しいタイルは sn、前の版のタイルは地価調査の距離の印（0・1）から区分を読む", () => {

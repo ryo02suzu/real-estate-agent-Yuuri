@@ -244,6 +244,16 @@ export function stationText(p: Pick<LandPricePoint, "station" | "stationM" | "st
   return short ? `最寄り：${p.station}・すぐ近く` : `${p.station}（すぐ近く）`;
 }
 
+/**
+ * 国のデータの「最寄り駅名」には、鉄道の無い所のバス停・港・インターチェンジ・国道も入っている（国土数値情報の説明は「最寄りの駅名やバス停名等」。
+ * 全国 45,822 地点のうち、それらしい名前は 2,063 地点）。その名前の行は、地価公示の項目の名前「交通施設、距離」から「交通施設」と書き、駅と言わない
+ * （前は全部「最寄り駅」。確かめ直し 7）。「門司港」「福岡空港」のように駅でもある名前も「交通施設」になるが、それは駅の言い方として誤りではない
+ */
+const NOT_STATION = /バス|停留所|停$|(港|桟橋)$|フェリー|IC|インター|国道|県道|都道|道道|空港$|BRT|ターミナル$|交通/;
+export function stationLabel(name: string): string {
+  return NOT_STATION.test(name) ? "交通施設" : "最寄り駅";
+}
+
 /** 地点の詳しい行（入っている項目だけ） */
 export function landPriceRows(p: LandPricePoint): LandPriceRow[] {
   const rows: LandPriceRow[] = [];
@@ -254,7 +264,7 @@ export function landPriceRows(p: LandPricePoint): LandPriceRow[] {
   const building = [p.structure && (STRUCTURES[p.structure] ?? p.structure), floors].filter(Boolean).join(" ");
   if (p.use) rows.push({ label: "利用の現況", value: building ? `${p.use}（${building}）` : p.use });
   if (p.roadType || p.roadWidth) rows.push({ label: "前面道路", value: [p.roadDir && `${p.roadDir}側`, p.roadWidth && `幅員${p.roadWidth}m`, p.roadType].filter(Boolean).join("・") });
-  if (p.station) rows.push({ label: "最寄り駅", value: stationText(p) });
+  if (p.station) rows.push({ label: stationLabel(p.station), value: stationText(p) });
   const plan = [p.zone && (ZONES[p.zone] ?? p.zone), p.bcr && p.far ? `建蔽率${p.bcr}%・容積率${p.far}%` : "", p.fire && (p.fire === "準防" ? "準防火地域" : `${p.fire}地域`), p.plan && PLANS[p.plan] !== "市街化区域" ? (PLANS[p.plan] ?? p.plan) : ""]
     .filter(Boolean)
     .join("・");
