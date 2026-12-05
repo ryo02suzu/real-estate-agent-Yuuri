@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { afterFirst, afterLoadIdle, loadFirst, slowLink } from "./idle";
+import { afterFirst, afterLoadIdle, loadFirst, searchBusy, setSearchBusy, slowLink, stopOnSearch } from "./idle";
 
 afterEach(() => vi.unstubAllGlobals());
 /** 待ちの続き（Promise の then）を進める */
@@ -102,5 +102,26 @@ describe("読み終えて手が空いたら", () => {
     expect(w.listeners.load).toBeUndefined();
     expect(w.calls.idle).toBe(0);
     expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+// 調べ始めたら、読んでいる途中の急がない先読みを止める（M1）
+describe("調べ始めたら先読みを止める", () => {
+  afterEach(() => setSearchBusy(false));
+  it("調べ始めた時に 1 回だけ呼ぶ。読み終えて外したものは呼ばない。手が空いても呼ばない", () => {
+    const a = vi.fn();
+    const b = vi.fn();
+    stopOnSearch(a);
+    const unB = stopOnSearch(b);
+    unB();
+    setSearchBusy(false);
+    expect(a).not.toHaveBeenCalled();
+    setSearchBusy(true);
+    expect(searchBusy()).toBe(true);
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).not.toHaveBeenCalled();
+    setSearchBusy(false);
+    setSearchBusy(true);
+    expect(a).toHaveBeenCalledTimes(1);
   });
 });

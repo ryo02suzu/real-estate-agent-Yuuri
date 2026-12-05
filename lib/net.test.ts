@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { importRetry, isOffline, NetError, netErrorOf, netFetch, netJson, ONLINE_FLAG_EVENT, PROBE_EVERY_MS, PROBE_FIRST_MS, PROBE_URL, SOURCE } from "./net";
+import { importRetry, isOffline, NetError, netErrorOf, netFetch, netJson, ONLINE_FLAG_EVENT, PROBE_EVERY_MS, PROBE_FIRST_MS, PROBE_URL, QUICK_WAITS, SOURCE } from "./net";
 
 const URL_ = "https://example.test/data.json";
 const res = (status: number, body = "", headers: Record<string, string> = {}) => new Response(NULL.has(status) ? null : body, { status, headers });
@@ -372,6 +372,23 @@ describe("遅れて読む JS の塊（import()）", () => {
     const never = vi.fn(async () => Promise.reject(new Error("ChunkLoadError")));
     const q = importRetry(never).catch((e: Error) => e.message);
     await vi.advanceTimersByTimeAsync(600 + 1800 + 5000);
+    expect(await q).toBe("ChunkLoadError");
+    expect(never).toHaveBeenCalledTimes(4);
+  });
+
+  it("画面そのものの部品（QUICK_WAITS）は、待ちを短くして早めに失敗にする（ばらつきの最大でも合わせて約 6 秒）", async () => {
+    // ばらつきの最大（1.5 倍）
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(1);
+    const never = vi.fn(async () => Promise.reject(new Error("ChunkLoadError")));
+    let done = false;
+    const q = importRetry(never, 3, "PC の画面", QUICK_WAITS)
+      .catch((e: Error) => e.message)
+      .finally(() => (done = true));
+    await vi.advanceTimersByTimeAsync((400 + 1200 + 2500) * 1.5 - 50);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(done).toBe(true);
+    rnd.mockRestore();
     expect(await q).toBe("ChunkLoadError");
     expect(never).toHaveBeenCalledTimes(4);
   });

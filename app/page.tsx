@@ -10,9 +10,9 @@ import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory,
 import { propertyIdOf } from "@/lib/property-id";
 import type { AddressFix, LookupResult } from "@/lib/roadmap";
 import { pastedAddress } from "@/lib/roadmap/geocode";
-import { importRetry, isOffline } from "@/lib/net";
+import { importRetry, isOffline, QUICK_WAITS } from "@/lib/net";
 import { PART_FAIL_SEARCH, searchFailText } from "@/lib/app/load-words";
-import { loadFirst } from "@/lib/app/idle";
+import { loadFirst, setSearchBusy } from "@/lib/app/idle";
 import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
 import { retryFailed } from "@/lib/app/reload";
@@ -72,14 +72,21 @@ function lazyNow<M, P extends object>(loaded: () => M | undefined, load: () => P
     return done as Promise<{ default: ComponentType<P> }>;
   });
 }
-const loadDesk = once(() => importRetry(() => import("@/components/desktop-shell"), 3, "PC の画面"));
+// PC の画面は、読めないあいだ「読み込み中…」のままなので、読み直すまでの待ちを短くする（QUICK_WAITS。読めなければ約 10 秒までに
+// 「読み込めませんでした」。遅いだけなら読み終えるまで待つ）
+const loadDesk = once(() => importRetry(() => import("@/components/desktop-shell"), 3, "PC の画面", QUICK_WAITS));
 const loadLookup = once(() => importRetry(() => import("@/lib/roadmap"), 3, "調べる部品"));
 
-const DesktopShell = lazyNow(loadDesk.now, loadDesk, (m) => m.DesktopShell);
+/**
+ * PC の画面の部品を、読み直しても読めなかったときの失敗。描くときに最初から読み直さず、そのまま「画面の一部を読み込めませんでした」
+ * （app/error.tsx）にする（前は描くときにもう一度、読み直しを全部くり返していて、出るまで 20〜30 秒「読み込み中…」のままだった）
+ */
+let deskFailed: { e: unknown } | undefined;
+const DesktopShell = lazyNow(loadDesk.now, () => (deskFailed ? Promise.reject(deskFailed.e) : loadDesk()), (m) => m.DesktopShell);
 
 /**
- * PC の画面の部品を読み終えたか（読めなかったときも true。そのときは描いて、読み直しても読めなければ app/error.tsx の「読み込めません
- * でした」）。読み終えるまではスマホの画面のまま描く（PC の幅では app/globals.css の PC-14 が隠し、同じ「読み込み中…」を出す）。
+ * PC の画面の部品を読み終えたか（読み直しても読めなかったときも true。そのときは描いて、読み直さずに app/error.tsx の「読み込めません
+ * でした」。deskFailed）。読み終えるまではスマホの画面のまま描く（PC の幅では app/globals.css の PC-14 が隠し、同じ「読み込み中…」を出す）。
  * Suspense の「読み込み中」を出してから PC の画面に替えると、React が中身を出すのを最大 0.3 秒遅らせる（続けて出し替えないための
  * 決まり）ので、読み終えてから替える
  */
@@ -91,7 +98,16 @@ function settleDesk() {
   for (const f of deskWatchers) f();
 }
 function startDesk() {
-  void loadDesk().then(settleDesk, settleDesk);
+  void loadDesk().then(
+    () => {
+      deskFailed = undefined;
+      settleDesk();
+    },
+    (e: unknown) => {
+      deskFailed = { e };
+      settleDesk();
+    },
+  );
 }
 const watchDesk = (f: () => void) => {
   deskWatchers.add(f);
@@ -99,8 +115,12 @@ const watchDesk = (f: () => void) => {
     deskWatchers.delete(f);
   };
 };
-// PC の幅で開いたら、PC の画面をすぐ読み始める
-if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) startDesk();
+// PC の幅で開いたら、PC の画面をすぐ読み始める。スマホの幅なら、調べる部品をすぐ読み始める（React が描き始めるのを待たない。
+// 開いてすぐ「検索」を押したときの待ちを減らす。ホームの先読みは、これを読み終えてから。StartLookup）
+if (typeof window !== "undefined") {
+  if (window.matchMedia(DESKTOP_QUERY).matches) startDesk();
+  else loadFirst(loadLookup());
+}
 
 /** 画面が動き出した：<head> の見張りに伝える（components/app/boot-check.ts） */
 function Booted() {
@@ -184,6 +204,10 @@ export default function Home() {
     // 調べ始めたときの検索欄の字（結果が出たとき、この字のままなら整えた字・見つかった住所にする。調べている間に打ち直していれば、
     // そのまま残す）。「入れたとおりに探す」「住所で探し直す」など、検索欄を通らない検索でも、打ち直していなければ今までどおり書き換える
     const typed = inputRef.current;
+    // 急がない先読み（スマホのホームの地球の演出・ほかのページの写真）は、調べ始めたこの時から読み始めず、読んでいる途中のものは止める
+    // （手が空くまで。ホームに戻る・出した物件のデータを読み終える。画面が描き直されて先読みが取り消される前の、読み始める時にも確かめる。
+    // lib/app/idle.ts の searchBusy・stopOnSearch）
+    setSearchBusy(true);
     setSearching("q" in target ? target.q : null);
     setLoading(true);
     setError(null);

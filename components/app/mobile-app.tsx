@@ -137,7 +137,8 @@ import {
   UndoToast,
 } from "./favorites";
 import { flightReady, prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
-import { afterFirst, afterLoadIdle } from "@/lib/app/idle";
+import { afterFirst, afterLoadIdle, searchBusy, setSearchBusy, slowLink, stopOnSearch } from "@/lib/app/idle";
+import { DESKTOP_QUERY } from "@/lib/use-desktop";
 import { PREF_VIEW, prefOfLabel } from "./flight-wait";
 import { isSeen, landAtOnce, seenBefore, shouldFly, type SeenBefore } from "./flight-plan";
 import type { FlightTarget } from "./globe-flight";
@@ -520,18 +521,6 @@ export function MobileApp(props: MobileAppProps) {
       });
   }, [error]);
 
-  // ほかの3ページの写真（いまの時間帯）を、開いて少ししてから先に読んでおく（初めてページを切り替えたとき、写真が遅れて出ないように）
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      for (const src of [favoritesPhoto(), historyPhoto(), docsPhoto()]) {
-        const img = new Image();
-        img.decoding = "async";
-        img.src = src;
-      }
-    }, 2600);
-    return () => clearTimeout(t);
-  }, []);
-
   const go = useCallback((p: NavKey) => {
     setPage(p);
     scroller.current?.scrollTo(0, 0);
@@ -860,6 +849,11 @@ export function MobileApp(props: MobileAppProps) {
   const ok = shown?.result.status === "ok" ? (shown.result as Ok) : undefined;
   // 検索する前のホーム（新しいUI）。調べている間もホームのまま（「調査を開始する」が回る）
   const showHome = page === "home" && !shown;
+  // 出した物件のデータを読み終えた（その物件の resultKey。PropertyView が知らせる。読み込み中の項目が無くなったとき）
+  const [settledFor, setSettledFor] = useState("");
+  // 手が空いた：調べていない・ホームにいる（まだ調べていない・戻った）か、出した物件のデータを読み終えた。急がない先読み
+  // （地球の演出・ほかのページの写真）は、この間だけ読む（調べ始めたら止める。lib/app/idle.ts）
+  const quiet = !loading && (showHome || (!!resultKey && settledFor === resultKey));
   // 下のメニューのページ（履歴・お気に入り・書類・出力・その他）は、大きな見出しのページにする
   const tabPage = page !== "home";
   // ホームの「続きから」：直近7日に見ていた物件（最近の検索のその行に印を付ける）
@@ -974,13 +968,19 @@ export function MobileApp(props: MobileAppProps) {
       scroller.current?.scrollTo(0, 0);
     });
   }, [opening, loading, error]);
+  // 手が空いた（ホームに戻った・調べられなかった・出した物件のデータを読み終えた）：急がない先読みを、また読めるように
+  // （lib/app/idle.ts の searchBusy。下の先読みより先に）
+  useEffect(() => {
+    if (quiet) setSearchBusy(false);
+  }, [quiet]);
   // ホームを開いている間に、地球の演出の部品と、はじめに見える地球の絵を先に読んでおく（押してからの待ちを減らす）
   // （検索欄を押したら、待たずに読み始める）。ページを読み終えて手が空いてから（前は 2.5 秒後で、遅い端末ではまだ画面の
   // 部品を読んでいる間に読み始め、検索欄が使えるようになるのを遅らせていた。lib/app/idle.ts。PERF-05）。
-  // 回線が遅い・データを節約する設定では読まない（prefetchFlight）。調べている間は始めない（飛ぶかは「検索」を押したときに決まるので、
-  // そのあとの先読みは今の検索の役に立たず、調べるデータと回線を取り合うだけ。ホームに戻ったら、また手が空いたら読む）
+  // 回線が遅い・データを節約する設定では読まない（prefetchFlight）。調べている間・出した物件のデータを読んでいる間は始めない
+  // （飛ぶかは「検索」を押したときに決まるので、そのあとの先読みは今の検索の役に立たず、調べるデータと回線を取り合うだけ。
+  // 読み終えたら・ホームに戻ったら、手が空いてから読む。次に調べるときに飛べるように）
   useEffect(() => {
-    if (!showHome || !motionOn || reducedMotion() || loading) return;
+    if (!quiet || !motionOn || reducedMotion()) return;
     const cancel = afterLoadIdle(prefetchFlight);
     let cancelFocus = () => {};
     const onFocus = (e: FocusEvent) => {
@@ -996,7 +996,45 @@ export function MobileApp(props: MobileAppProps) {
       cancelFocus();
       document.removeEventListener("focusin", onFocus);
     };
-  }, [showHome, motionOn, loading]);
+  }, [quiet, motionOn]);
+  // ほかの3ページの写真（いまの時間帯。合わせて約 0.6MB）を、手が空いて少ししてから先に読んでおく（初めてページを切り替えたとき、
+  // 写真が遅れて出ないように）。調べる部品を読み終えてから（前は開いて 2.6 秒後に必ず読み、遅い回線では調べる部品と回線を取り合って、
+  // 開いてすぐ調べると最初の結果が遅れていた。PERF-01）。回線が遅い・データを節約する設定、調べている間・出した物件のデータを読んでいる間、
+  // PC の幅（PC の画面では使わない）では読まない（写真は、そのページを開いたときに読む）。読んでいる途中に調べ始めたら止めて、次に手が空いたら読み直す
+  const photosRead = useRef(false);
+  useEffect(() => {
+    if (photosRead.current || !quiet) return;
+    let cancelFirst = () => {};
+    const t = window.setTimeout(() => {
+      cancelFirst = afterFirst(() => {
+        if (photosRead.current || slowLink() || searchBusy() || window.matchMedia(DESKTOP_QUERY).matches) return;
+        photosRead.current = true;
+        const imgs = [favoritesPhoto(), historyPhoto(), docsPhoto()].map((src) => {
+          const img = new Image();
+          img.decoding = "async";
+          img.src = src;
+          return img;
+        });
+        // 読んでいる途中の写真は止める（読み終えたものは端末に残るので、読み直しは軽い）
+        const unstop = stopOnSearch(() => {
+          photosRead.current = false;
+          for (const img of imgs) if (!img.complete) img.src = "";
+        });
+        let left = imgs.length;
+        const done = () => {
+          if (--left === 0) unstop();
+        };
+        for (const img of imgs) {
+          img.onload = done;
+          img.onerror = done;
+        }
+      });
+    }, 2600);
+    return () => {
+      clearTimeout(t);
+      cancelFirst();
+    };
+  }, [quiet]);
   const failure = failNow ?? (offline ? OFFLINE : null);
   const homeMessage: HomeMessage = failure
     ? { text: failure }
@@ -1330,6 +1368,8 @@ export function MobileApp(props: MobileAppProps) {
                   sceneSlot={sceneSlot}
                   motion={motionOn}
                   hold={!!flight && !leaving}
+                  settleKey={resultKey}
+                  onSettled={setSettledFor}
                 />
               </div>
             )}
@@ -1763,6 +1803,8 @@ function PropertyView({
   literal,
   onLiteral,
   onShowLot,
+  settleKey,
+  onSettled,
 }: {
   report: boolean;
   setReport: (open: boolean) => void;
@@ -1805,6 +1847,10 @@ function PropertyView({
   literal?: AddressFix;
   /** 直して出した住所を、入れたとおりに探す */
   onLiteral?: (fix: AddressFix) => void;
+  /** いま出している物件の鍵（MobileApp の resultKey） */
+  settleKey: string;
+  /** データを読み終えた（読み込み中の項目が無くなった）ら、その物件の鍵を知らせる（また読み始めたら空）。急がない先読みを始める合図 */
+  onSettled: (key: string) => void;
 }) {
   // 物件の鍵（筆 → 地図の地点 → 住所。lib/property-id.ts）。確認の記録と再開はこの鍵で
   const pid = propertyIdOf(query, result);
@@ -1817,6 +1863,11 @@ function PropertyView({
   useAutoRetry();
   // 読み込みが落ち着いたら、読めなかった項目の数・読み直した結果を画面読み上げに言う（lib/app/announce.ts）
   useLoadAnnouncer(data.triage.pending.length, data.triage.failed.length);
+  // 読み込み中の項目が無くなったら知らせる（MobileApp の急がない先読みが、物件のデータと回線を取り合わないように）
+  const settled = data.triage.pending.length === 0;
+  useEffect(() => {
+    onSettled(settled ? settleKey : "");
+  }, [settled, settleKey, onSettled]);
   // この物件の公式の道路の地図を開いたか（このタブのメモリだけ。lib/app/map-visit.ts）。戻ってきたら下の帯を記録にする（R12）
   const roadVisit = useMapOpened(pid, ["road", "reference"]);
   const [detail, setDetail] = useState<{

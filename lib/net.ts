@@ -74,6 +74,12 @@ export type NetOptions = {
 
 /** 読み直すまでの待ち（ミリ秒。0.5〜1.5 倍のばらつきを掛ける） */
 const WAITS = [600, 1800, 5000];
+/**
+ * 画面そのものの部品（PC の画面）を読み直すまでの待ち。読めないあいだ画面は「読み込み中…」のままなので、待ちを短くして、
+ * 読めなければ約 10 秒までに「読み込めませんでした」を出す（前は 20〜30 秒かかっていた）。読み直すのは読めなかった（失敗した）
+ * ときだけで、遅いだけなら読み終えるまで待つ
+ */
+export const QUICK_WAITS = [400, 1200, 2500];
 /** 1 回の待ちがこれ以上なら、時間切れのあと読み直さない（大きいファイル。待ちがすでに長い） */
 const LONG_WAIT_MS = 30_000;
 /**
@@ -409,13 +415,13 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
 }
 
 /**
- * 遅れて読む JS の塊（import()。補助のデータ・画面の部品）を読む。読めなければ、データの読み込みと同じ間（約 0.6 秒・1.8 秒・5 秒）を
- * あけて読み直し、オフラインの間は回数を使わずにつながるまで待つ（Next.js の読み込みは、失敗した塊を覚えないので、読み直せば読める）。
+ * 遅れて読む JS の塊（import()。補助のデータ・画面の部品）を読む。読めなければ、データの読み込みと同じ間（約 0.6 秒・1.8 秒・5 秒。
+ * waits で変えられる。QUICK_WAITS）をあけて読み直し、オフラインの間は回数を使わずにつながるまで待つ（Next.js の読み込みは、失敗した塊を覚えないので、読み直せば読める）。
  * それでも読めなければ失敗（呼ぶ側で、その部分だけ「読めなかった」にする）。読めなかった回は通信の診断に残す（what は部品の名前）。
  * 最後まで読めなければ、新しい版が出た・ログインが切れたのかを確かめる（lib/diag.ts の checkBuild。分かれば、その部分の「読み直す」を
  * 「ページを読み込み直す」にする。読み直しても同じ塊は無いので）
  */
-export async function importRetry<T>(load: () => Promise<T>, retries = 3, what = "画面の部品"): Promise<T> {
+export async function importRetry<T>(load: () => Promise<T>, retries = 3, what = "画面の部品", waits: readonly number[] = WAITS): Promise<T> {
   for (let tries = 0; ; ) {
     const t0 = Date.now();
     try {
@@ -430,7 +436,7 @@ export async function importRetry<T>(load: () => Promise<T>, retries = 3, what =
         void checkBuild(e);
         throw e;
       }
-      await sleep(WAITS[Math.min(tries, WAITS.length - 1)] * (0.5 + Math.random()));
+      await sleep(waits[Math.min(tries, waits.length - 1)] * (0.5 + Math.random()));
       tries++;
     }
   }
