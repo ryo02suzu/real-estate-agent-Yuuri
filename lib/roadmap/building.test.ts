@@ -126,7 +126,7 @@ describe("建物の文字", () => {
       "階数：地上5階・地下1階",
       "構造（防火）：耐火造",
       "高さ：約15.2m",
-      "建築面積の目安：約320m²",
+      "建築面積の目安：約320㎡",
       "調査年：2021年",
     ]);
   });
@@ -138,7 +138,7 @@ describe("建物の文字", () => {
     // 小さな建物でも、四角に合う面積は出す（3×3m の四角に 6m²）
     const shed = bldg(0, 0, [-1.5, -1.5, 1.5, 1.5], { area: 6 });
     expect(plausibleArea(shed)).toBe(true);
-    expect(buildingRows(shed).find((r) => r.label === "建築面積の目安")?.value).toBe("約6m²");
+    expect(buildingRows(shed).find((r) => r.label === "建築面積の目安")?.value).toBe("約6㎡");
     // 四角の無い建物は判断しない（今までどおり出す）
     expect(plausibleArea(bldg(0, 0, [0, 0, 0, 0], { area: 3 }))).toBe(true);
     // ちょうど 1/20 は出す

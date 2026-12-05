@@ -215,8 +215,8 @@ export function buildingRows(b: Building): BuildingRow[] {
   if (st) rows.push({ label: "階数", value: st });
   if (b.structure) rows.push({ label: "構造（防火）", value: b.structure });
   if (b.height) rows.push({ label: "高さ", value: `約${b.height.toFixed(1)}m` });
-  if (b.area) rows.push({ label: "建築面積の目安", value: plausibleArea(b) ? `約${b.area.toLocaleString("ja-JP")}m²` : "不明（データの値が建物の形と合いません）" });
-  if (b.floorArea) rows.push({ label: "延べ面積", value: `約${b.floorArea.toLocaleString("ja-JP")}m²` });
+  if (b.area) rows.push({ label: "建築面積の目安", value: plausibleArea(b) ? `約${b.area.toLocaleString("ja-JP")}㎡` : "不明（データの値が建物の形と合いません）" });
+  if (b.floorArea) rows.push({ label: "延べ面積", value: `約${b.floorArea.toLocaleString("ja-JP")}㎡` });
   if (b.year) rows.push({ label: "建築年", value: `${b.year}年` });
   if (b.survey) rows.push({ label: "調査年", value: `${b.survey}年` });
   return rows;

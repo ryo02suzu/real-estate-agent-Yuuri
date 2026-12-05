@@ -470,7 +470,7 @@ export default function LiveMap({
       )[0]?.properties as { label?: string } | undefined;
       return p?.label ? `道路：${p.label}` : undefined;
     };
-    /** 画面上の点の地価の地点「地価公示 千代田-1（住宅地）441万円/m²（+11.4%）」（地価を表示しているときだけ。点なので広めに拾う） */
+    /** 画面上の点の地価の地点「地価公示 千代田-1（住宅地）441万円/㎡（+11.4%）」（地価を表示しているときだけ。点なので広めに拾う） */
     const landPriceLabelAt = (pt: { x: number; y: number }) => {
       if (!onRef.current.landPrice || map.getZoom() < LAND_PRICE_MIN_ZOOM) return undefined;
       const p = map.queryRenderedFeatures(
@@ -1112,7 +1112,7 @@ export default function LiveMap({
     on.landPrice && (
       <MapLegend
         key="landPrice"
-        title="地価（円/m²）"
+        title="地価（円/㎡）"
         items={Object.entries(LAND_USAGE_COLORS).map(([label, color]) => ({ label, short: label.replace(/地$/, ""), color, kind: "dot" as const }))}
         compact={compact}
         foot="地価公示（1月1日時点）と、縁の濃い点は都道府県地価調査（7月1日時点）。その地域の標準的な土地の価格で、物件の価格ではありません"
@@ -1183,7 +1183,7 @@ export default function LiveMap({
           onClick={() => toggleOverlay("landPrice")}
           aria-pressed={on.landPrice}
           className={on.landPrice ? `${toolBase} bg-gold text-white` : tool}
-          title="地価公示・都道府県地価調査の地点と価格（円/m²）を表示"
+          title="地価公示・都道府県地価調査の地点と価格（円/㎡）を表示"
         >
           <LandPriceIcon className={`h-4 w-4 ${on.landPrice ? "" : "text-brand"}`} />
           地価

@@ -15,7 +15,7 @@ export type LandPricePoint = {
   /** 標準地番号・基準地番号（「千代田5-1」「千代田(都)-3」） */
   no: string;
   point: LngLat;
-  /** 円/m² */
+  /** 円/㎡ */
   price: number;
   /** 対前年変動率（%）。新しく選ばれた地点などは無し */
   change?: number;
@@ -110,17 +110,38 @@ export async function nearestLandPrices(
 
 // ---- 画面に出す文字 ----
 
-/** 「441万円/m²」「45.5万円/m²」「8,350円/m²」 */
-export function priceText(yen: number, unit = "m²"): string {
-  if (yen < 10_000) return `${yen.toLocaleString("ja-JP")}円/${unit}`;
-  const man = yen / 10_000;
-  const s = man >= 100 ? Math.round(man).toLocaleString("ja-JP") : (Math.round(man * 10) / 10).toFixed(1).replace(/\.0$/, "");
-  return `${s}万円/${unit}`;
+/** 上から3けたに丸める（取引の総額÷面積のように、元の値より細かい桁を出さないため）。「2,333,333」→「2,330,000」 */
+export function round3(v: number): number {
+  if (!(v > 0)) return v;
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 2);
+  return Math.round(v / step) * step;
 }
 
-/** 坪あたり（1坪 = 400/121 m²）。「坪 150万円」 */
+/**
+ * ㎡あたりの価格の数の部分（PC・スマホ・書類で同じ書き方。単位は付けない）：「441万」「45.5万」「1,234万」「8,350」。
+ * approx（計算で出した値）は上から3けたに丸める（前の「約」は priceText が付ける）
+ */
+export function priceNum(yen: number, approx = false): string {
+  const v = Math.round(yen);
+  if (v < 10_000) return (approx ? round3(v) : v).toLocaleString("ja-JP");
+  const man = v / 10_000;
+  // 100万未満は小数1桁の万（3けたまで。2回丸めない）
+  if (man < 100) return `${(Math.round(man * 10) / 10).toFixed(1).replace(/\.0$/, "")}万`;
+  return `${Math.round(approx ? round3(v) / 10_000 : man).toLocaleString("ja-JP")}万`;
+}
+
+/** 「441万円/㎡」「45.5万円/㎡」「8,350円/㎡」。approx（取引の総額÷面積など計算で出した値）は「約233万円/㎡」 */
+export function priceText(yen: number, approx = false): string {
+  return `${approx ? "約" : ""}${priceNum(yen, approx)}円/㎡`;
+}
+
+/** 坪あたり（1坪 = 400/121 ㎡）。㎡の価格から計算した目安なので「約」を付ける：「坪 約1,038万円」「坪 約1.7億円」「坪 約9.9万円」「坪 約6,610円」 */
 export function tsuboText(yen: number): string {
-  return priceText(Math.round((yen * 400) / 121), "坪");
+  const v = (yen * 400) / 121;
+  if (v >= 1e8) return `坪 約${(Math.round(v / 1e7) / 10).toFixed(1)}億円`;
+  if (v >= 1e5) return `坪 約${Math.round(v / 1e4).toLocaleString("ja-JP")}万円`;
+  if (v >= 1e4) return `坪 約${(v / 1e4).toFixed(1)}万円`;
+  return `坪 約${round3(v).toLocaleString("ja-JP")}円`;
 }
 
 /** 「+3.2%」「-1.0%」「±0%」。前年の価格が無い地点は「新規」 */
@@ -174,7 +195,7 @@ export function landPriceTitle(p: Pick<LandPricePoint, "kind" | "no" | "usage">)
   return `${kindText(p.kind)} ${p.no}・${p.usage}`;
 }
 
-/** 1行の要約（共有の文面・地図の吹き出し）。「地価公示 千代田-1（住宅地）441万円/m²（+11.4%）」 */
+/** 1行の要約（共有の文面・地図の吹き出し）。「地価公示 千代田-1（住宅地）441万円/㎡（+11.4%）」 */
 export function landPriceSummary(p: Pick<LandPricePoint, "kind" | "no" | "usage" | "price" | "change">): string {
   return `${kindText(p.kind)} ${p.no}（${p.usage}）${priceText(p.price)}（${changeText(p.change)}）`;
 }
@@ -197,7 +218,7 @@ export function landPriceRows(p: LandPricePoint): LandPriceRow[] {
   const rows: LandPriceRow[] = [];
   if (p.address) rows.push({ label: "所在及び地番", value: p.address });
   if (p.jukyo) rows.push({ label: "住居表示", value: p.jukyo });
-  if (p.area) rows.push({ label: "地積", value: `${p.area.toLocaleString("ja-JP")}m²` });
+  if (p.area) rows.push({ label: "地積", value: `${p.area.toLocaleString("ja-JP")}㎡` });
   const floors = [p.above ? `地上${p.above}階` : "", p.below ? `地下${p.below}階` : ""].filter(Boolean).join("・");
   const building = [p.structure && (STRUCTURES[p.structure] ?? p.structure), floors].filter(Boolean).join(" ");
   if (p.use) rows.push({ label: "利用の現況", value: building ? `${p.use}（${building}）` : p.use });
@@ -209,7 +230,7 @@ export function landPriceRows(p: LandPricePoint): LandPriceRow[] {
   if (plan) rows.push({ label: "法令上の制限", value: plan });
   if (p.env) rows.push({ label: "周辺の状況", value: p.env });
   const hist = p.history.filter((h) => h.price > 0);
-  if (hist.length >= 2) rows.push({ label: "価格の推移", value: hist.map((h) => `${h.year}年 ${priceText(h.price).replace("/m²", "")}`).join("→") });
+  if (hist.length >= 2) rows.push({ label: "価格の推移", value: hist.map((h) => `${h.year}年 ${priceNum(h.price)}円`).join("→") });
   return rows;
 }
 

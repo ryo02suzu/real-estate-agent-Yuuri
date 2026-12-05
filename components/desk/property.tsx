@@ -25,7 +25,7 @@ import { branchUnmatched, partialMatch, placeSuffix } from "@/lib/roadmap/geocod
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { placeDate, placeOf, plainPoint } from "@/lib/app/picked-places";
 import type { AddressFix } from "@/lib/roadmap";
-import { distanceText } from "@/lib/roadmap/land-price";
+import { distanceText, priceText } from "@/lib/roadmap/land-price";
 import { chibanLabel, chibanQueryOf, estimatedBanner, isLotChiban, kuikiLabel, lotSearchOffer, registryChiban, type Neighbor } from "@/lib/roadmap/parcel";
 import { PARCEL_DATA } from "@/lib/roadmap/parcel-data";
 import { altsNote, awayLabel, awayNote, elsewhereNote } from "@/lib/roadmap/parcel-sub";
@@ -319,7 +319,7 @@ export function DeskProperty(props: Props) {
       road,
       zoning: y ? `${youtoShort(y.name)}${y.bcr && y.far ? ` ${y.bcr}/${y.far}` : ""}` : undefined,
       station: st ? `${st.name}駅 ${st.routed ? `徒歩${st.minutes}分` : `直線${distanceText(st.straight)}`}` : undefined,
-      price: top ? `${top.kind} ${(top.price / 10000).toFixed(1)}万円/㎡（${distanceText(top.distance)}）` : undefined,
+      price: top ? `${top.kind} ${priceText(top.price)}（${distanceText(top.distance)}）` : undefined,
       hazard: total?.headline,
       done: data.triage.actions.filter((a) => checklist.done.has(a.id)).length,
       total: data.triage.actions.length,

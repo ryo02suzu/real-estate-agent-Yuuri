@@ -13,7 +13,7 @@ import type { PropertyRecords, RecordTopic } from "@/lib/records";
 import { DEALS_CREDIT, DEALS_DATA, DEALS_NOTE, dealKind, totalText, unitPrice, type DealRecord } from "@/lib/roadmap/deals";
 import { EVAC_NONE } from "@/lib/roadmap/evac";
 import { HAZARD_MAP_LABELS, groupHazardMaps, hazardMapName, WAGAMACHI_NAME, wagamachiUrl, type HazardKind } from "@/lib/roadmap/hazard";
-import { distanceText } from "@/lib/roadmap/land-price";
+import { distanceText, priceText } from "@/lib/roadmap/land-price";
 import { LIQ_CREDIT } from "@/lib/roadmap/liquefaction";
 import { chibanzuFor } from "@/lib/roadmap/chibanzu";
 import { rirekiLine } from "@/lib/roadmap/rireki";
@@ -122,7 +122,7 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
       if (data.landPrice.status !== "ok") return data.landPrice.status === "loading" ? WAIT : "読み込めず";
       const y = data.zoning.status === "ok" ? data.zoning.zoning.youto[0]?.name : undefined;
       const top = refLandPoint(data.landPrice.hits, y).top;
-      return top ? `${top.kind === "公示" ? "公示" : "調査"} ${(top.price / 10000).toFixed(1)}万円/㎡・${distanceText(top.distance)}` : "近くに地点なし";
+      return top ? `${top.kind === "公示" ? "公示" : "調査"} ${priceText(top.price)}・${distanceText(top.distance)}` : "近くに地点なし";
     }
     case "parcel": {
       const p = data.parcels;
@@ -580,7 +580,7 @@ function DealRow({ r, town }: { r: DealRecord; town: boolean }) {
       {town && <td className="whitespace-nowrap">{r.d ?? "—"}</td>}
       <td className="num whitespace-nowrap">{r.a ? `${r.a}㎡` : (r.as ?? "—")}</td>
       <td className="num whitespace-nowrap">{totalText(r.p)}</td>
-      <td className="num whitespace-nowrap">{u ? `${(u / 10000).toFixed(1)}万/㎡` : "—"}</td>
+      <td className="num whitespace-nowrap">{u ? priceText(u, !r.u) : "—"}</td>
     </tr>
   );
 }

@@ -7,12 +7,11 @@
 import { isLotChiban } from "@/lib/roadmap/parcel";
 import { Map as MapIcon } from "lucide-react";
 import { useState } from "react";
-import { parcelAreaM2, TSUBO_M2 } from "@/lib/app/area";
+import { parcelAreaM2 } from "@/lib/app/area";
 import { refLandPoint, usageForZone } from "@/lib/app/ratio-hint";
-import { asOfText, changeText, distanceText, kindText, type LandPriceHit } from "@/lib/roadmap/land-price";
+import { asOfText, changeText, distanceText, kindText, priceNum, tsuboText, type LandPriceHit } from "@/lib/roadmap/land-price";
 import { G, GBadge, GNote, GPill, GStat, NUM, TILE, TILE_GOLD } from "./g-ui";
 import { DealsSection } from "./r-deals";
-import { manYen, yen } from "./r-ui";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
@@ -64,13 +63,13 @@ export function PriceTab(props: TabProps) {
             </p>
             <p className="mt-[10px] leading-none" style={{ color: G.text, ...NUM }}>
               <b className="font-semibold" style={{ fontSize: 32 }}>
-                {yen(top.price)}
+                {priceNum(top.price)}
               </b>
               <span className="ml-[3px] font-medium" style={{ fontSize: 14, color: G.sub }}>
                 円/㎡
               </span>
               <span className="ml-[10px]" style={{ fontSize: 13, color: G.sub }}>
-                坪 約{manYen(top.price * TSUBO_M2)}
+                {tsuboText(top.price)}
               </span>
             </p>
             <div className="mt-[10px] flex items-center justify-between gap-[8px]">
@@ -86,7 +85,8 @@ export function PriceTab(props: TabProps) {
 
           {/* 周辺の平均・幅・土地の概算 */}
           <div className="grid grid-cols-3 gap-[8px]">
-            <GStat label="周辺の平均" value={avg ? `${man(avg)}万` : "―"} unit={avg ? "円/㎡" : undefined} note={`半径2km・${top.usage}${sameAll.length}地点`} />
+            {/* 「1,771万」のような長い数は小さい字（幅 375px の 3 つ並びで単位が切れないように） */}
+            <GStat label="周辺の平均" value={avg ? priceNum(avg) : "―"} unit={avg ? "円/㎡" : undefined} note={`半径2km・${top.usage}${sameAll.length}地点`} small={!!avg && priceNum(avg).length > 5} />
             <GStat label="周辺の幅" value={prices.length > 1 ? `${man(Math.min(...prices))}〜${man(Math.max(...prices))}万` : "―"} note={prices.length > 1 ? `${top.usage}・近い${prices.length}地点` : "比べる地点なし"} small />
             <GStat
               label="地価×図面の面積"
@@ -133,11 +133,6 @@ export function PriceTab(props: TabProps) {
       <DealsSection {...props} />
     </div>
   );
-}
-
-/** 「12.1万」「8,500」 */
-function short(v: number): string {
-  return v >= 10_000 ? `${(Math.round(v / 1000) / 10).toLocaleString("ja-JP")}万` : yen(v);
 }
 
 /** 万円の数だけ（10万以上は整数、それ未満は小数1桁）：「314」「1640」「0.9」 */
@@ -195,7 +190,7 @@ function History({ hit }: { hit: LandPriceHit }) {
           {rate.toFixed(1)}%
         </span>
       </p>
-      <svg viewBox={`0 0 ${CW} ${CH}`} className="mt-[4px] block w-full touch-none select-none overflow-visible" role="img" aria-label={`価格の推移：${pts.map((p) => `${p.year}年 ${yen(p.price)}円`).join("、")}`} onPointerDown={(e) => pick(e.clientX, e.currentTarget)} onPointerMove={(e) => e.buttons && pick(e.clientX, e.currentTarget)}>
+      <svg viewBox={`0 0 ${CW} ${CH}`} className="mt-[4px] block w-full touch-none select-none overflow-visible" role="img" aria-label={`価格の推移：${pts.map((p) => `${p.year}年 ${priceNum(p.price)}円`).join("、")}`} onPointerDown={(e) => pick(e.clientX, e.currentTarget)} onPointerMove={(e) => e.buttons && pick(e.clientX, e.currentTarget)}>
         <defs>
           <linearGradient id="pv-spark" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#f4c25a" stopOpacity="0.35" />
@@ -206,7 +201,7 @@ function History({ hit }: { hit: LandPriceHit }) {
           <g key={v}>
             <line x1={PAD.l} x2={CW - PAD.r} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
             <text x={PAD.l - 5} y={y(v) + 3.5} textAnchor="end" fontSize={10} fill="rgba(255,255,255,0.55)">
-              {short(v)}
+              {priceNum(v)}
             </text>
           </g>
         ))}
@@ -214,7 +209,7 @@ function History({ hit }: { hit: LandPriceHit }) {
         <path className="pv-spark-line" pathLength={1} d={line} fill="none" stroke="#f4c25a" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(last.year)} cy={y(last.price)} r={4.2} fill="#f4c25a" stroke="rgba(20,24,34,0.9)" strokeWidth={2} />
         <text x={x(last.year) + 7} y={y(last.price) + 3.5} fontSize={10.5} fontWeight={700} fill="#fff">
-          {short(last.price)}
+          {priceNum(last.price)}
         </text>
         {s && (
           <g>
@@ -223,7 +218,7 @@ function History({ hit }: { hit: LandPriceHit }) {
             <g transform={`translate(${Math.min(Math.max(x(s.year) - 46, 2), CW - 94)},${Math.max(y(s.price) - 26, 0)})`}>
               <rect width={92} height={19} rx={5} fill="rgba(255,255,255,0.94)" />
               <text x={46} y={13} textAnchor="middle" fontSize={10.5} fill="#1b3f73" fontWeight={600}>
-                {s.year}年 {yen(s.price)}円
+                {s.year}年 {priceNum(s.price)}円
               </text>
             </g>
           </g>

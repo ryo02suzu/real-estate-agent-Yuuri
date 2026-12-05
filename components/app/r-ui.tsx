@@ -27,15 +27,6 @@ export const GLASS: CSSProperties = {
 /** 見出しの左の印 */
 const ACCENT = "linear-gradient(180deg,#3d7bff 0%,#22c1ee 100%)";
 
-export const yen = (v: number) => Math.round(v).toLocaleString("ja-JP");
-
-/** 短い円の書き方：「9.9万円」「1,038万円」「1.2億円」 */
-export function manYen(v: number): string {
-  if (v >= 1e8) return `${(Math.round(v / 1e7) / 10).toFixed(1)}億円`;
-  if (v >= 1e5) return `${Math.round(v / 1e4).toLocaleString("ja-JP")}万円`;
-  return `${(v / 1e4).toFixed(1)}万円`;
-}
-
 /** 「東京都渋谷区神南一丁目19-11」→「渋谷区神南一丁目19-11」（都道府県を外す） */
 export function shortAddress(a: string): string {
   return a.replace(/^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)/, "");

@@ -11,7 +11,9 @@ import {
   landPriceRows,
   landPriceSummary,
   nearestLandPrices,
+  priceNum,
   priceText,
+  round3,
   stationText,
   tsuboText,
   type LandPricePoint,
@@ -33,13 +35,34 @@ const pt = (lng: number, lat: number, props: Partial<LandPricePoint> = {}): Land
 
 describe("地価の文字", () => {
   it("価格・坪単価・前年比・距離・時点", () => {
-    expect(priceText(4_410_000)).toBe("441万円/m²");
-    expect(priceText(455_000)).toBe("45.5万円/m²");
-    expect(priceText(450_000)).toBe("45万円/m²");
-    expect(priceText(12_340_000)).toBe("1,234万円/m²");
-    expect(priceText(8_350)).toBe("8,350円/m²");
-    // 1坪 = 400/121 m²
-    expect(tsuboText(300_000)).toBe("99.2万円/坪");
+    // ㎡あたり：PC・スマホ・書類で同じ書き方（COPY-07。100万以上は整数の万・区切り、それ未満は小数1桁、1万未満は円）
+    expect(priceText(4_410_000)).toBe("441万円/㎡");
+    expect(priceText(3_140_000)).toBe("314万円/㎡");
+    expect(priceText(455_000)).toBe("45.5万円/㎡");
+    expect(priceText(450_000)).toBe("45万円/㎡");
+    expect(priceText(331_000)).toBe("33.1万円/㎡");
+    expect(priceText(12_340_000)).toBe("1,234万円/㎡");
+    expect(priceText(8_350)).toBe("8,350円/㎡");
+    expect(priceText(10_000)).toBe("1万円/㎡");
+    expect(priceText(999_999)).toBe("100万円/㎡");
+    // 計算で出した値（取引の総額÷面積）：上から3けた・「約」付き。値そのものは変えない（丸めるだけ）
+    expect(priceText(140_000_000 / 60, true)).toBe("約233万円/㎡");
+    expect(priceText(17_712_345, true)).toBe("約1,770万円/㎡");
+    expect(priceText(83_456, true)).toBe("約8.3万円/㎡");
+    expect(priceText(8_346, true)).toBe("約8,350円/㎡");
+    expect(priceNum(3_140_000)).toBe("314万");
+    expect(priceNum(17_710_000)).toBe("1,771万");
+    expect(priceNum(8_350)).toBe("8,350");
+    expect(round3(2_333_333)).toBe(2_330_000);
+    expect(round3(999)).toBe(999);
+    expect(round3(0)).toBe(0);
+    // 1坪 = 400/121 ㎡。㎡の価格から計算した目安なので「約」
+    expect(tsuboText(300_000)).toBe("坪 約99万円");
+    expect(tsuboText(25_000)).toBe("坪 約8.3万円");
+    expect(tsuboText(3_140_000)).toBe("坪 約1,038万円");
+    expect(tsuboText(331_000)).toBe("坪 約109万円");
+    expect(tsuboText(50_000_000)).toBe("坪 約1.7億円");
+    expect(tsuboText(2_000)).toBe("坪 約6,610円");
     expect(changeText(11.4)).toBe("+11.4%");
     expect(changeText(-1)).toBe("-1.0%");
     expect(changeText(0)).toBe("±0%");
@@ -76,10 +99,10 @@ describe("地価の文字", () => {
         { year: 2026, price: 4_410_000 },
       ],
     });
-    expect(landPriceSummary(p)).toBe("地価公示 千代田-1（住宅地）441万円/m²（+11.4%）");
+    expect(landPriceSummary(p)).toBe("地価公示 千代田-1（住宅地）441万円/㎡（+11.4%）");
     expect(landPriceRows(p).map((r) => `${r.label}：${r.value}`)).toEqual([
       "所在及び地番：東京都 千代田区三番町6番25",
-      "地積：969m²",
+      "地積：969㎡",
       "利用の現況：共同住宅（鉄骨鉄筋コンクリート造 地上10階）",
       "前面道路：南側・幅員11m・区道",
       "最寄り駅：半蔵門（約500m）",

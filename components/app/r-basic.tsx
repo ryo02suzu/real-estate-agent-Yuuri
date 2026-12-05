@@ -23,7 +23,8 @@ import { G, GCard, GCell, GFaint, GHead, GPill, NUM, TILE, TILE_GOLD, TILE_WARN 
 import { CoinStack } from "./icons";
 import { NeighborPlanSkeleton, NeighborPlanView } from "./neighbor-plan";
 import { PropertyMap } from "./property-map";
-import { displayAddress, manYen, pendingText, yen } from "./r-ui";
+import { displayAddress, pendingText } from "./r-ui";
+import { priceNum, tsuboText } from "@/lib/roadmap/land-price";
 import { Expand, ResearchCard } from "./research";
 import { metersText } from "./shared";
 import { RetryButton } from "../retry-button";
@@ -184,12 +185,13 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
           </span>
           {top ? (
             <span className="mt-[6px] block truncate leading-none" style={{ fontSize: 17, color: G.text, ...NUM }}>
-              <b className="font-semibold">{yen(top.price)}</b>
+              <b className="font-semibold">{priceNum(top.price)}</b>
               <span className="ml-[2px]" style={{ fontSize: 12, color: G.sub }}>
                 円/㎡
               </span>
-              <span className="ml-[8px]" style={{ fontSize: 12, color: G.faint }}>
-                坪 約{manYen(top.price * TSUBO)}・{metersText(top.distance)}先
+              {/* 距離を先に（幅の狭いスマホで切れるのは坪の目安のほう） */}
+              <span style={{ fontSize: 12, color: G.faint }}>
+                ・{metersText(top.distance)}先（{tsuboText(top.price)}）
               </span>
             </span>
           ) : (

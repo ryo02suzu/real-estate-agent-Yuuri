@@ -321,7 +321,7 @@ describe("まわりの道路を読んだ市のデータの出典（柏崎市・C
     const shopZone: Zoning = { ...zoning, youto: [{ name: "商業地域", code: 10, bcr: 80, far: 400 }] };
     const row = (input: Parameters<typeof buildDraft>[1]) => buildDraft(base, input).flatMap((x) => x.rows).find((r) => r.label === "近くの地価")?.value;
     // 商業地域の物件：一番近い住宅地の地点でなく、商業地の地点。用途も書く
-    expect(row({ zoning: { zoning: shopZone, st }, landPrice: [near, shop] })).toBe("地価公示 川越5-4・商業地（東へ約410m）：33.1万円/m²");
+    expect(row({ zoning: { zoning: shopZone, st }, landPrice: [near, shop] })).toBe("地価公示 川越5-4・商業地（東へ約410m）：33.1万円/㎡");
     // 画面が選んだ地点（近い5地点の外のこともある）を渡されたら、それを使う
     expect(row({ zoning: { zoning: shopZone, st }, landPrice: [near], landRef: shop })).toContain("川越5-4・商業地");
     // 住居系の物件は住宅地の地点

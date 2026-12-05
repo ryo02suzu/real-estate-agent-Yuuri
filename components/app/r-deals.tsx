@@ -6,13 +6,11 @@
 import { PREF_HEAD } from "@/lib/roadmap/dept";
 import { Building, ChevronDown, ChevronRight, House, LandPlot, Trees } from "lucide-react";
 import { useState } from "react";
-import { TSUBO_M2 } from "@/lib/app/area";
 import { DEAL_CHIP, DEAL_KIND_NOTE, dealCaveat, dealFacts, dealLand, dealPlan, dealRoad, dealTitle, dealWhen } from "@/lib/app/deal-view";
 import { DEALS_CREDIT, DEALS_DATA, DEALS_NOTE, dealKind, dealSummary, totalText, unitPrice, type DealKind, type DealRecord } from "@/lib/roadmap/deals";
-import { distanceText, stationText, type LandPriceHit, type LandUsage } from "@/lib/roadmap/land-price";
+import { distanceText, priceNum, priceText, stationText, tsuboText, type LandPriceHit, type LandUsage } from "@/lib/roadmap/land-price";
 import { G, GHead, GNote, GStat, NUM, TILE } from "./g-ui";
 import { HoldHeight } from "./hold-height";
-import { manYen, yen } from "./r-ui";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
@@ -66,7 +64,7 @@ export function DealsSection({ result, data, open }: TabProps) {
         </div>
         <div className="mt-[8px] grid grid-cols-3 gap-[8px]">
           <GStat label="事例の件数" value={lp.status === "loading" ? "…" : `${list.length}件`} note={`半径${RANGES[range] / 1000}km`} />
-          <GStat label={mixed ? "平均単価（用途混在）" : "平均単価"} value={avg ? `${man(avg)}万` : "―"} unit={avg ? "円/㎡" : undefined} note={avg ? (mixed ? "用途で絞ると比べやすい" : `坪 約${manYen(avg * TSUBO_M2)}`) : undefined} />
+          <GStat label={mixed ? "平均単価（用途混在）" : "平均単価"} value={avg ? priceNum(avg) : "―"} unit={avg ? "円/㎡" : undefined} note={avg ? (mixed ? "用途で絞ると比べやすい" : tsuboText(avg)) : undefined} small={longNum(avg)} />
           <GStat label="前年比の平均" value={avgChange === undefined ? "―" : `${avgChange >= 0 ? "+" : ""}${avgChange.toFixed(1)}%`} note="同じ地点の前年比" />
         </div>
         {/* 絞り込みで地点が減っても、一覧の板の大きさは変えない（components/app/hold-height.tsx） */}
@@ -99,10 +97,8 @@ export function periodShort(periods: string): string {
   return m ? `${m[1]}年${(Number(m[2]) - 1) * 3 + 1}月〜${m[3]}年${Number(m[4]) * 3}月` : periods;
 }
 
-/** 万円の数だけ（10万以上は整数、それ未満は小数1桁）：「314」「1640」「0.9」 */
-function man(v: number): string {
-  return v >= 100_000 ? String(Math.round(v / 10_000)) : (v / 10_000).toFixed(1);
-}
+/** 「1,640万」のような長い数（幅 375px の 3 つ並びで単位が切れないよう、小さい字にする） */
+const longNum = (v: number | undefined, approx = false) => !!v && priceNum(v, approx).length > 5;
 
 function Msg({ children }: { children: React.ReactNode }) {
   return (
@@ -130,13 +126,13 @@ function DealRow({ hit, onClick }: { hit: LandPriceHit; onClick: () => void }) {
       </span>
       <span className="shrink-0 text-right">
         <span className="block whitespace-nowrap font-semibold leading-none" style={{ fontSize: 15, color: G.text, ...NUM }}>
-          {yen(hit.price)}
+          {priceNum(hit.price)}
           <span className="ml-[1px] font-medium" style={{ fontSize: 10.5, color: G.sub }}>
             円/㎡
           </span>
         </span>
         <span className="mt-[4px] block whitespace-nowrap leading-none" style={{ fontSize: 11, color: hit.change !== undefined && hit.change < 0 ? G.blue : G.red }}>
-          {hit.change !== undefined ? `前年比${hit.change >= 0 ? "+" : ""}${hit.change.toFixed(1)}%` : `坪 約${manYen(hit.price * TSUBO_M2)}`}
+          {hit.change !== undefined ? `前年比${hit.change >= 0 ? "+" : ""}${hit.change.toFixed(1)}%` : tsuboText(hit.price)}
         </span>
       </span>
       <ChevronRight size={16} strokeWidth={1.8} absoluteStrokeWidth color={G.chevron} className="shrink-0" />
@@ -198,8 +194,8 @@ function Transactions({ data, town }: { data: TabProps["data"]; town: string }) 
       </p>
       <div className="mt-[6px] grid grid-cols-3 gap-[8px]">
         <GStat label="事例の件数" value={`${base.length}件`} note={periodShort(DEALS_DATA.periods)} />
-        <GStat label="土地だけの単価" value={sum.land ? `${man(sum.land)}万` : "―"} unit={sum.land ? "円/㎡" : undefined} note={sum.land ? `中央値・坪 約${manYen(sum.land * TSUBO_M2)}` : "土地だけの事例なし"} />
-        <GStat label="マンション" value={sum.mansion ? `${man(sum.mansion)}万` : "―"} unit={sum.mansion ? "円/㎡" : undefined} note="中央値・専有面積あたり" />
+        <GStat label="土地だけの単価" value={sum.land ? priceNum(sum.land, true) : "―"} unit={sum.land ? "円/㎡" : undefined} note={sum.land ? `中央値・${tsuboText(sum.land)}` : "土地だけの事例なし"} small={longNum(sum.land, true)} />
+        <GStat label="マンション" value={sum.mansion ? priceNum(sum.mansion, true) : "―"} unit={sum.mansion ? "円/㎡" : undefined} note="中央値・専有面積あたり" small={longNum(sum.mansion, true)} />
       </div>
       {/* 種類の絞り込みで事例が減っても、一覧の板の大きさは変えない */}
       <HoldHeight className="mt-[8px] overflow-hidden rounded-[18px]" style={TILE} resetKey={town}>
@@ -272,12 +268,13 @@ function TxRow({ r }: { r: DealRecord }) {
         </span>
         {unit && (
           <span className="mt-[4px] block whitespace-nowrap leading-none" style={{ fontSize: 11, color: G.faint }}>
-            {yen(unit)}円/㎡
+            {/* 単価の欄の値はそのまま、総額÷面積で出した値は上から3けた・「約」付き */}
+            {priceText(unit, !r.u)}
           </span>
         )}
         {unit && (
           <span className="mt-[3px] block whitespace-nowrap leading-none" style={{ fontSize: 11, color: G.faint }}>
-            坪 約{manYen(unit * TSUBO_M2)}
+            {tsuboText(unit)}
           </span>
         )}
       </span>
