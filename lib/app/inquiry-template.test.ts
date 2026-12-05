@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findMunicipality } from "../roadmap";
+import { deptLabel } from "../roadmap/dept";
 import { MUNICIPALITIES } from "../roadmap/municipalities";
 import { CHIBAN_BLANK, inquiryLetter, letterText } from "./inquiry-letter";
 import {
@@ -211,12 +212,12 @@ describe("FAX・メールでは答えない窓口（窓口のデータの注記�
   });
   it("一部の事柄だけ断る窓口は、窓口ごと断るとは読まない。郵送を受ける窓口は post", () => {
     // 墨田区：後退方法や中心線などの詳細だけ（前は FAX もメールも断ると読んでいた）
-    expect(writtenRefusal(note("墨田区"))).toEqual({ fax: false, mail: false, some: { fax: true, mail: true }, post: false });
+    expect(writtenRefusal(note("墨田区"))).toMatchObject({ fax: false, mail: false, some: { fax: true, mail: true }, post: false });
     expect(writtenRefusal(note("佐世保市"))).toMatchObject({ fax: false, mail: false, some: { fax: true, mail: true } });
     expect(writtenRefusal(note("久留米市"))).toMatchObject({ fax: false, mail: false, some: { fax: true, mail: false } });
     // 三戸町・五所川原市：FAX・メールは断るが、郵送は受ける（「電話のうえ郵送も可」）
-    expect(writtenRefusal(note("三戸町"))).toEqual({ fax: true, mail: true, some: null, post: true });
-    expect(writtenRefusal(note("五所川原市"))).toEqual({ fax: true, mail: true, some: null, post: true });
+    expect(writtenRefusal(note("三戸町"))).toMatchObject({ fax: true, mail: true, some: null, post: true });
+    expect(writtenRefusal(note("五所川原市"))).toMatchObject({ fax: true, mail: true, some: null, post: true });
     // ページの名前の中の「郵送」は読まない
     expect(writtenRefusal("FAX では答えない（市「郵送などによる手続き」）").post).toBe(false);
   });
@@ -233,9 +234,12 @@ describe("FAX・メールでは答えない窓口（窓口のデータの注記�
     for (const m of MUNICIPALITIES)
       for (const c of [m.contact, ...Object.values(m.contactByCode ?? {})]) {
         if (!c?.note) continue;
-        const r = writtenRefusal(c.note);
+        const r = writtenRefusal(c.note, deptLabel(m.name, c.dept));
         if (r.fax) expect(c.note, m.name).not.toMatch(pos.fax);
         if (r.mail) expect(c.note, m.name).not.toMatch(pos.mail);
+        // 受けるとある方を、窓口ごと断るとは読まない（確かめ直し 5・6 の 10）
+        expect(r.fax && r.accept.fax, m.name).toBe(false);
+        expect(r.mail && r.accept.mail, m.name).toBe(false);
         if (r.fax || r.mail) refused++;
       }
     // 2026-12-04 の窓口のデータで、断る窓口は 100 を超える（同じ注記の県の窓口を含む）。0 になったら読み方が壊れている
@@ -278,5 +282,83 @@ describe("FAX・メールでは答えない窓口（窓口のデータの注記�
     expect(g.post).toBe("注記では、郵送は受けています（郵送できるものと送り方は、先に公式サイトか電話で確かめてください）。");
     expect(g.text).toContain(`送っても答えてもらえないことがあります。${g.post}窓口へ行くときは`);
     expect(lead("相模原市").post).toBe("");
+  });
+  // 確かめ直し 5・6 の 1・6・10：窓口だけを指す注記に「送れます」と言わない。注記に無い断りを言わない
+  const contactOf = (name: string, pref?: string) => {
+    const m = MUNICIPALITIES.find((x) => x.name === name && (!pref || x.pref === pref))!;
+    return { m, c: m.contact!, dept: deptLabel(m.name, m.contact!.dept) };
+  };
+  const read = (name: string, pref?: string) => {
+    const { c, dept } = contactOf(name, pref);
+    return writtenRefusal(c.note, dept);
+  };
+  const leadOf = (name: string, pref?: string) => {
+    const { c, dept } = contactOf(name, pref);
+    return inquiryLead(dept, c);
+  };
+  it("「電話などでは答えず窓口で」「電話等では答えない」「電話では答えず、…窓口へ」「窓口へ行く」は、FAX もメールも断ると読む（前は「送れます」）", () => {
+    // 大阪府の28市町村・三重県の21市町・豊中市・高槻市・北九州市・札幌市・東大阪市・中野区・刈谷市・富山市・県北建設事務所
+    for (const [name, pref] of [["柏原市"], ["松原市"], ["いなべ市"], ["志摩市"], ["豊中市"], ["高槻市"], ["北九州市"], ["札幌市"], ["東大阪市"], ["中野区"], ["刈谷市"], ["富山市"], ["二本松市"], ["伊達市", "福島県"]]) {
+      const r = read(name, pref);
+      expect({ fax: r.fax, mail: r.mail }, name).toEqual({ fax: true, mail: true });
+      const l = leadOf(name, pref);
+      expect(l.memo, name).toBe(true);
+      expect(l.text, name).not.toMatch(/送れます/);
+    }
+    // 北九州市：「道路相談」は郵送でも出せる
+    expect(read("北九州市").post).toBe(true);
+    expect(fm("道路の取扱いは場所の特定が難しいので、電話などでは答えず窓口で相談する")).toEqual({ fax: true, mail: true });
+    expect(fm("行き違いを避けるため、電話などでの問い合わせは原則受け付けていない")).toEqual({ fax: true, mail: true });
+    expect(fm("間違いを防ぐため電話ではなく窓口で相談")).toEqual({ fax: true, mail: true });
+    // 窓口へ行くか電子申請で・窓口へ行く前に連絡、は窓口だけではない
+    expect(fm("電話では誤った敷地の情報を伝えるおそれがあるので、窓口に行くか電子申請で問い合わせる")).toEqual({ fax: false, mail: false });
+    expect(fm("道路種別の相談は、窓口へ行く前に、電話で連絡する")).toEqual({ fax: false, mail: false });
+  });
+  it("宛先の課に無い役所（県の建設事務所）の「窓口だけで、電話等では答えない」は、宛先の窓口の話として読まない", () => {
+    // 田村市（宛先は市の係）：県中建設事務所の図の話
+    const r = read("田村市");
+    expect({ fax: r.fax, mail: r.mail, some: r.some, counter: r.counter }).toEqual({ fax: false, mail: false, some: null, counter: false });
+    expect(leadOf("田村市").text).toMatch(/送れます/);
+  });
+  it("一部の事柄・場合だけ来庁して確かめる窓口（大分市・八代市・奈良県の土木事務所）は、窓口ごと断るとは読まない（前は「この窓口は FAX・メールでは答えていない」）", () => {
+    for (const name of ["大分市", "八代市", "三郷町"]) {
+      const r = read(name);
+      expect(r, name).toMatchObject({ fax: false, mail: false, some: { fax: true, mail: true, visit: true } });
+      const l = leadOf(name);
+      expect(l.memo, name).toBe(false);
+      expect(l.text, name).toContain("注記に書かれた事柄は、窓口で確かめるよう書かれています。ほかの事柄をFAX・メールで聞けるかは、先に");
+      expect(l.text, name).not.toMatch(/送れます|この窓口は FAX・メールでは答えていない/);
+    }
+  });
+  it("断る文と別に、FAX で受けると書いた窓口（長崎県の相談依頼簿・文京区）は、FAX で受ける照会もあると言う（前は長崎県が「この窓口は FAX・メールでは答えていない」）", () => {
+    const r = read("壱岐市");
+    expect(r).toMatchObject({ fax: false, mail: false, some: { fax: true, mail: true }, accept: { fax: true, mail: false } });
+    const l = leadOf("壱岐市");
+    expect(l.memo).toBe(false);
+    expect(l.text).toContain("注記に書かれた事柄は、FAX・メールでは答えていません。注記では、FAXで受ける照会もあります（受けるものと送り方は、先に");
+    expect(l.text).toContain("ほかの事柄をメールで聞けるかは、先に");
+    expect(l.text).not.toMatch(/この窓口は FAX・メールでは答えていない/);
+    expect(leadOf("文京区").text).toContain("メールでは答えていません。注記では、FAXで受ける照会もあります");
+    // 括弧の中の「メールを受ける振興局もある」は、受けるとは読まない
+    expect(read("諫早市").accept).toEqual({ fax: true, mail: false });
+  });
+  it("断るとも受けるとも書かず、窓口で確かめるよう書いた窓口は、「送れます」と言わず送る前に確かめるよう言う（調査メモのボタンは出さない）", () => {
+    for (const name of ["伊勢崎市", "市川市", "尼崎市", "和歌山市", "宮崎市", "鹿児島市", "長野市", "うきは市", "せたな町"]) {
+      const r = read(name);
+      expect(r.counter, name).toBe(true);
+      const l = leadOf(name);
+      expect(l.memo, name).toBe(false);
+      expect(l.text, name).not.toMatch(/送れます/);
+      expect(l.text, name).toMatch(/FAX・メールで受けるかは、送る前に公式サイト(か電話)?で確かめてください。/);
+    }
+    // 青森県の建築指導課：窓口へ（電話のうえ郵送も可）
+    expect(leadOf("十和田市").text).toMatch(/FAX・メールで受けるかは、送る前に.*確かめてください。注記では、郵送は受けています/);
+    // FAX・メールで受けるとある窓口は前のまま
+    for (const name of ["新潟市", "鳥取市", "大牟田市", "いちき串木野市"]) expect(leadOf(name).text, name).toMatch(/送れます/);
+    // 窓口へ行く話でない言い方（窓口の時間・〇〇課が窓口・窓口に問い合わせて）は前のまま
+    expect(writtenRefusal("窓口の時間は市のページに見つからなかった。").counter).toBe(false);
+    expect(writtenRefusal("建築基準法の道路のことは、区役所 建築課が窓口。").counter).toBe(false);
+    expect(writtenRefusal("建築のことは窓口に問い合わせて確かめる。").counter).toBe(false);
+    expect(writtenRefusal("道路種別は窓口で確認").counter).toBe(true);
   });
 });

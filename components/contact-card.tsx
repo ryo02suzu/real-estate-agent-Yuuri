@@ -3,7 +3,7 @@
 import { deptLabel } from "@/lib/roadmap/dept";
 import { useState } from "react";
 import { inquiryLetter, letterText } from "@/lib/app/inquiry-letter";
-import { inquiryInputOf, inquiryLead, writtenRefusal } from "@/lib/app/inquiry-template";
+import { inquiryInputOf, inquiryLead } from "@/lib/app/inquiry-template";
 import { ASK, ASK_LEDGER, BRING } from "@/lib/inquiry";
 import type { Contact } from "@/lib/roadmap";
 import { parsePhones } from "@/lib/phone";
@@ -117,11 +117,11 @@ export function ContactCard({ contact, result, onMemo }: { contact: Contact; res
 function InquirySheet({ open, onClose, dept, contact, result, onMemo }: { open: boolean; onClose: () => void; dept: string; contact: Contact; result: LetterSource; onMemo?: () => void }) {
   const [copied, setCopied] = useState(false);
   const sender = useSender();
-  // 窓口のデータの注記で、FAX もメールも断る窓口（依頼文のボタンを出さない。D7。「窓口のみ」「来庁して」も断ると読む。確かめ直し 6 の 1）
-  const refused = writtenRefusal(contact.note);
-  const noWritten = refused.fax && refused.mail;
-  // 片方だけ断る・一部の事柄だけ断る窓口は、書類の照会文と同じ説明（注記を引く）をボタンの上に出す。郵送を受ける窓口はそう言う
+  // 片方だけ断る・一部の事柄だけ断る・窓口で確かめるよう書いた窓口は、書類の照会文と同じ説明（注記を引く）をボタンの上に出す。郵送を受ける窓口はそう言う
   const lead = inquiryLead(dept, contact);
+  // 窓口のデータの注記で、FAX もメールも断る窓口（依頼文のボタンを出さない。D7。「窓口のみ」「来庁して」「電話などでは答えず窓口で」も断ると読む。
+  // 宛先の課に無い役所の話は読まない。確かめ直し 6 の 1・確かめ直し 5・6 の 1）
+  const noWritten = lead.memo;
   const copy = async () => {
     // 書類の照会文（標準のひな形・letterText）と同じ文面（前はこのカードだけ古い別の文面だった。D7）
     const text = letterText(inquiryLetter(inquiryInputOf(result, sender, new Date())));
