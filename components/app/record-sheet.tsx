@@ -11,6 +11,7 @@ import type { Action } from "@/lib/app/triage";
 import { parsePhones } from "@/lib/phone";
 import { METHODS, RECORD_ITEMS, removeRecord, writeRecord, type Method, type PropertyRecords, type RecordTopic, type SubRecord } from "@/lib/records";
 import { deptLabel } from "@/lib/roadmap/dept";
+import { useDesktop } from "@/lib/use-desktop";
 import type { Contact, ResolvedLink } from "@/lib/roadmap/municipalities";
 import { MapIcon } from "../icons";
 import { useMapHref } from "../result-view";
@@ -83,6 +84,8 @@ export function RecordSheet({
   // 開いている確認事項（方法・出典・メモの欄）
   const [openSub, setOpenSub] = useState<string | null>(null);
   const [saved, setSaved] = useState<"ok" | "fail" | null>(null);
+  // 書き出しの場所の言い方：スマホは下のメニューの「その他」、PC・iPad（横）は上の歯車の「設定」（PC に「その他」は無い。確かめ 8 の M1）
+  const desk = useDesktop();
   // 記録で済みにした・済みを外した次にやること（シートを閉じるまで知らせる）
   const [ticked, setTicked] = useState<{ title: string; on: boolean } | null>(null);
   // この物件の公式の地図を開いたか（答えの札を押したときの方法の初めの値。lib/app/map-visit.ts）。道路の答えには道路種別の図だけ、
@@ -230,7 +233,7 @@ export function RecordSheet({
           ? "保存できませんでした。端末の空き容量と、プライベートブラウズでないことを確かめてください。"
           : saved === "ok"
             ? "保存しました（この端末の中だけ。MICHILU のサーバーには送りません）。"
-            : "記録はこの端末の中だけに残ります。機種変更に備えた書き出しは「その他」の「調査記録の書き出し・読み込み」から。"}
+            : `記録はこの端末の中だけに残ります。機種変更に備えた書き出しは${desk ? "「設定」（歯車のボタン）" : "「その他」"}の「調査記録の書き出し・読み込み」から。`}
       </p>
       </div>
     </Sheet>
