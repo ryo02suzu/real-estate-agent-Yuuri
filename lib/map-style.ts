@@ -51,7 +51,7 @@ export const PHOTO_ATTRIBUTION = `${ATTRIBUTION}（写真）／${PHOTO_LANDSAT}�
 const PARCEL_ATTRIBUTION = `<a href="https://front.geospatial.jp/moj-chizu-xml-readme/" target="_blank" rel="noreferrer">「登記所備付地図データ」（法務省）</a>を加工して作成（${PARCEL_DATA.edition}）`;
 
 // 公図（任意座標）を道路縁に合わせて推定の位置に置いた筆（登記所備付地図データの利用規約どおり、加工したことを書く）
-const KOZU_ATTRIBUTION = `公図の推定位置：<a href="https://front.geospatial.jp/moj-chizu-xml-readme/" target="_blank" rel="noreferrer">「登記所備付地図データ」（法務省）</a>を基盤地図情報（国土地理院）に合わせて加工`;
+export const KOZU_ATTRIBUTION = `公図の推定位置：<a href="https://front.geospatial.jp/moj-chizu-xml-readme/" target="_blank" rel="noreferrer">「登記所備付地図データ」（法務省）</a>を基盤地図情報（国土地理院）に合わせて加工`;
 
 /** 公図から推定した位置の筆の線の色（確かさが高い・低い） */
 export const KOZU_COLORS = { high: "#7a4fb0", low: "#b9a2d8" };

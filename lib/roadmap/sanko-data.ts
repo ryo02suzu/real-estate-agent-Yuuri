@@ -67,7 +67,28 @@ export function sankoCredit(code: string): string {
   return `${sankoSource(code)}。${SANKO_NOTE}`;
 }
 
-/** 地図の出典（タイルに入っている市町村をまとめて） */
+/** 地図の出典（タイルに入っている市町村をまとめて。地図が描いた市町村が分かるまでの初めの文） */
 export const SANKO_ATTRIBUTION = `地番参考図：${Object.values(SANKO_CITIES)
   .map((c) => c.credit)
   .join("、")}（市町村のオープンデータ）を加工して作成`;
+
+/** 市区町村コードが一覧に無い筆の出典（市町村の名前が分からないとき） */
+export const SANKO_ATTRIBUTION_UNKNOWN = "市町村の地番参考図（オープンデータ）を加工して作成";
+
+/**
+ * いま地図に描いている参考図の筆の市区町村コード（タイルの m）から、地図の出典の文を作る（PC-08）。
+ * 描いている市町村の分だけ（同じ市は 1 回）。一覧に無いコードがあれば、名前の分からない筆の一言も添える。描いていなければ空
+ * （出典の枠に 40 の市町村を並べず、描いている所の出典だけを出す。どのライセンスも、出典は描いたものについて書けばよい）
+ */
+export function sankoAttributionFor(codes: Iterable<string>): string {
+  const credits: string[] = [];
+  let unknown = false;
+  for (const code of new Set(codes)) {
+    const c = SANKO_CITIES[code];
+    if (!c) unknown = true;
+    else if (!credits.includes(c.credit)) credits.push(c.credit);
+  }
+  const parts = credits.length ? [`地番参考図：${credits.join("、")}（市町村のオープンデータ）を加工して作成`] : [];
+  if (unknown) parts.push(SANKO_ATTRIBUTION_UNKNOWN);
+  return parts.join(" | ");
+}

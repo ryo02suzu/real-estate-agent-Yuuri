@@ -3526,3 +3526,11 @@ html[data-menu="open"] :is(.home-sunflare, .fav-halo, .fav-glint, .fav-star, .fa
     inset: -14px;
   }
 }
+
+/* 地図の出典の枠は、開いても 3 行まで（それより長いときは枠の中でスクロールして読める。たたんだり消したりはしない。
+   MapLibre の行の高さは 20px。PC の地図・スマホの大きな地図・場所を選ぶ地図。PC-08） */
+.maplibregl-ctrl-attrib-inner {
+  max-height: 60px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

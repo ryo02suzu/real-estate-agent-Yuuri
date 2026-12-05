@@ -7,7 +7,7 @@
 // ハザード（国の重ねるハザードマップ）を重ねられる。
 // 重ねた色の凡例も出す
 import "maplibre-gl/dist/maplibre-gl.css";
-import { addProtocol, getVersion, MapLibreMap, Marker, NavigationControl, Popup, ScaleControl, setWorkerUrl, type GeoJSONSource, type PointLike } from "maplibre-gl";
+import { addProtocol, AttributionControl, getVersion, MapLibreMap, Marker, NavigationControl, Popup, ScaleControl, setWorkerUrl, type GeoJSONSource, type PointLike } from "maplibre-gl";
 import type { DeskTod } from "@/lib/app/desk";
 import { airLayerOn, type AirIntro } from "@/lib/app/desk-air";
 import { addDeskAir, type DeskAir } from "@/lib/app/desk-air-layer";
@@ -24,6 +24,7 @@ import {
   hazardLayerId,
   JAPAN_BOUNDS,
   JAPAN_CENTER,
+  KOZU_ATTRIBUTION,
   KOZU_COLORS,
   SANKO_COLOR,
   LAND_PRICE_EVENT,
@@ -48,7 +49,7 @@ import { buildingAt, buildingSummary, USAGE_GROUPS } from "@/lib/roadmap/buildin
 import { BUILDING_DATA, hasBuildings } from "@/lib/roadmap/building-data";
 import { LOADING } from "@/lib/app/load-state";
 import { hasKozu } from "@/lib/roadmap/kozu-data";
-import { hasSanko } from "@/lib/roadmap/sanko-data";
+import { hasSanko, sankoAttributionFor } from "@/lib/roadmap/sanko-data";
 import { pmtilesBuildingSource } from "@/lib/roadmap/building-tiles";
 import { pmtilesProtocol } from "@/lib/roadmap/pmtiles-archive";
 import { netFetch, SOURCE } from "@/lib/net";
@@ -413,7 +414,8 @@ export default function LiveMap({
           [122, 20],
           [154, 46.5],
         ],
-        attributionControl: { compact: true },
+        // 出典の枠は下で自分で付ける（描いている市町村の出典だけに書き直すため。PC-08）
+        attributionControl: false,
         locale: LOCALE,
       });
     } catch {
@@ -425,8 +427,35 @@ export default function LiveMap({
     if (point) map.jumpTo({ center: [point.lng, point.lat] });
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
+    // 出典の枠（前と同じ compact。右下のいちばん下に置くため、＋−・縮尺より先に付ける）
+    const attrib = new AttributionControl({ compact: true });
+    map.addControl(attrib, "bottom-right");
     map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     map.addControl(new ScaleControl({ maxWidth: 110 }), "bottom-right");
+    // 市町村の地番参考図・公図から推定した筆の出典は、いま描いている所の分だけにする（PC-08。前は参考図のある 40 の市町村を
+    // いつも並べ、出典の枠が 13 行になっていた）。描き終えるたびに描いている筆を数え、変わったときだけ出典の枠を書き直す。
+    // 見えていない層は MapLibre が出典に出さないので数えない。初めの文（全部の市町村）は lib/map-style.ts
+    map.on("idle", () => {
+      let changed = false;
+      for (const [id, layer] of [
+        ["sanko", "sanko-fill"],
+        ["kozu", "kozu-fill"],
+      ] as const) {
+        const src = map.getSource(id) as { attribution?: string } | undefined;
+        if (!src || !map.getLayer(layer) || map.getLayoutProperty(layer, "visibility") === "none") continue;
+        let feats: { properties?: Record<string, unknown> | null }[];
+        try {
+          feats = map.queryRenderedFeatures({ layers: [layer] });
+        } catch {
+          continue;
+        }
+        const next = id === "sanko" ? sankoAttributionFor(feats.map((f) => String(f.properties?.m ?? ""))) : feats.length ? KOZU_ATTRIBUTION : "";
+        if (src.attribution === next) continue;
+        src.attribution = next;
+        changed = true;
+      }
+      if (changed) attrib._updateAttributions();
+    });
     map.on("load", () => {
       // PC：ホームの背景（Blender の日本。今の時間帯の絵）と、検索の途中の写真・着いた所の輪（lib/app/desk-cinema.ts）、
       // その上の空気の層（雲と影。lib/app/desk-air-layer.ts）
