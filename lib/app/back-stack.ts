@@ -39,8 +39,6 @@ export const GESTURE_MS = 4000;
 export const AFTER_WRITE_MS = 1000;
 /** 読み込み直したとき、重ねていたものを画面が自分で開き直すのを待つ長さ（30 分以内のシートの開き直し） */
 export const ADOPT_MS = 1500;
-/** ページから物件を開くとき、結果の項目を書くまで、ページの項目をそのまま残す長さの上限（調べられなかったときは release で終わる） */
-export const HOLD_MS = 30000;
 /** go() のあと popstate が来なかったときに待つのをやめる長さ（行き先が無いときは来ない） */
 const POP_WAIT_MS = 700;
 
@@ -112,11 +110,16 @@ export function createBackStack(env: BackEnv) {
   let traversing: unknown = null;
   let waiters: (() => void)[] = [];
   let listening = false;
-  /** ページから物件を開いている（hold）。結果の項目を書く・調べ終わる（release）まで、ページの項目を残す */
+  /**
+   * ページから物件を開いている（hold）。結果の項目を書く・調べ終わる（release）まで、ページの項目を残す（時間では終えない。
+   * 前は 30 秒で終えていて、調べるのが 30 秒より遅いと、ページの項目を外す「戻る」で検索まで止めていた）
+   */
   let holding = false;
   /**
    * 読み込み直した項目に重ねたものがあった（adopting）。物件の URL なら、その物件を調べ直して結果を出すまで（awaiting）待ち、
-   * 出してから ADOPT_MS の間に画面が開き直したもの（30 分以内のシート）に、その項目を引き継ぐ
+   * 出してから ADOPT_MS の間に画面が開き直したもの（30 分以内のシート）に、その項目を引き継ぐ。待つのは、結果を書く（write）か、
+   * 調べ終わる（release。結果を書かずに終わったとき）までで、時間では終えない（前は 30 秒で終えていて、調べるのが遅いと、
+   * あとで開き直したシートが物件の項目を書き換え、「戻る」で物件ごと閉じていた）
    */
   let adopting = false;
   let awaiting = false;
@@ -161,6 +164,8 @@ export function createBackStack(env: BackEnv) {
       schedule(left, true);
       return flush();
     }
+    // ページから開いた物件・読み込み直した物件の結果を待っている（write・release で、もう一度ここへ来る）
+    if (holding || awaiting) return flush();
     const st = env.history.state;
     const cur = snapOf(st);
     const under = underOf(st);
@@ -257,7 +262,6 @@ export function createBackStack(env: BackEnv) {
      */
     hold() {
       holding = true;
-      quietUntil = Math.max(quietUntil, env.now() + HOLD_MS);
     },
     release() {
       leave = null;
@@ -283,8 +287,6 @@ export function createBackStack(env: BackEnv) {
     expectResult() {
       if (!adopting) return;
       awaiting = true;
-      quietUntil = Math.max(quietUntil, env.now() + HOLD_MS);
-      schedule(HOLD_MS, true);
     },
     /** いまの項目（読み込み直した・戻った先の page） */
     current(): Snap {
@@ -304,6 +306,8 @@ export function createBackStack(env: BackEnv) {
     async write(step: "push" | "replace" | "none", url: string) {
       await this.settled();
       const adopt = adopting && step === "none";
+      /** 待っていた（待っている間に閉じた・開いたものは、書いたあとの待ちが終わってから項目に合わせる） */
+      const waited = holding || awaiting;
       adopting = awaiting = false;
       leave = null;
       if (step === "none") {
@@ -317,6 +321,7 @@ export function createBackStack(env: BackEnv) {
       for (const l of layers) l.absorbed = true;
       holding = false;
       quietUntil = env.now() + AFTER_WRITE_MS;
+      if (waited) schedule(AFTER_WRITE_MS, true);
       const st = env.history.state;
       const d = depthOf(st);
       if (step === "push" && snapOf(st).layers === 0) env.history.pushState(stateFor(st, d + 1, { layers: 0 }, []), "", url);

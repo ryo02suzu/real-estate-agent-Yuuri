@@ -164,6 +164,9 @@ export default function Home() {
         setLoading(false);
         setSearching(null);
         setPendingSearch(null);
+        // 調べ終わった：ページの項目・読み込み直した項目を残して待つのをやめる（結果を書いたときは、もう終わっている。
+        // 結果を書かずに終わったときの終わり。画面の「調べています」の印を待たない。lib/app/back-stack.ts）
+        backStack().release();
       }
     }
   }, []);
@@ -238,10 +241,10 @@ export default function Home() {
         window.history.replaceState(window.history.state, "", pageUrl(window.location, buildHash({ q, ll }, window.location.hash)));
         atUrl.current = window.location.href;
       }
-      // 読み込み直した物件の画面で重ねて開いていたもの（シートなど）の「戻る」の項目は、結果を出して開き直すまで残す（lib/app/back-stack.ts）
-      if (q || ll) backStack().expectResult();
-      if (q) void search(q, false);
-      else if (ll) void run({ ll, plain: true }, false);
+      const started = q ? search(q, false) : ll ? run({ ll, plain: true }, false) : undefined;
+      // 読み込み直した物件の画面で重ねて開いていたもの（シートなど）の「戻る」の項目は、結果を出して開き直すまで残す（lib/app/back-stack.ts。
+      // 調べ始めたときだけ。調べ終われば、結果を書かなくても run の終わりの release で待つのをやめる）
+      if (started) backStack().expectResult();
       return !!(q || ll);
     };
     queueMicrotask(() => {

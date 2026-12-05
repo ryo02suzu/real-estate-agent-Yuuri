@@ -227,6 +227,9 @@ describe("createBackStack", () => {
     await tick(3000);
     // 調べている間は、シートの項目を外さない（前は 1.5 秒で外し、あとで開いたシートが物件の項目を書き換えていた）
     expect(h.index).toBe(2);
+    // 30 秒より遅くても外さない（時間では待つのをやめない。前は 30 秒で外し、40 秒で開き直したシートの「戻る」がホームへ出ていた）
+    await tick(40000);
+    expect(h.index).toBe(2);
     await again.write("none", "/#q=a");
     await tick(300);
     // 結果を出してから開き直したシート
@@ -359,6 +362,27 @@ describe("createBackStack", () => {
     back.release();
     await tick();
     expect(h.index).toBe(0);
+  });
+
+  it("ページから開いた物件を調べるのが 30 秒より遅くても、ページの項目を外さず、検索も止めない（書く・release で終わる）", async () => {
+    const { h, back, setPage } = setup("/");
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    let stopped = 0;
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    await tick(45000);
+    // 前は 30 秒で待つのをやめて、ページの項目から戻り、その「戻る」で検索まで止めていた
+    expect(h.index).toBe(1);
+    expect(snapOf(h.history.state)).toEqual({ page: "favorites", layers: 0 });
+    expect(stopped).toBe(0);
+    await back.write("push", "/#q=a");
+    await tick(AFTER_WRITE_MS + 50);
+    expect(h.entries.map((e) => e.url)).toEqual(["/", "/", "/#q=a"]);
+    expect(h.index).toBe(2);
+    expect(stopped).toBe(0);
   });
   it("ページから開いた物件を調べている間に「戻る」でそのページを離れたら、検索を止める（あとから物件を積まない）。離れなければ止めない", async () => {
     const { h, back, setPage, layer } = setup("/#q=a");
