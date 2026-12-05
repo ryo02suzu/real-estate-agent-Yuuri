@@ -247,7 +247,9 @@
   }
 }
 /* iPad（指で押す端末）：小さな道具の押せる所だけを広げる（見た目は変えない。隣と重ならない幅で。PC-07）。
-   上の帯の中のボタンは帯の高さの中で、地図の道具は間の 8px の半分ずつ、カルテの見出しのアイコンは上下と間の半分 */
+   上の帯の中のボタンは帯の高さの中で、地図の道具は間の 8px の半分ずつ、カルテの見出しのアイコンは上下と間の半分。
+   高さは 44px に（確かめ 8 の L2。前は 36〜42px）。枠線のあるボタンは inset が枠の内側から数えられるので、上下の真ん中から
+   22px ずつ（top・bottom: calc(50% - 22px)）にして、ボタンの高さ・枠線によらず 44px にする */
 @media (pointer: coarse) {
   .desk .desk-seg button,
   .desk .desk-modebar .seg button,
@@ -272,34 +274,32 @@
     content: "";
     position: absolute;
   }
-  /* 背景の地図（淡色・標準・写真）26px → 42px（下の「筆・地番」の広げた所に重ねない） */
+  /* 背景の地図（淡色・標準・写真）26px → 44px（上は上の帯まで 16px 空いている。下は「筆・地番」の広げた所に重ねない 6px のまま） */
   .desk .desk-seg button::after {
-    inset: -10px 0 -6px;
+    inset: -12px 0 -6px;
   }
-  /* 地図・3D・大きく見る 28px → 44px、朝・昼・夕・夜 26px → 42px */
+  /* 地図・3D・大きく見る 28px → 44px、朝・昼・夕・夜 26px → 44px（上の帯の中）、上の帯のボタン（入力を消す・調べる・対応エリア・
+     使い方・設定）34px・32px → 44px（帯の中）、カルテの見出しのアイコン（コピー・お気に入り・結果をコピー）34px → 44px
+     （上下の町名・面積の行は押せない字なので、少し重なってよい。横は間の 2px の半分） */
   .desk .desk-modebar .seg button::after,
   .desk .desk-modebar .btn::after,
-  .desk .desk-topright .seg button::after {
-    inset: -8px 0;
-  }
-  /* 地図の道具 34px → 42px（間は 8px） */
-  .desk .desk-tool::after {
-    inset: -4px 0;
-  }
-  /* 上の帯のボタン（入力を消す・調べる・対応エリア・使い方・設定）34px → 44px */
+  .desk .desk-topright .seg button::after,
   .desk .desk-topbar .btn::after {
+    inset: calc(50% - 22px) 0;
+  }
+  .desk-karte .acts .btn::after {
+    inset: calc(50% - 22px) -1px;
+  }
+  /* 地図の道具 34px → 42px（間は 8px なので、隣と重ならない半分の 4px ずつまで。枠線の 1px を足して -5px） */
+  .desk .desk-tool::after {
     inset: -5px 0;
   }
-  /* カルテの見出しのアイコン（コピー・お気に入り・結果をコピー）34px → 44px（横は間の 2px の半分） */
-  .desk-karte .acts .btn::after {
-    inset: -5px -1px;
-  }
-  /* 地図の拡大・縮小 29px → 横 45px（縦は上と下の外側だけ 8px） */
+  /* 地図の拡大・縮小 29px → 横 45px・縦 44px（縦は上と下の外側だけ 15px。上の縮尺は押せない字、下の出典のボタンまでは 20px） */
   .desk .maplibregl-ctrl-zoom-in::after {
-    inset: -8px -8px 0;
+    inset: -15px -8px 0;
   }
   .desk .maplibregl-ctrl-zoom-out::after {
-    inset: 0 -8px -8px;
+    inset: 0 -8px -15px;
   }
 }
 /* 小さな字の開くボタン・リンク（色の見方・路線価・所在など・地盤の地図・台帳の地図など）：押せる所を上下に 3px ずつ広げて
