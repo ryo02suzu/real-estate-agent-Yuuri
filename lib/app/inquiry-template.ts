@@ -307,6 +307,14 @@ const ACCEPT_SEND = /(FAX|ＦＡＸ|ファクス|ファックス|ファクシミ
 /** 窓口と並べて書いた受け方（「窓口・FAX・メールで」「窓口かFAXで」「FAX か、窓口」） */
 const ACCEPT_ALT = /窓口(?:[・、とか]|または)([^。でにをは]{0,40})/;
 const ACCEPT_REV = /(FAX|ＦＡＸ|ファクス|ファックス|ファクシミリ|メール)[^。、]{0,4}か、?\s*窓口/;
+/** 「メールは地番・地図・公図を添付」（所沢市。確かめ直し 7） */
+const ACCEPT_TOPIC = /(FAX|ＦＡＸ|ファクス|ファックス|ファクシミリ|メール)は[^。、]{0,20}(添付|送る|送って|送り)/;
+/** 文の終わりの「…問合せフォーム、メールで」（豊田市）・「FAX かメールで」（豊橋市）。並べた送り方を全部読む（確かめ直し 7） */
+const ACCEPT_END = /(?:(?:FAX|ＦＡＸ|ファクス|ファックス|ファクシミリ|メール)\s?(?:か|・|、|や|または)\s?)*(?:FAX|ＦＡＸ|ファクス|ファックス|ファクシミリ|メール)で$/;
+/** 証明書・図の写しの申請の文（「申請書を窓口かメールなどで出す」室蘭市）。照会の受け方ではないので、受け方として読まない（確かめ直し 7） */
+const APPLY = /申請書|証明書|交付/;
+/** 送る前に連絡するよう書いた言い方（「先に連絡してから…送る」四日市市・「必ず先に連絡してから…FAX すれば」福島市） */
+const CALL_FIRST = /(先に|事前に|あらかじめ|前もって)(ご)?(連絡|電話)/;
 /** 別の役所（県の建設事務所・土木事務所・振興局）の名前。宛先の課に無い役所の話の文は、宛先の窓口の話ではないので読まない */
 const OFFICE = /[一-龥]{1,6}(建設事務所|土木事務所|振興局)/g;
 
@@ -326,6 +334,8 @@ export type WrittenRefusal = {
   accept: { fax: boolean; mail: boolean };
   /** 照会を窓口で確かめる・相談するよう書いてあるが、FAX・メールで受けるとも断るとも書いていない（照会文のシートでは、送る前に確かめるよう言う） */
   counter: boolean;
+  /** FAX・メールで受けると書いた文が、送る前に連絡するよう書いている（四日市市・福島市。照会文のシートでそう言う。確かめ直し 7） */
+  call?: true;
 };
 
 /** 文を「、」で句に分ける（「は、」「ため、」「ので、」で切れた句は次の句とつなぐ） */
@@ -395,22 +405,33 @@ export function writtenRefusal(note?: string, dept?: string): WrittenRefusal {
     const q = (x?: string) => (x ?? "").replace(/「[^」]*」/g, "");
     if ((COUNTER.test(q(t)) || COUNTER_GO.test(q(t))) && COUNTER_ASKING.test(q(t))) counter = true;
     else if (COUNTER_GO.test(q(t)) && COUNTER_ASKING.test(q(tops[i - 1]))) counter = true;
-    // 受ける・送ると書いた言い方（括弧と「」の中は読まない）
-    if (ACCEPT_ALT.test(b)) {
-      const seg = b.match(ACCEPT_ALT)![1];
-      if (FAX_WORD.test(seg)) out.accept.fax = true;
-      if (MAIL_WORD.test(seg)) out.accept.mail = true;
+    // 受ける・送ると書いた言い方（括弧と「」の中は読まない）。証明書などの申請の文は、照会の受け方ではないので読まない
+    const was = { ...out.accept };
+    if (APPLY.test(b) && !asking(b)) {
+      // 読まない
+    } else {
+      if (ACCEPT_ALT.test(b)) {
+        const seg = b.match(ACCEPT_ALT)![1];
+        if (FAX_WORD.test(seg)) out.accept.fax = true;
+        if (MAIL_WORD.test(seg)) out.accept.mail = true;
+      }
+      const rev = b.match(ACCEPT_REV);
+      if (rev) out.accept[MAIL_WORD.test(rev[1]) ? "mail" : "fax"] = true;
+      const send = REFUSE_WORD.test(b) || /控え|(FAX|ＦＡＸ|ファクス|ファックス|メール)[^。、]{0,4}が難し/.test(b) ? null : b.match(ACCEPT_SEND);
+      if (send) out.accept[MAIL_WORD.test(send[1]) ? "mail" : "fax"] = true;
+      const topic = REFUSE_WORD.test(b) ? null : b.match(ACCEPT_TOPIC);
+      if (topic) out.accept[MAIL_WORD.test(topic[1]) ? "mail" : "fax"] = true;
+      const end = REFUSE_WORD.test(b) ? null : b.trim().match(ACCEPT_END);
+      if (end && FAX_WORD.test(end[0])) out.accept.fax = true;
+      if (end && MAIL_WORD.test(end[0])) out.accept.mail = true;
+      for (const c of clausesOf(b)) {
+        const acc = REFUSE_WORD.test(c) ? null : c.match(ACCEPT_VERB);
+        if (!acc) continue;
+        if (FAX_WORD.test(acc[1] + acc[2])) out.accept.fax = true;
+        if (MAIL_WORD.test(acc[1] + acc[2])) out.accept.mail = true;
+      }
     }
-    const rev = b.match(ACCEPT_REV);
-    if (rev) out.accept[MAIL_WORD.test(rev[1]) ? "mail" : "fax"] = true;
-    const send = REFUSE_WORD.test(b) || /控え|(FAX|ＦＡＸ|ファクス|ファックス|メール)[^。、]{0,4}が難し/.test(b) ? null : b.match(ACCEPT_SEND);
-    if (send) out.accept[MAIL_WORD.test(send[1]) ? "mail" : "fax"] = true;
-    for (const c of clausesOf(b)) {
-      const acc = REFUSE_WORD.test(c) ? null : c.match(ACCEPT_VERB);
-      if (!acc) continue;
-      if (FAX_WORD.test(acc[1] + acc[2])) out.accept.fax = true;
-      if (MAIL_WORD.test(acc[1] + acc[2])) out.accept.mail = true;
-    }
+    if ((out.accept.fax !== was.fax || out.accept.mail !== was.mail) && CALL_FIRST.test(b)) out.call = true;
     const limited = SOME_ONLY.test(t);
     for (const sentence of t.split(/[。（）()]/)) {
       for (const c of clausesOf(sentence)) {
@@ -469,7 +490,9 @@ export function inquiryLead(dept: string, contact?: { note?: string; noPhoneInqu
   if (!r.fax && !r.mail && !r.some && !r.counter) {
     // 注記が FAX だけ・メールだけで受けると書いている窓口は、その送り方だけを言う（熊谷市「窓口、FAX…で照会」・豊川市「遠方はメールで照会」。確かめ直し 7）
     const by = r.accept.fax && !r.accept.mail ? "FAX で" : r.accept.mail && !r.accept.fax ? "メールで" : "メール・FAX で";
-    return { text: `${head}中身を確かめて、「送る」から${by}送れます（コピー・印刷もできます）。${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "", post: "" };
+    // 受けると書いた文が、送る前に連絡するよう書いていれば、そう言う（四日市市「先に連絡してから…送る」・福島市「必ず先に連絡してから…FAX」。確かめ直し 7）
+    const call = r.call ? "注記では、送る前に連絡するよう書かれています。" : "";
+    return { text: `${head}中身を確かめて、「送る」から${by}送れます（コピー・印刷もできます）。${call}${contact?.noPhoneInquiry ? "この市区町村は電話では答えてもらえません。" : ""}`, memo: false, refusal: "", post: "" };
   }
   const quote = `窓口のデータの注記：「${contact!.note!.trim().replace(/[。．]$/, "")}」。`;
   const where = contact?.noPhoneInquiry ? "公式サイトで" : "公式サイトか電話で";

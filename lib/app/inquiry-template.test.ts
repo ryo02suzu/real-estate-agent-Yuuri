@@ -298,11 +298,26 @@ describe("FAX・メールでは答えない窓口（窓口のデータの注記�
   };
   it("注記が FAX だけ・メールだけで受けると書いている窓口は、その送り方だけを言う（確かめ直し 7。前は「メール・FAX で送れます」）", () => {
     for (const name of ["熊谷市", "前橋市", "岡崎市"]) expect(leadOf(name).text, name).toContain("「送る」からFAX で送れます");
-    for (const name of ["豊川市", "室蘭市"]) expect(leadOf(name).text, name).toContain("「送る」からメールで送れます");
-    // 両方を受ける・どちらも書いていない注記は前のまま
+    // 所沢市「メールは地番・地図・公図を添付」・豊田市「…問合せフォーム、メールで」も、メールだけ（確かめ直し 7 の確かめ直し。市のページも窓口とメールだけ）
+    for (const name of ["豊川市", "所沢市", "豊田市"]) expect(leadOf(name).text, name).toContain("「送る」からメールで送れます");
+    // 両方を受ける・どちらも書いていない注記は前のまま（豊橋市「FAX（…）かメールで」は両方）
     expect(leadOf("一関市").text).toContain("「送る」からメール・FAX で送れます");
+    expect(leadOf("豊橋市").text).toContain("「送る」からメール・FAX で送れます");
+    // 室蘭市の注記のメールは、接道証明書などの申請書の出し方で、照会の受け方ではない（市のページ）。照会の受け方は書いていないので前のまま
+    expect(read("室蘭市").accept).toEqual({ fax: false, mail: false });
+    expect(leadOf("室蘭市").text).toContain("「送る」からメール・FAX で送れます");
     expect(inquiryLead("A市 建築課", { note: "道路種別は窓口、FAXで照会できる" }).text).toContain("「送る」からFAX で送れます");
     expect(inquiryLead("A市 建築課", { note: "遠方の人はメールで照会できる" }).text).toContain("「送る」からメールで送れます");
+  });
+  it("受けると書いた文が送る前に連絡するよう書いていれば、そう言う（四日市市・福島市。確かめ直し 7 の確かめ直し）", () => {
+    for (const name of ["四日市市", "福島市"]) {
+      const t = leadOf(name).text;
+      expect(t, name).toContain("「送る」からFAX で送れます");
+      expect(t, name).toContain("注記では、送る前に連絡するよう書かれています。");
+    }
+    // 窓口へ行く前の予約・連絡（受け方の文ではない）は言わない
+    expect(inquiryLead("A市 建築課", { note: "時間のかかる相談は、先に電話で予約する" }).text).not.toContain("送る前に連絡");
+    expect(leadOf("一関市").text).not.toContain("送る前に連絡");
   });
   it("「電話などでは答えず窓口で」「電話等では答えない」「電話では答えず、…窓口へ」「窓口へ行く」は、FAX もメールも断ると読む（前は「送れます」）", () => {
     // 大阪府の28市町村・三重県の21市町・豊中市・高槻市・北九州市・札幌市・東大阪市・中野区・刈谷市・富山市・県北建設事務所
