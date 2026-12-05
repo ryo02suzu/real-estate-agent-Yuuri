@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { importRetry, NetError, netErrorOf, netFetch, netJson, SOURCE } from "./net";
+import { importRetry, isOffline, NetError, netErrorOf, netFetch, netJson, ONLINE_FLAG_EVENT, PROBE_EVERY_MS, PROBE_FIRST_MS, PROBE_URL, SOURCE } from "./net";
 
 const URL_ = "https://example.test/data.json";
 const res = (status: number, body = "", headers: Record<string, string> = {}) => new Response(NULL.has(status) ? null : body, { status, headers });
@@ -251,6 +251,89 @@ describe("オフラインのとき", () => {
     vi.stubGlobal("fetch", f);
     expect(await caught(netJson(URL_, { source: SOURCE.gsi, offline: "fail" }))).toEqual({ kind: "offline", source: "国土地理院", status: undefined });
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("ブラウザの印がオフラインのままでも、つながっていることがある（CMP-13）", () => {
+  /** 印はオフライン。location があるとき（ブラウザ）は、このサイトのファイルを読んでみられる */
+  const stuck = () => {
+    const nav = { onLine: false };
+    vi.stubGlobal("navigator", nav);
+    const win = new EventTarget();
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("location", { href: "https://michilu.test/", origin: "https://michilu.test" });
+    return { nav, win };
+  };
+  const probes = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter((c) => c[0] === PROBE_URL).length;
+
+  it("待っている間、5 秒後にこのサイトを読んでみて、読めたら印が違うとみなして読む（5 秒ほどで直る）", async () => {
+    const { win } = stuck();
+    const flags: boolean[] = [];
+    win.addEventListener(ONLINE_FLAG_EVENT, () => flags.push(isOffline()));
+    const f = vi.fn(async () => res(200, "[1]"));
+    vi.stubGlobal("fetch", f);
+    const p = netJson(URL_, { source: SOURCE.store });
+    await vi.advanceTimersByTimeAsync(PROBE_FIRST_MS - 1);
+    expect(f).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(p).resolves.toEqual([1]);
+    expect(probes(f)).toBe(1);
+    expect(isOffline()).toBe(false);
+    expect(flags).toEqual([false]);
+    // 次の offline の合図で戻す
+    win.dispatchEvent(new Event("offline"));
+    expect(isOffline()).toBe(true);
+  });
+
+  it("本当に切れている：最初は 5 秒後、そのあと 15 秒ごとに 1 回だけ読んでみる。つながったら読む", async () => {
+    const { nav, win } = stuck();
+    const f = vi.fn(async (u: string) => {
+      if (!nav.onLine) throw new TypeError("Failed to fetch");
+      return res(200, u === PROBE_URL ? "{}" : "[2]");
+    });
+    vi.stubGlobal("fetch", f);
+    const p = netJson(URL_, { source: SOURCE.store });
+    const q = netJson(URL_ + "?b", { source: SOURCE.store });
+    await vi.advanceTimersByTimeAsync(PROBE_FIRST_MS + PROBE_EVERY_MS * 3);
+    expect(probes(f)).toBe(4);
+    expect(f.mock.calls.length).toBe(4);
+    expect(isOffline()).toBe(true);
+    nav.onLine = true;
+    win.dispatchEvent(new Event("online"));
+    await expect(p).resolves.toEqual([2]);
+    await expect(q).resolves.toEqual([2]);
+    // 待つものが無くなったら、もう読んでみない
+    await vi.advanceTimersByTimeAsync(PROBE_EVERY_MS * 3);
+    expect(probes(f)).toBe(4);
+  });
+
+  it("人が待っている住所検索（offline: fail）は、失敗にする前に 1 回読んでみる。読めたらそのまま調べる", async () => {
+    stuck();
+    const f = vi.fn(async () => res(200, '{"ok":1}'));
+    vi.stubGlobal("fetch", f);
+    await expect(netJson(URL_, { source: SOURCE.gsi, offline: "fail" })).resolves.toEqual({ ok: 1 });
+    expect(probes(f)).toBe(1);
+    // 本当に切れていれば、すぐ「オフライン」
+    const g = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", g);
+    expect(await caught(netJson(URL_, { source: SOURCE.gsi, offline: "fail" }))).toMatchObject({ kind: "offline" });
+  });
+
+  it("待っている間に止めたら、待つのをやめ、読んでみるのもやめる", async () => {
+    stuck();
+    const f = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", f);
+    const ac = new AbortController();
+    const p = caught(netJson(URL_, { source: SOURCE.store, signal: ac.signal }));
+    await vi.advanceTimersByTimeAsync(PROBE_FIRST_MS);
+    ac.abort();
+    expect(((await p) as Error).name).toBe("AbortError");
+    await vi.advanceTimersByTimeAsync(PROBE_EVERY_MS * 2);
+    expect(probes(f)).toBe(1);
   });
 });
 

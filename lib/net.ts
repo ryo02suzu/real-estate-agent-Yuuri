@@ -93,27 +93,118 @@ const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 
 const retryable = (status: number) => status === 408 || status === 425 || status === 429 || status >= 500;
 
+/*
+ * ブラウザの「オフライン」の印（navigator.onLine）が、つながっているのに false のままのことがある（VPN・一部の端末）。前はその間、
+ * 読み込みが online の合図をいつまでも待ち、何も読めなかった。待っている間は、このサイトの小さいファイル（PROBE_URL。住所・座標は
+ * 入らない）を 5 秒後と、そのあと 15 秒ごとに 1 回読んでみて、読めたら印が違うとみなす（isOffline は false。次の offline の合図・
+ * 読んでみて読めなかった・通信の失敗で戻す）。人が待っている住所検索（offline: "fail"）は、失敗にする前に 1 回だけ読んでみる
+ */
+/** 読んでみるファイル（このサイトの小さいファイル） */
+export const PROBE_URL = "/manifest.webmanifest";
+/** 待ち始めてから最初に読んでみるまで・そのあとの間・1 回の待ちの上限 */
+export const PROBE_FIRST_MS = 5_000;
+export const PROBE_EVERY_MS = 15_000;
+const PROBE_TIMEOUT_MS = 8_000;
+/** 印が違うと分かった・戻した（useOffline が読み直す） */
+export const ONLINE_FLAG_EVENT = "michilu:online-flag";
+let flagWrong = false;
+function setFlagWrong(v: boolean): void {
+  if (flagWrong === v) return;
+  flagWrong = v;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(ONLINE_FLAG_EVENT));
+}
+const watched = new WeakSet<object>();
+/** ブラウザの online・offline の合図が来たら、読んでみた結果は使わない（印がまた正しくなった） */
+function watchFlag(): void {
+  if (typeof window === "undefined" || watched.has(window)) return;
+  watched.add(window);
+  window.addEventListener("online", () => setFlagWrong(false));
+  window.addEventListener("offline", () => setFlagWrong(false));
+}
+
 /** オフライン（端末がつながっていないと分かっている）か */
-export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false && !flagWrong;
+
+let probing: Promise<boolean> | null = null;
+/** このサイトのファイルを 1 回読んでみる（同時に呼んでも 1 回）。読めたのに印がオフラインなら、印が違うとみなす */
+function probe(): Promise<boolean> {
+  if (typeof fetch === "undefined" || typeof location === "undefined") return Promise.resolve(false);
+  watchFlag();
+  return (probing ??= (async () => {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), PROBE_TIMEOUT_MS);
+    let ok = false;
+    try {
+      // 返事が来れば（転送・失敗の状態でも）つながっている
+      await fetch(PROBE_URL, { cache: "no-store", redirect: "manual", signal: ac.signal });
+      ok = true;
+    } catch {
+      ok = false;
+    } finally {
+      clearTimeout(t);
+      probing = null;
+    }
+    setFlagWrong(ok && typeof navigator !== "undefined" && navigator.onLine === false);
+    return ok;
+  })());
+}
+/** 印がオフラインなら、本当に切れているか 1 回読んでみる（開いたときの「オフラインです」の一言。components/use-offline.ts） */
+export function checkOnline(): void {
+  if (isOffline()) void probe();
+}
+
+/** つながるのを待っているもの。いる間だけ、間をあけて読んでみる */
+const waiters = new Set<() => void>();
+let probeTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleProbe(ms: number): void {
+  if (probeTimer !== undefined || !waiters.size) return;
+  const t = setTimeout(() => {
+    void probe().then((ok) => {
+      if (probeTimer !== t) return;
+      probeTimer = undefined;
+      if (!ok || isOffline()) scheduleProbe(PROBE_EVERY_MS);
+    });
+  }, ms);
+  probeTimer = t;
+}
 
 /** つながるまで待つ（止める合図が来たら、その理由で失敗） */
 function waitOnline(signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!isOffline() || typeof window === "undefined") return resolve();
+    watchFlag();
     const done = () => {
+      waiters.delete(on);
+      // 誰も待たなくなったら、もう読んでみない
+      if (!waiters.size) {
+        clearTimeout(probeTimer);
+        probeTimer = undefined;
+      }
       window.removeEventListener("online", on);
+      window.removeEventListener(ONLINE_FLAG_EVENT, onFlag);
       signal?.removeEventListener("abort", stop);
     };
     const on = () => {
       done();
       resolve();
     };
+    const onFlag = () => {
+      if (!isOffline()) on();
+    };
     const stop = () => {
       done();
       reject(signal!.reason);
     };
     window.addEventListener("online", on);
+    window.addEventListener(ONLINE_FLAG_EVENT, onFlag);
     signal?.addEventListener("abort", stop, { once: true });
+    // 誰も待っていなかった：最初に読んでみるのは 5 秒後から数え直す
+    if (!waiters.size) {
+      clearTimeout(probeTimer);
+      probeTimer = undefined;
+    }
+    waiters.add(on);
+    scheduleProbe(PROBE_FIRST_MS);
   });
 }
 
@@ -210,6 +301,8 @@ async function once(url: string, o: NetOptions, timeoutMs: number): Promise<Resp
     release();
     if (signal?.aborted) throw signal.reason ?? e;
     if (e instanceof NetError) throw e;
+    // 印がオフラインのまま、読んでみて読めたので使っていた：通信の失敗なら、本当に切れたのかもしれない（また待って読んでみる）
+    if (typeof navigator !== "undefined" && navigator.onLine === false) setFlagWrong(false);
     throw new NetError(isOffline() ? "offline" : "noanswer", source);
   }
   // 同じサイトの転送は、保護されたプレビューのログイン画面への転送（ページを読み込み直すとログインできる）
@@ -260,7 +353,8 @@ async function request<T>(url: string, o: NetOptions, read?: (res: Response) => 
   for (;;) {
     signal?.throwIfAborted();
     if (isOffline()) {
-      if (offline === "fail") throw new NetError("offline", source);
+      // 人が待っている所：失敗にする前に、本当に切れているか 1 回だけ読んでみる（印が違うだけなら、そのまま読む）
+      if (offline === "fail" && !(await probe())) throw new NetError("offline", source);
       await waitOnline(signal);
     }
     let err: NetError;
