@@ -325,7 +325,8 @@ html[data-early-search] .early-idle {
     inset: 0;
     display: grid;
     place-items: center;
-    color: #8a7a62;
+    /* PC の画面の薄い字（desk.css の .desk の --muted）と同じ色。地（--background #fbfaf8）に 6.7:1（前の #8a7a62 は 4:1。確かめ 8 の L4） */
+    color: #625849;
     font-size: 13px;
     pointer-events: none;
   }
