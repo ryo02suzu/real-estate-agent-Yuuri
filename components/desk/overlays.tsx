@@ -8,7 +8,7 @@ import { compareTable, type CompareItem } from "@/lib/app/compare";
 import { googleFailText, TOD_LABEL, TODS, type DeskPrefs, type GoogleFail } from "@/lib/app/desk";
 import { OPENING } from "@/lib/app/opening";
 import { groupByProperty, markOf, matches, sections, stamp } from "@/lib/app/history-view";
-import { placeParts, placeTitle } from "@/lib/app/scene";
+import { placeLine, placeParts, placeTitle } from "@/lib/app/scene";
 import { favoriteKey, type FavoriteItem } from "@/lib/favorites";
 import { historyKey, type HistoryItem } from "@/lib/history";
 import { MUNICIPALITIES, type Municipality } from "@/lib/roadmap";
@@ -197,7 +197,8 @@ export function HistoryOverlay({ items, onOpen, onRemove, onClear, onClose }: { 
                       </span>
                       <span className="meta">
                         <span>{stamp(h.at, now, byCity)}</span>
-                        {h.ll && <span>地図で選んだ地点</span>}
+                        {/* 調べた住所・地番（お気に入りと同じ。同じ町の物件を見分ける。PC-05） */}
+                        <span>{h.ll ? "地図で選んだ地点" : <Marked text={h.address} q={q} />}</span>
                         {g.members.length > 1 && <span>{g.members.length}回調べた</span>}
                         {h.coverage && <CoverageBadge coverage={h.coverage} />}
                       </span>
@@ -260,12 +261,13 @@ export function CompareOverlay({ items, current, onAddCurrent, onOpen, onRemove,
                 {items.map((c) => (
                   <th key={c.key} scope="col">
                     <span className="num block text-[20px] font-medium">{c.title}</span>
-                    <span className="block text-[12.5px] font-normal text-[var(--muted)]">{c.place}</span>
+                    {/* 市区町村・町名に番地か地番を添える（同じ町の物件を見分ける。前は町名まで。PC-05） */}
+                    <span className="block text-[12.5px] font-normal text-[var(--muted)]">{placeLine(c.item)}</span>
                     <span className="mt-1.5 flex gap-1.5">
-                      <button type="button" className="btn small" onClick={() => onOpen(c)} aria-label={`${c.title} を開く`}>
+                      <button type="button" className="btn small" onClick={() => onOpen(c)} aria-label={`${placeLine(c.item)} を開く`}>
                         開く
                       </button>
-                      <button type="button" className="btn ghost small" onClick={() => onRemove(c)} aria-label={`${c.title} を比較から外す`}>
+                      <button type="button" className="btn ghost small" onClick={() => onRemove(c)} aria-label={`${placeLine(c.item)} を比較から外す`}>
                         外す
                       </button>
                     </span>

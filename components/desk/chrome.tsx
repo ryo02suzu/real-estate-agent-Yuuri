@@ -310,8 +310,8 @@ function Tab({ label, icon, onClick, current, badge, disabled }: { label: string
   );
 }
 
-/** 物件の札（地番か町名）。いまの物件は押すとカルテのいちばん上へ・物件の場所へ、最近調べた物件は押すと開く */
-export type RailProp = { key: string; title: string; sub: string; current: boolean; onClick: () => void };
+/** 物件の札（地番・番地か町名）。いまの物件は押すとカルテのいちばん上へ・物件の場所へ、最近調べた物件は押すと開く。full は名前の全部（読み上げと、指を置いたときの字） */
+export type RailProp = { key: string; title: string; sub: string; full?: string; current: boolean; onClick: () => void };
 
 export function Rail({ open, onOpen, favorites, compare, docsReady, props }: { open: string | null; onOpen: (k: RailKey) => void; favorites: number; compare: number; docsReady: boolean; props: RailProp[] }) {
   const s = { size: 19, strokeWidth: 1.9 };
@@ -320,7 +320,7 @@ export function Rail({ open, onOpen, favorites, compare, docsReady, props }: { o
       <Tab label="検索（ホーム）" icon={<Search {...s} />} onClick={() => onOpen("home")} />
       {props.length > 0 && <div className="sep" aria-hidden />}
       {props.map((p) => (
-        <button key={p.key} type="button" className="prop" onClick={p.onClick} aria-current={p.current ? "true" : undefined} aria-label={`${p.current ? "いまの物件" : "最近調べた物件"}：${p.title} ${p.sub}`} title={`${p.title} ${p.sub}`}>
+        <button key={p.key} type="button" className="prop" onClick={p.onClick} aria-current={p.current ? "true" : undefined} aria-label={`${p.current ? "いまの物件" : "最近調べた物件"}：${p.full ?? `${p.title} ${p.sub}`}`} title={p.full ?? `${p.title} ${p.sub}`}>
           <b>{p.title}</b>
           <span>{p.sub}</span>
         </button>

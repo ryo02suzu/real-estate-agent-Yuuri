@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HistoryItem } from "../history";
-import { monthDay, placeholderScenes, placeLine, placeParts, placeTitle, SCENES, stamp } from "./scene";
+import { monthDay, placeholderScenes, placeLine, placeNumber, placeParts, placeTitle, SCENES, stamp } from "./scene";
 
 const item = (address: string, city?: string, ll?: [number, number]): HistoryItem => ({ address, city, at: 0, ...(ll ? { ll } : {}) });
 
@@ -25,6 +25,19 @@ describe("最近の検索のカード", () => {
     expect(placeLine(item("地番 千葉県松戸市古ケ崎四丁目3556番1", "松戸市"))).toBe("松戸市古ケ崎四丁目 3556番1");
     expect(placeLine(item("宮城県仙台市泉区館四丁目", "仙台市泉区", [38.32, 140.84]))).toBe("仙台市泉区館四丁目");
     expect(placeLine(item("大阪府大阪市北区梅田3-1-1"))).toBe("大阪市北区梅田3-1-1");
+  });
+
+  it("番地か地番だけ（同じ町の物件を見分ける札。PC-05）", () => {
+    expect(placeNumber(item("渋谷区神南1-19-11", "渋谷区"))).toBe("1-19-11");
+    expect(placeNumber(item("神南1-6-8", "渋谷区"))).toBe("1-6-8");
+    expect(placeNumber(item("東京都渋谷区神南一丁目19番11号", "渋谷区"))).toBe("19番11号");
+    expect(placeNumber(item("地番 千葉県松戸市古ケ崎四丁目3556番1", "松戸市"))).toBe("3556番1");
+    expect(placeNumber(item("地番 渋谷区神南1丁目34-1", "渋谷区"))).toBe("34-1");
+    expect(placeNumber(item("大阪府大阪市北区梅田3-1-1"))).toBe("3-1-1");
+    // 地図で選んだ地点・番地の無い住所は無し
+    expect(placeNumber(item("宮城県仙台市泉区館四丁目", "仙台市泉区", [38.32, 140.84]))).toBeUndefined();
+    expect(placeNumber(item("渋谷区神南一丁目", "渋谷区"))).toBeUndefined();
+    expect(placeNumber(item("渋谷区", "渋谷区"))).toBeUndefined();
   });
 
   it("カードの2行：市区町村を小さく上に、町名を大きく。市区町村が分からないときは空", () => {

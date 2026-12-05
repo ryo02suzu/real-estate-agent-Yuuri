@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addCompare, compareTable, COMPARE_MAX, loadCompare, removeCompare, type CompareItem } from "./compare";
+import { COVERAGE } from "@/components/coverage";
+import { addCompare, compareTable, COMPARE_MAX, COVERAGE_TEXT, loadCompare, PARCEL_EMPTY, removeCompare, type CompareItem } from "./compare";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -71,5 +72,23 @@ describe("並べて比較", () => {
     const hazard = rows.find((r) => r.label === "ハザード（国のデータ）")!;
     expect(hazard.cells).toEqual(["区域外・内水はデータなし", "—", "—", "—"]);
     expect(rows.some((r) => r.label === "ハザード（目安）")).toBe(false);
+  });
+
+  it("道路種別の図の公開の行（履歴の札と同じ言い方。分からなければ「—」。PC-20）", () => {
+    const rows = compareTable([item("A", { item: { address: "A", at: 1, coverage: "full" } }), item("B", { item: { address: "B", at: 1, coverage: "none" } }), item("C")]);
+    expect(rows.find((r) => r.label === "道路種別の図")!.cells).toEqual(["ネットで全部", "ネット非公開", "—"]);
+    for (const k of Object.keys(COVERAGE) as (keyof typeof COVERAGE)[]) expect(COVERAGE_TEXT[k]).toBe(COVERAGE[k].short.replace(/^種別：/, ""));
+  });
+
+  it("筆の行（面積・坪・隣地・辺の数・接する所）がどの物件でも分からなければ 1 行にまとめる（PC-20）", () => {
+    const rows = compareTable([item("A", { zoning: "商業 80/500" }), item("B")]);
+    expect(rows[0]).toEqual({ label: PARCEL_EMPTY.label, cells: [PARCEL_EMPTY.cell, PARCEL_EMPTY.cell] });
+    for (const l of ["面積", "坪", "隣地", "辺の数", "道路の筆と接する所"]) expect(rows.some((r) => r.label === l)).toBe(false);
+    expect(rows.find((r) => r.label === "用途地域")!.cells).toEqual(["商業 80/500", "—"]);
+    // どれか 1 つでも分かれば、行は分けたまま
+    const mixed = compareTable([item("A", { neighbors: 0 }), item("B")]);
+    expect(mixed.some((r) => r.label === PARCEL_EMPTY.label)).toBe(false);
+    expect(mixed.find((r) => r.label === "隣地")!.cells).toEqual(["0筆", "—"]);
+    expect(compareTable([])).toHaveLength(mixed.length);
   });
 });

@@ -87,9 +87,20 @@ export function placeTitle(h: HistoryItem): { title: string; full: string; chiba
 export function placeLine(h: HistoryItem): string {
   const { city, town, full } = placeParts(h);
   if (!city || !town) return full;
-  const tail = full.startsWith(city) ? full.slice(city.length).trim() : full;
-  const num = h.ll ? "" : tail.startsWith(town) ? tail.slice(town.length).trim() : "";
+  const num = placeNumber(h);
   return num ? `${city}${town} ${num}` : `${city}${town}`;
+}
+
+/**
+ * 町名のあとの番地か地番（「1-19-11」「19番11号」「3556番1」）。地図で選んだ地点・番地の無い住所は undefined。
+ * PC の左の列の札で、同じ町の物件を見分ける（前は町名と市区町村だけで、同じ丁目の物件が同じ札になった。PC-05）
+ */
+export function placeNumber(h: HistoryItem): string | undefined {
+  if (h.ll) return undefined;
+  const { city, town, full } = placeParts(h);
+  if (!town) return undefined;
+  const tail = city && full.startsWith(city) ? full.slice(city.length).trim() : full;
+  return (tail.startsWith(town) ? tail.slice(town.length).trim() : "") || undefined;
 }
 
 /** 「2026/04/26 14:32」 */

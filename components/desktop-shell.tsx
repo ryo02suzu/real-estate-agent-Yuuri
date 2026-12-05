@@ -13,7 +13,7 @@ import type { AirIntro } from "@/lib/app/desk-air";
 import { OPENING_PREF_KEY, OPENING_READY, OPENING_SESSION_KEY, shouldPlayOpening } from "@/lib/app/opening";
 import { readUrlState } from "@/lib/app/url";
 import { loadPrefs, samePlaces, savePrefs, todOfSun, ZOOM_DIST, type DeskPrefs, type DeskTod, type GoogleFail } from "@/lib/app/desk";
-import { placeParts } from "@/lib/app/scene";
+import { placeLine, placeNumber, placeParts } from "@/lib/app/scene";
 import { BASE, solar } from "@/lib/app/sun";
 import { favoriteKey, toggleFavoriteChecked, type FavoriteItem } from "@/lib/favorites";
 import { historyKey, type HistoryItem } from "@/lib/history";
@@ -417,6 +417,7 @@ export function DesktopShell({
   const motionOn = motion && !reduced;
   const showInfo = ok ? info : null;
   const propKey = ok && shown ? `${shown.query}|${ok.lat},${ok.lng}` : "";
+  const curNumber = favItem ? placeNumber(favItem) : undefined;
 
   const deskStyle = {
     "--desk-left": `${frame.left}px`,
@@ -491,8 +492,10 @@ export function DesktopShell({
               ? [
                   {
                     key: propKey,
-                    title: showInfo.lot ?? showInfo.town,
-                    sub: showInfo.lot ? showInfo.town : ok.municipality.name,
+                    // 地番が無ければ番地（「1-19-11」）を大きく、町名を下に（前は町名と市区町村で、同じ丁目の物件が同じ札になった。PC-05）
+                    title: showInfo.lot ?? curNumber ?? showInfo.town,
+                    sub: showInfo.lot || curNumber ? showInfo.town : ok.municipality.name,
+                    full: favItem ? placeLine(favItem) : undefined,
                     current: true,
                     onClick: () => {
                       setOverlay(null);
@@ -510,11 +513,15 @@ export function DesktopShell({
               .slice(0, showInfo ? 2 : 3)
               .map((h) => {
                 const t = placeLabel(h);
+                const town = placeParts(h).town;
+                // 地番・番地を大きく（同じ町の物件を見分ける。PC-05）。地図で選んだ地点・番地の無い住所は町名
+                const title = placeNumber(h) ?? t.big;
                 return {
                   key: historyKey(h),
-                  title: t.big,
-                  // 札は狭いので、地番の下は町名だけ（いまの物件の札と同じ）
-                  sub: (t.big !== placeParts(h).town && placeParts(h).town) || t.place,
+                  title,
+                  // 札は狭いので、地番・番地の下は町名だけ（いまの物件の札と同じ）
+                  sub: (title !== town && town) || t.place,
+                  full: placeLine(h),
                   current: false,
                   onClick: () => {
                     setOverlay(null);

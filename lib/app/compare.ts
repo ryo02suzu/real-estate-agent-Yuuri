@@ -1,5 +1,5 @@
 // PC の「並べて比較」：調べた物件の要点を、端末の中だけに残して横に並べる（顧客物件の住所なので、サーバーには送らない）。
-// 比べる値は、物件の画面が読んだデータから作った「その時点の写し」（面積・坪・隣地・辺の数・道路の筆と接する長さ・用途地域・駅・
+// 比べる値は、物件の画面が読んだデータから作った「その時点の写し」（面積・坪・隣地・辺の数・道路の筆と接する長さ・道路種別の図の公開・用途地域・駅・
 // 地価の地点・ハザード（国のデータの 1 行の事実）・調査の進み具合）。良し悪しは決めない（色で「良い値」を示さない。数は地図データからの目安）
 import { historyKey, type HistoryItem } from "../history";
 import { tsuboNum } from "./area";
@@ -103,13 +103,37 @@ export function tsuboCell(c: CompareItem): string | undefined {
 /** 前の版が保存したハザードの字（「低い（目安）」など。安全かどうかの評価に読めるので出さない） */
 const OLD_HAZARD = /^(低い|注意|やや高い|高い|確認できず|出せず)（目安）$/;
 
-/** 比較の表の行（左の見出しと、物件ごとの字。分からない所は「—」） */
-export const COMPARE_ROWS: { label: string; note?: string; cell: (c: CompareItem) => string | undefined }[] = [
+/**
+ * 道路種別の図がネットで公開されているか（履歴の札と同じ言い方。components/coverage.tsx の short から「種別：」を外した字。
+ * 同じであることはテストで見る）。ここは端末の中の写しを並べるだけで、良し悪しは決めない
+ */
+export const COVERAGE_TEXT: Record<NonNullable<HistoryItem["coverage"]>, string> = {
+  full: "ネットで全部",
+  partial: "ネットで一部",
+  none: "ネット非公開",
+  outside: "都市計画区域外",
+  unknown: "公開は調査中",
+};
+
+type Row = { label: string; note?: string; cell: (c: CompareItem) => string | undefined };
+
+/** 筆の形から出す行（住所で調べて物件の筆が分からないと、全部「—」になる） */
+const PARCEL_ROWS: Row[] = [
   { label: "面積", note: "地図データの筆の形から", cell: areaCell },
   { label: "坪", cell: tsuboCell },
   { label: "隣地", cell: (c) => (c.neighbors !== undefined ? `${c.neighbors}筆` : undefined) },
   { label: "辺の数", note: "形の目安", cell: (c) => (c.corners ? `${c.corners}` : undefined) },
   { label: "道路の筆と接する所", note: "地図データの目安", cell: (c) => c.road },
+];
+
+/** 筆の行が、並べた物件のどれでも分からないときに、まとめて出す 1 行（PC-20。前は「—」だけの行が 5 行並んだ） */
+export const PARCEL_EMPTY = { label: "面積・隣地・形", cell: "—（物件の筆が分かると出ます）" } as const;
+
+/** 比較の表の行（左の見出しと、物件ごとの字。分からない所は「—」） */
+export const COMPARE_ROWS: Row[] = [
+  ...PARCEL_ROWS,
+  // 道路種別の図の公開（前は比較に道路の行が無かった。PC-20）
+  { label: "道路種別の図", note: "ネットの公開", cell: (c) => (c.item.coverage ? COVERAGE_TEXT[c.item.coverage] : undefined) },
   { label: "用途地域", cell: (c) => c.zoning },
   { label: "最寄り駅", cell: (c) => c.station },
   { label: "近くの地価", cell: (c) => c.price },
@@ -120,5 +144,9 @@ export const COMPARE_ROWS: { label: string; note?: string; cell: (c: CompareItem
 
 /** 表の中身（行ごとに、物件の数だけの字） */
 export function compareTable(items: readonly CompareItem[]): { label: string; note?: string; cells: string[] }[] {
-  return COMPARE_ROWS.map((r) => ({ label: r.label, note: r.note, cells: items.map((c) => r.cell(c) ?? "—") }));
+  const rows = COMPARE_ROWS.map((r) => ({ label: r.label, note: r.note, cells: items.map((c) => r.cell(c) ?? "—") }));
+  // 筆の行がどの物件でも分からなければ、1 行にまとめる（どれか 1 つでも分かれば、行は分けたまま）
+  const parcelEmpty = items.length > 0 && PARCEL_ROWS.every((r) => items.every((c) => r.cell(c) === undefined));
+  if (!parcelEmpty) return rows;
+  return [{ label: PARCEL_EMPTY.label, cells: items.map(() => PARCEL_EMPTY.cell) }, ...rows.slice(PARCEL_ROWS.length)];
 }
