@@ -6,7 +6,7 @@
 // 真ん中に重ねて開く画面（お気に入り・履歴・書類・比較・使い方・対応エリア・設定・要注意点・取引事例）を置く。
 // 規約：Google の 3D を出している間は、地理院の地図（タイル）を同じ画面に出さない（地図と 3D は切り替えで、同時に見えない。案内図など
 // 地理院の地図のある画面を開くときは、Google の 3D を隠す）。住所はサーバーに送らない（データはブラウザから公的な API へ直接）
-import { Box, Compass, LocateFixed, Map as MapIcon, Maximize2, Minimize2, Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
+import { Box, Compass, LocateFixed, Map as MapIcon, MapPin, Maximize2, Minimize2, Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { addCompare, clearCompare, loadCompare, removeCompare, type CompareItem } from "@/lib/app/compare";
 import type { AirIntro } from "@/lib/app/desk-air";
@@ -42,6 +42,7 @@ import { displayAddress } from "./app/r-ui";
 import { announce, resultMessage } from "@/lib/app/announce";
 import { OFFLINE_NOTE, useOffline } from "./use-offline";
 import { composing } from "@/lib/app/ime";
+import { hasModal } from "./modal-focus";
 
 /** place：地図で選んだ場所を覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
 type PickedPlaceNote = { q: string; at: number; kind: "saved" | "recalled" };
@@ -368,16 +369,26 @@ export function DesktopShell({
       else setMapOverlay(layer, true);
     });
   }, []);
-  // 「場所を直す」を押したときの物件。次に地図で選んだ地点は、この物件の場所の直しとして渡す（別の物件を出したら終わり）
-  const fixFor = useRef<Shown | null>(null);
+  // 「場所を直す」を押したときの物件。次に地図で選んだ地点は、この物件の場所の直しとして渡す（別の物件を出したら終わり）。
+  // 直している間は、地図の左上に案内を出し続ける（前は 2.6 秒で消える一言だった。地図で選ぶ・別の物件・「やめる」・Esc で終わり。PC-19）
+  const [fixFor, setFixFor] = useState<Shown | null>(null);
+  const fixing = !!shown && fixFor === shown;
   const onFix = useCallback(() => {
-    fixFor.current = shown;
+    setFixFor(shown);
     setMode("map");
     setOverlay(null);
     // 選ぶ前にどの筆の上かが見えるよう、筆の線（「筆・地番」）を出しておく（数mずれると前の道路の筆に乗る。地図のボタンで外せる）
     requestAnimationFrame(() => setMapOverlay("parcels", true));
-    showToast("地図のピンを物件の場所へ動かすか、地図をクリックして「ここで調べる」を押してください");
-  }, [shown, setOverlay, showToast]);
+  }, [shown, setOverlay, setFixFor]);
+  useEffect(() => {
+    if (!fixing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || composing(e) || hasModal() || e.defaultPrevented) return;
+      setFixFor(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fixing]);
 
   const onRail = (k: RailKey) => {
     if (k === "home") {
@@ -444,7 +455,7 @@ export function DesktopShell({
             focusKey={focus + recenter}
             // 物件のピンを動かした・「場所を直す」を押してから選んだときだけ、場所の直し。ほかのクリックは、その地点を調べるだけ
             // （住所の地点が道路らしい筆の上でも、近くの別の建物を見ているだけのことがある。その建物に、いまの住所を付けない）
-            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || (!!shown && fixFor.current === shown) ? "fix" : undefined)}
+            onPick={(lat, lng, how) => onPickPoint(lat, lng, how === "drag" || fixing ? "fix" : undefined)}
             padding={{ left: frame.left + 8, top: frame.top + 8, right: frame.right + 8, bottom: frame.bottom + 8 }}
             toolsClassName="desk-map-tools"
             skin="desk"
@@ -619,6 +630,15 @@ export function DesktopShell({
           )}
 
           <Banner loading={loading} error={error ?? (offline ? OFFLINE_NOTE : null)} />
+          {fixing && mode === "map" && !loading && !error && !overlay && (
+            <p className="desk-banner is-fix" role="status">
+              <MapPin size={16} className="shrink-0 text-[var(--gold-3)]" aria-hidden />
+              <span>場所を直す：ピンを物件の建物の上へ動かすか、地図の上を押して「ここで調べる」を押してください</span>
+              <button type="button" className="btn small shrink-0" onClick={() => setFixFor(null)}>
+                やめる
+              </button>
+            </p>
+          )}
 
           {shown && !ok && !overlay && (
             // tabIndex：キーボードで調べて見つからなかった・選ぶとき、ここへフォーカスを移す

@@ -158,8 +158,14 @@ const OVERLAYS = {
 } as const;
 type Overlay = keyof typeof OVERLAYS;
 const OVERLAY_KEYS = Object.keys(OVERLAYS) as Overlay[];
-/** 何も出ていない理由：引きすぎ・読み込み中・データの無い地域・読み込みの失敗。partial は道路種別を一部しか読めなかったとき */
-type OverlayNote = "zoom" | "loading" | "none" | "error" | "partial";
+/**
+ * 何も出ていない理由：引きすぎ・読み込み中・データの無い地域・読み込みの失敗。partial は道路種別を一部しか読めなかったとき。
+ * slow：読み込み中のまま OVERLAY_SLOW_MS たった。stuck：OVERLAY_STUCK_MS たっても、その層のタイルが 1 枚も届かない（地図の部品が
+ * 動かない・通信が止まっている。前は「読み込んでいます…」のまま終わらなかった。PC-21）
+ */
+type OverlayNote = "zoom" | "loading" | "none" | "error" | "partial" | "slow" | "stuck";
+const OVERLAY_SLOW_MS = 8000;
+const OVERLAY_STUCK_MS = 30000;
 
 /** 幅の狭い地図（縦長のスマホ）。物件を選ぶ前は、日本の全体の範囲に合わせず、本州の真ん中をいちばん引いた縮尺で見せる */
 const narrowView = (el: HTMLElement) => el.clientWidth < 640;
@@ -350,6 +356,34 @@ export default function LiveMap({
     Object.fromEntries(OVERLAY_KEYS.filter((k) => initial?.[k]).map((k) => [k, "loading" as const])),
   );
   const setNote = (k: Overlay, v?: OverlayNote) => setNotes((s) => (s[k] === v ? s : { ...s, [k]: v }));
+  // 層のタイルが最後に届いた時刻（読み込みが止まったままかを見る。PC-21）
+  const lastTile = useRef<Partial<Record<Overlay, number>>>({});
+  // 読み込み中の層ごとの時計：8 秒で「通信が遅いようです」、30 秒たってもタイルが 1 枚も届かなければ「読み込めませんでした」。
+  // 地図が落ち着けば（idle）、いつもの理由に出し直す。道路種別は市のデータを別に読む（そちらの失敗は読み込みの関数が知らせる）ので 30 秒の方は見ない
+  const waits = useRef<Partial<Record<Overlay, number[]>>>({});
+  useEffect(() => {
+    for (const k of OVERLAY_KEYS) {
+      const waiting = !!on[k] && (notes[k] === "loading" || notes[k] === "slow");
+      const w = waits.current[k];
+      if (waiting && !w) {
+        const start = Date.now();
+        waits.current[k] = [
+          window.setTimeout(() => setNotes((s) => (s[k] === "loading" ? { ...s, [k]: "slow" } : s)), OVERLAY_SLOW_MS),
+          window.setTimeout(() => {
+            if (k === "roads" || (lastTile.current[k] ?? 0) >= start) return;
+            setNotes((s) => (s[k] === "loading" || s[k] === "slow" ? { ...s, [k]: "stuck" } : s));
+          }, OVERLAY_STUCK_MS),
+        ];
+      } else if (!waiting && w) {
+        w.forEach(clearTimeout);
+        delete waits.current[k];
+      }
+    }
+  });
+  useEffect(() => {
+    const all = waits.current;
+    return () => Object.values(all).forEach((w) => w?.forEach(clearTimeout));
+  }, []);
   // 凡例（見ている辺りの用途地域・道路種別の色）
   const [legend, setLegend] = useState<{ zoning?: LegendItem[]; roads?: LegendItem[] }>({});
   const setLegendOf = (k: "zoning" | "roads", items?: LegendItem[]) =>
@@ -523,7 +557,10 @@ export default function LiveMap({
     });
     map.on("sourcedata", (e) => {
       const k = e.tile ? overlayOf(e.sourceId) : undefined;
-      if (k) failed.current[k] = false;
+      if (k) {
+        failed.current[k] = false;
+        lastTile.current[k] = Date.now();
+      }
     });
     map.on("idle", () => {
       // パネルに隠れていない範囲だけを見る
@@ -581,8 +618,15 @@ export default function LiveMap({
       map.on("idle", report);
       map.once("load", report);
     } else {
-      // クリックした地点に「ここで調べる」を出す（誤って選ばないよう、すぐには調べない）
-      const popup = new Popup({ closeButton: true, closeOnClick: true, offset: 8, className: "michilu-popup" });
+      // クリックした地点に「ここで調べる」を出す（誤って選ばないよう、すぐには調べない）。
+      // 開いているときにほかの所を押すと、札をそこへ動かす（前は 1 回目で閉じるだけで、もう 1 回押す必要があった。PC-19）。
+      // 閉じるのは ×・Esc（地図か札にフォーカスがあるとき）
+      const popup = new Popup({ closeButton: true, closeOnClick: false, offset: 8, className: "michilu-popup" });
+      map.getContainer().addEventListener("keydown", (ev) => {
+        if (ev.key !== "Escape" || ev.isComposing || !popup.isOpen()) return;
+        popup.remove();
+        ev.stopPropagation();
+      });
       map.on("click", (e) => {
         if (!cb.current.onPick) return;
         const box = document.createElement("div");
@@ -1058,11 +1102,15 @@ export default function LiveMap({
         ? ["地図を拡大すると表示されます"]
         : note === "loading"
           ? ["読み込んでいます…"]
-          : note === "error"
-            ? ["読み込めませんでした"]
-            : note === "partial"
-              ? ["道路が多いので一部だけ表示しています", "地図を拡大すると全部表示されます"]
-              : o.none;
+          : note === "slow"
+            ? ["読み込んでいます…（通信が遅いようです）"]
+            : note === "error"
+              ? ["読み込めませんでした"]
+              : note === "stuck"
+                ? ["読み込めませんでした", "通信を確かめて、外してからもう一度押してください"]
+                : note === "partial"
+                  ? ["道路が多いので一部だけ表示しています", "地図を拡大すると全部表示されます"]
+                  : o.none;
     return (
       <p key={k} className={`flex ${compact ? "" : "max-w-[248px]"} items-start gap-1.5 rounded-xl bg-white/95 px-3 py-1.5 text-[11px] leading-[1.5] text-ink shadow-soft`}>
         <InfoIcon className="mt-px h-3.5 w-3.5 shrink-0 text-brand" />

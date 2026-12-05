@@ -1107,6 +1107,18 @@
   background: var(--panel-strong);
   border: 1px solid var(--line);
 }
+/* 場所を直している間の案内（地図で選ぶ・別の物件・「やめる」・Esc まで出し続ける。PC-19） */
+.desk-banner.is-fix {
+  /* 「地図・3D」の帯の下の左に（真ん中の上だと、帯のボタンと右の地図の道具に重なる） */
+  left: 0;
+  top: 40px;
+  transform: none;
+  max-width: min(460px, 100% - 150px);
+  align-items: center;
+  background: var(--panel-strong);
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  line-height: 1.5;
+}
 
 /* ---- 重ねて開く画面（下の地図・3D が字に透けないよう、板は濃いめ） */
 .desk .desk-ov.glass {
