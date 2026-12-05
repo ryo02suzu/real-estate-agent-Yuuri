@@ -188,7 +188,8 @@ export const FUKUOKA_CITIES: Municipality[] = [
     pref,
     name: "北九州市",
     codes: ["40101", "40103", "40105", "40106", "40107", "40108", "40109"],
-    coverage: "full",
+    // 1号・2号道路は地図に「原則マーキングされません」（市の『建築基準法の道路』確認フローの PDF）ので「一部」（奈良県の市町村と同じ扱い。確かめ直し 7）
+    coverage: "partial",
     maps: [
       {
         kind: "road_type",

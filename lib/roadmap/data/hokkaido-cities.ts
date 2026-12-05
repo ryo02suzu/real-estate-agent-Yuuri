@@ -82,7 +82,8 @@ export const HOKKAIDO_CITIES: Municipality[] = [
     pref,
     name: "旭川市",
     codes: ["01204"],
-    coverage: "full",
+    // 「国道及び道道については表示していません」（市「旭川市建築行政地図情報システム」）。1項1号の一部が地図に出ないので「一部」（確かめ直し 7）
+    coverage: "partial",
     maps: [
       {
         kind: "road_type",

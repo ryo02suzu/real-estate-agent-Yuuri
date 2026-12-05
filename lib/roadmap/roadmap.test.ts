@@ -1803,9 +1803,10 @@ describe("新座市・所沢市", () => {
 });
 
 describe("行田市", () => {
-  it("建築基準法道路マップ（全種別）と道路台帳マップを物件の位置で開き、道路種別は窓口のみと示す", () => {
+  it("建築基準法道路マップと道路台帳マップを物件の位置で開き、道路種別は窓口のみと示す", () => {
     const m = findMunicipality("11206")!;
-    expect(m.coverage).toBe("full");
+    // 着色のない道（道路法の道路。4m以上なら1項1号）は色が無いので「一部」（確かめ直し 7）
+    expect(m.coverage).toBe("partial");
     const [road, daicho] = buildLinks(m, 36.138775, 139.455521);
     expect(road.url).toBe(
       "https://experience.arcgis.com/experience/6c4876ec5f2f415c81f100bdc02a5b2f/#widget_124=center:139.455521%2C36.138775%2C4326,scale:2500",

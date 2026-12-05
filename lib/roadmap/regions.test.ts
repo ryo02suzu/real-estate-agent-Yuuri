@@ -950,7 +950,8 @@ describe("鹿児島県の、市が扱う市（登録した市）", () => {
   it("鹿児島市：市の地図（かごしまiマップ）の「市道網図・建築基準法道路」。市道は路線名で出るので、市の表で種別を読む", () => {
     const m = KAGOSHIMA_CITIES.find((x) => x.name === "鹿児島市")!;
     expect(m.codes).toEqual(["46201"]);
-    expect(m.coverage).toBe("full");
+    // 国道・県道は地図に出ない（市の資料）ので「一部」（確かめ直し 7）
+    expect(m.coverage).toBe("partial");
     expect(m.maps[0].kind).toBe("road_type");
     // 市の資料「建築基準法第42条に基づく道路種別の確認について」に載っているリンク（PositionSelect?mid=9）と同じ地図を、
     // ほかの wagmap の地図と同じ形で物件の位置を指定して開く（利用条件の同意の先は開かない。開く位置は確かめていない）
@@ -1015,7 +1016,8 @@ describe("鹿児島県の、市が扱う市（登録した市）", () => {
 
   it("霧島市：市の地図情報システムの指定道路図（1項1号・2号・3号・5号・2項・法外道路）。問い合わせは原則メール・FAX・電子申請", () => {
     const m = KAGOSHIMA_CITIES.find((x) => x.name === "霧島市")!;
-    expect(m.coverage).toBe("full");
+    // 市のページの表示している種別に4号が無いので「一部」（確かめ直し 7）
+    expect(m.coverage).toBe("partial");
     expect(m.maps[0].kind).toBe("road_type");
     expect(m.maps[0].build).toBeNull();
     // 市のページのリンク（http）と同じ地図の、https の入口
@@ -1429,7 +1431,8 @@ describe("福岡県の、市が扱う市（登録した市）", () => {
   it("北九州市：市の「建築基準法道路種別地図」が物件の位置で開く。判定のくわしいことは電話では答えない", () => {
     const m = FUKUOKA_CITIES.find((x) => x.name === "北九州市")!;
     expect(m.codes).toEqual(["40101", "40103", "40105", "40106", "40107", "40108", "40109"]);
-    expect(m.coverage).toBe("full");
+    // 1号・2号道路は地図に原則マーキングされない（市の確認フロー）ので「一部」（確かめ直し 7）
+    expect(m.coverage).toBe("partial");
     expect(m.maps[0].kind).toBe("road_type");
     // ArcGIS Experience の地図ウィジェット（widget_6）に、経度・緯度・縮尺を渡す（2026-11-15 に、その場所が中心に開くことを確かめた）
     expect(buildLinks(m, 33.8834, 130.8752)[0].url).toBe("https://experience.arcgis.com/experience/6e6a6058a22a4e998a5e5470fc429a8e/#widget_6=center:130.875200%2C33.883400%2C4326,scale:2500");
@@ -1635,7 +1638,8 @@ describe("北海道の、市が扱う市（登録した市）", () => {
   it("旭川市：市ホームページの「旭川市建築行政地図情報システム」（指定道路図）。ユーザー登録と同意は使う人が自分でする", () => {
     const m = HOKKAIDO_CITIES.find((x) => x.name === "旭川市")!;
     expect(m.codes).toEqual(["01204"]);
-    expect(m.coverage).toBe("full");
+    // 国道・道道は地図に出ない（市のページ）ので「一部」（確かめ直し 7）
+    expect(m.coverage).toBe("partial");
     expect(m.maps[0].kind).toBe("road_type");
     expect(m.maps[0].build).toBeNull();
     // 規約と条件のページ（「規約と条件に同意して利用する」の手前）

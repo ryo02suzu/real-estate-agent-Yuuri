@@ -164,7 +164,8 @@ export const KAGOSHIMA_CITIES: Municipality[] = [
     pref,
     name: "鹿児島市",
     codes: ["46201"],
-    coverage: "full",
+    // 「国道や県道はｉマップに表示されていません」（市の資料「建築基準法第42条に基づく道路種別の確認について」）。1項1号の一部が地図に出ないので「一部」（確かめ直し 7）
+    coverage: "partial",
     maps: [
       {
         kind: "road_type",
@@ -228,7 +229,8 @@ export const KAGOSHIMA_CITIES: Municipality[] = [
     pref,
     name: "霧島市",
     codes: ["46218"],
-    coverage: "full",
+    // 市のページの「表示している道路種別」は1項1号・2号・3号・5号・2項・法外道路で、4号が無い（4号が無いとも書いていない）ので「一部」（名古屋市・掛川市と同じ扱い。確かめ直し 7）
+    coverage: "partial",
     maps: [
       {
         kind: "road_type",
