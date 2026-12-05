@@ -84,6 +84,22 @@ describe("書き出しと読み込み", () => {
     expect(exportPlaces()[0].lat).toBe(35.6625);
   });
 
+  it("読み込む前の「地図で直した場所 N件」は、読み込める場所だけを数える（日本の外・ありえない時刻・住所の無いものは数えない）", () => {
+    const at = Date.UTC(2026, 10, 1);
+    const places = [
+      { q: "渋谷区神南1-19-11", lat: 35.6625, lng: 139.7, at },
+      { q: "日本の外", lat: 48.85, lng: 2.35, at },
+      { q: "先の時刻", lat: 35.6, lng: 139.7, at: Date.now() + 10 * 24 * 60 * 60 * 1000 },
+      { q: " ", lat: 35.6, lng: 139.7, at },
+    ];
+    const text = JSON.stringify({ app: "michilu", version: 2, exportedAt: "2026-12-01T00:00:00Z", history: [], favorites: [], records: [], places });
+    expect(bundleSummary(text)).toMatchObject({ ok: true, extras: ["地図で直した場所 1件"] });
+    expect(importBundle(text).added.other).toBe(1);
+    // 読み込める場所が 1 つも無ければ、「地図で直した場所」は出さない
+    const none = JSON.stringify({ app: "michilu", version: 2, exportedAt: "2026-12-01T00:00:00Z", history: [], favorites: [], records: [], places: places.slice(1) });
+    expect(bundleSummary(none)).toMatchObject({ ok: true, extras: [] });
+  });
+
   it("版 1 のファイル（前の書き出し）も、今までどおり読み込める", () => {
     const v1 = JSON.stringify({ app: "michilu", version: 1, exportedAt: "2026-10-25T00:00:00Z", history: [{ address: "東京都渋谷区神南一丁目19番11号", city: "渋谷区", at: 1000 }], favorites: [], records: [], checklist: {} });
     expect(bundleSummary(v1)).toMatchObject({ ok: true, history: 1, extras: [] });

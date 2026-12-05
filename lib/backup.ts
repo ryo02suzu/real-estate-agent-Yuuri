@@ -4,7 +4,7 @@
 // 読み込みは足すだけ（上書きしない。同じ物件・同じ確認事項は新しい方を残す。差出人はこの端末が空のときだけ）。
 // ファイルは端末の中で作り、共有シート・ダウンロードで保存する。サーバーには送らない
 import { exportLotOk, mergeLotOk } from "./app/lot-ok";
-import { exportPlaces, mergePlaces, type PickedPlace } from "./app/picked-places";
+import { exportPlaces, importablePlace, mergePlaces, type PickedPlace } from "./app/picked-places";
 import { exportChecklist, mergeChecklist } from "./checklist";
 import { loadFavorites, mergeFavorites, type FavoriteItem } from "./favorites";
 import { loadHistory, mergeHistory, type HistoryItem } from "./history";
@@ -86,10 +86,13 @@ export function bundleSummary(text: string): BundleSummary {
   const records = Array.isArray(b.records) ? b.records : [];
   // 最初の3件の住所（履歴と記録で同じ住所は1つに）
   const first = [...new Set([...history.map((h) => h?.address), ...records.map((r) => r?.label)].filter((s): s is string => typeof s === "string" && !!s))].slice(0, 3);
+  // 地図で直した場所は、読み込める分だけ数える（日本の外・ありえない時刻のものは読み込まないので。importablePlace）
+  const now = Date.now();
+  const places = Array.isArray(b.places) ? b.places.filter((p) => importablePlace(p, now)).length : 0;
   const extras = [
     b.sender && typeof b.sender === "object" ? "書類の差出人" : "",
     b.inquiry && typeof b.inquiry === "object" ? "照会の文面と宛先" : "",
-    Array.isArray(b.places) && b.places.length ? `地図で直した場所 ${b.places.length}件` : "",
+    places ? `地図で直した場所 ${places}件` : "",
     Array.isArray(b.lotOk) && b.lotOk.length ? `「この筆で進める」の筆 ${b.lotOk.length}件` : "",
   ].filter(Boolean);
   return { ok: true, exportedAt: typeof b.exportedAt === "string" ? b.exportedAt : "", history: history.length, favorites: favorites.length, records: records.length, first, extras };

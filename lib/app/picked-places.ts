@@ -86,8 +86,18 @@ export function plausiblePlace(lat: number, lng: number, at: number, now: number
 }
 
 /**
+ * 読み込むファイルの 1 件が、読み込める場所か（住所・地番と緯度・経度・時刻がそろい、plausiblePlace）。
+ * 読み込む前の「地図で直した場所 N件」（lib/backup.ts の bundleSummary）も同じ決まりで数え、読み込まない分を数えない
+ */
+export function importablePlace(p: unknown, now: number): p is PickedPlace {
+  const x = p as Partial<PickedPlace> | null;
+  if (!x || typeof x.q !== "string" || !placeKey(x.q) || !Number.isFinite(x.lat) || !Number.isFinite(x.lng) || !Number.isFinite(x.at)) return false;
+  return plausiblePlace(x.lat as number, x.lng as number, x.at as number, now);
+}
+
+/**
  * 読み込み：覚えていない住所・地番の場所を足す（同じ住所・地番は、新しく覚えた方を残す）。新しい順に並べ直し、上限まで。足した数を返す。
- * 日本の外・ありえない時刻の場所は読み込まない（plausiblePlace）
+ * 日本の外・ありえない時刻の場所は読み込まない（importablePlace）
  */
 export function mergePlaces(list: unknown, now: number = Date.now()): number {
   if (!Array.isArray(list)) return 0;
@@ -95,11 +105,10 @@ export function mergePlaces(list: unknown, now: number = Date.now()): number {
   const byKey = new Map(mine.map((p) => [placeKey(p.q), p]));
   let added = 0;
   for (const p of list as Partial<PickedPlace>[]) {
-    if (!p || typeof p.q !== "string" || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || !Number.isFinite(p.at)) continue;
-    if (!plausiblePlace(p.lat as number, p.lng as number, p.at as number, now)) continue;
+    if (!importablePlace(p, now)) continue;
     const k = placeKey(p.q);
     const have = byKey.get(k);
-    if (!k || (have && have.at >= (p.at as number))) continue;
+    if (have && have.at >= p.at) continue;
     byKey.set(k, { q: p.q.slice(0, 200), lat: p.lat as number, lng: p.lng as number, at: p.at as number, ...(typeof p.address === "string" && p.address ? { address: p.address.slice(0, 200) } : {}) });
     added++;
   }
