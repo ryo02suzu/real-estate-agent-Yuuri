@@ -270,7 +270,9 @@ describe("山梨県の道路図", () => {
     const links = buildLinks(m, 35.6642, 138.5683);
     expect(links.map((l) => l.kind)).toEqual(["public_road", "public_road"]);
     expect(links[0].url).toBe("https://kofu.geocloud.jp/mp/329?z=18&ll=35.664200,138.568300");
-    expect(resolveContact(m, "19201")).toMatchObject({ phone: "055-237-5824", noPhoneInquiry: true });
+    // 市のページは道路相談カードを持って窓口へと案内し、電話で答えないとは書いていない（確かめ直し 7。前は noPhoneInquiry）
+    expect(resolveContact(m, "19201")).toMatchObject({ phone: "055-237-5824" });
+    expect(resolveContact(m, "19201")?.noPhoneInquiry).toBeUndefined();
   });
 
   it("笛吹市は県の地図のあとに市道の路線網図を足す", () => {
