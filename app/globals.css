@@ -2864,7 +2864,8 @@ html[data-menu="open"] :is(.home-sunflare, .fav-halo, .fav-glint, .fav-star, .fa
 }
 .pv-nb.pv-pick .pv-chip::before {
   content: "✓";
-  font-weight: 800;
+  /* 700：Noto Sans JP は太さを変えられる 1 つのファイルで、800 だと前（700 で描いていた）より太くなる（app/layout.tsx） */
+  font-weight: 700;
   margin-right: -2px;
 }
 .pv-big .pv-chip {

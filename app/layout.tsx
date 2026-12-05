@@ -11,7 +11,11 @@ import { EARLY_SEARCH_SCRIPT } from "@/components/app/early-search";
 import { SKY_HEAD_SCRIPT } from "@/lib/app/sky-vars";
 
 // 本文は Noto Sans JP を同梱し、どの端末でも同じ見た目にする。ロゴ文字（MICHILU）は Jost
-const notoSansJP = Noto_Sans_JP({ weight: ["400", "500", "600", "700"], subsets: ["latin"], display: "swap", variable: "--font-noto-sans-jp" });
+// 太さは指定しない（太さを変えられる 1 つのファイルとして読む）。Google は太さを 4 つ頼んでも同じファイルを返すのに、
+// 前は同じファイルを指す @font-face を太さごとに 4 回ずつ（496 個・約 378KB）書いていて、最初に描く前に読む CSS が重かった
+// （PERF-04）。ファイル・字の形は同じで、画面で使う太さ（400〜700）はそのまま描く。700 より太い指定は前も 700 で描いていたので、
+// 700 より太くしない（app/globals.css の 800 の一か所）
+const notoSansJP = Noto_Sans_JP({ subsets: ["latin"], display: "swap", variable: "--font-noto-sans-jp" });
 const jost = Jost({ weight: ["300", "400", "500"], subsets: ["latin"], display: "swap", variable: "--font-jost" });
 
 export const metadata: Metadata = {
