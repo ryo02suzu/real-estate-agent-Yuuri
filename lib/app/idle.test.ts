@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { afterLoadIdle, slowLink } from "./idle";
+import { afterFirst, afterLoadIdle, loadFirst, slowLink } from "./idle";
 
 afterEach(() => vi.unstubAllGlobals());
+/** 待ちの続き（Promise の then）を進める */
+const flush = () => new Promise((r) => setTimeout(r, 0));
 
 // 回線が遅い・データを節約する設定（PERF-05）：先読みしない
 describe("回線が遅いか", () => {
@@ -39,23 +41,58 @@ describe("読み終えて手が空いたら", () => {
     });
     return { listeners, calls, runIdle: () => idleCb?.(), runTimer: () => timerCb?.() };
   }
-  it("読み終える前は待ち、読み終えたら手が空くのを待って呼ぶ", () => {
+  it("読み終える前は待ち、読み終えたら手が空くのを待って呼ぶ", async () => {
     const w = fakeWindow("loading", true);
     const fn = vi.fn();
     afterLoadIdle(fn);
     expect(w.calls.idle).toBe(0);
     w.listeners.load();
+    await flush();
     expect(fn).not.toHaveBeenCalled();
     w.runIdle();
+    await flush();
     expect(fn).toHaveBeenCalledTimes(1);
   });
-  it("手が空いたかを聞けないブラウザ（Safari など）は、読み終えてから時間で", () => {
+  it("手が空いたかを聞けないブラウザ（Safari など）は、読み終えてから時間で", async () => {
     const w = fakeWindow("complete", false);
     const fn = vi.fn();
     afterLoadIdle(fn);
     expect(w.calls.timer).toBe(1);
     w.runTimer();
+    await flush();
     expect(fn).toHaveBeenCalledTimes(1);
+  });
+  it("先に読み終えたいもの（調べる部品。loadFirst）があれば、手が空いても、それが終わるまで待つ（読めなくても終われば呼ぶ。PERF-01）", async () => {
+    const w = fakeWindow("complete", true);
+    let fail!: (e: unknown) => void;
+    loadFirst(new Promise((_, no) => (fail = no)));
+    const fn = vi.fn();
+    afterLoadIdle(fn);
+    w.runIdle();
+    await flush();
+    expect(fn).not.toHaveBeenCalled();
+    fail(new Error("読めなかった"));
+    await flush();
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+  it("afterFirst：先に読み終えたいものが終わってから。取り消したら呼ばない", async () => {
+    let done!: () => void;
+    loadFirst(new Promise<void>((ok) => (done = ok)));
+    const fn = vi.fn();
+    const gone = vi.fn();
+    afterFirst(fn);
+    afterFirst(gone)();
+    await flush();
+    expect(fn).not.toHaveBeenCalled();
+    done();
+    await flush();
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(gone).not.toHaveBeenCalled();
+    // もう終わっていれば、すぐ（次の待ちの続きで）
+    const now = vi.fn();
+    afterFirst(now);
+    await flush();
+    expect(now).toHaveBeenCalledTimes(1);
   });
   it("取り消したら呼ばない（ホームを離れた）", () => {
     const w = fakeWindow("loading", true);

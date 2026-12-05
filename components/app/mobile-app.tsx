@@ -137,7 +137,7 @@ import {
   UndoToast,
 } from "./favorites";
 import { flightReady, prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
-import { afterLoadIdle } from "@/lib/app/idle";
+import { afterFirst, afterLoadIdle } from "@/lib/app/idle";
 import { PREF_VIEW, prefOfLabel } from "./flight-wait";
 import { isSeen, landAtOnce, seenBefore, shouldFly, type SeenBefore } from "./flight-plan";
 import type { FlightTarget } from "./globe-flight";
@@ -982,7 +982,8 @@ export function MobileApp(props: MobileAppProps) {
     if (!showHome || !motionOn || reducedMotion()) return;
     const cancel = afterLoadIdle(prefetchFlight);
     const onFocus = (e: FocusEvent) => {
-      if (e.target === inputRef.current) prefetchFlight();
+      // 調べる部品（app/page.tsx）を読み終えてから（回線を取り合って、最初の検索を遅くしない。PERF-01）
+      if (e.target === inputRef.current) afterFirst(prefetchFlight);
     };
     document.addEventListener("focusin", onFocus);
     return () => {

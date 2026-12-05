@@ -12,7 +12,7 @@ import type { AddressFix, LookupResult } from "@/lib/roadmap";
 import { pastedAddress } from "@/lib/roadmap/geocode";
 import { importRetry, isOffline } from "@/lib/net";
 import { PART_FAIL_SEARCH, searchFailText } from "@/lib/app/load-words";
-import { afterLoadIdle } from "@/lib/app/idle";
+import { loadFirst } from "@/lib/app/idle";
 import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
 import { retryFailed } from "@/lib/app/reload";
@@ -40,7 +40,7 @@ type SeedPlace = NonNullable<HistoryItem["place"]>;
  *   「読み込み中…」（PC-14 と同じ所・同じ字。app/globals.css の .boot-wait）。スマホは読まない。
  *   スマホの画面は、最初の HTML がこの画面なので今までどおり一緒に読む（分けると、React 19 は大きな部分を「読み込み中…」の後ろに隠した
  *   形で HTML に書き、あとから見せるので、スマホの最初の表示が変わる）。
- * - 調べる部品：検索欄に触れた・打った・手が空いた（読み終えて落ち着いた）・調べるときに読む（読み終えていれば待たない）。
+ * - 調べる部品：画面が動き出したらすぐ読み始める（検索欄に触れた・打った・調べるときにも頼む。読み終えていれば待たない）。
  * 読めなかったときは、今までどおり「画面の一部を読み込めませんでした」（app/error.tsx）か、検索の失敗の一言（調べ直すと読み直す）
  */
 /** 一度だけ読む（同時に頼まれても 1 回。読めなかったら、次に頼まれたときに読み直す）。now() は読み終えた中身（まだなら undefined） */
@@ -327,8 +327,10 @@ export default function Home() {
     return () => window.removeEventListener("popstate", onPop);
   }, [search, run, cancelRun]);
 
-  // 調べる部品を、手が空いたら読んでおく（読み終えて落ち着いてから。遅い回線でも読む。最初の検索で待たないように）
-  useEffect(() => afterLoadIdle(() => void loadLookup().catch(() => {}), 1500), []);
+  // 調べる部品は、画面が動き出したらすぐ読み始める（検索欄が使えるようになるのは待たせない）。前は手が空いてから読み始めていて、
+  // 遅い回線では、ホームの先読み（地球の演出）と回線を取り合い、すぐ調べると部品を待っていた。ホームの先読みは、これを読み終えてから
+  // （lib/app/idle.ts の loadFirst。PERF-01）
+  useEffect(() => loadFirst(loadLookup()), []);
 
   // 検索欄に触れた・打ったら、検索で読みに行く所（住所の検索・市区町村の判定・地図・データの置き場所）へつないでおく
   // （打っている間につながり、「検索」を押したらすぐ読める。lib/app/warm-hosts.ts。PERF-06）
