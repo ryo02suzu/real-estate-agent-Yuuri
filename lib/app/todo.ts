@@ -98,17 +98,18 @@ export function buildTodo(t: Triage, city: string, pref: string): { groups: Todo
 }
 
 /**
- * スマホの概要の「次にやること」に出す n 件。つながる問題（要注意・要確認）があるやることを先に選び、残りを優先の順で足す（buildTodo の
- * まとまりの中と同じ選び方）。並びはいつもの順（道路が先頭）のまま。前は優先の順の先頭 4 件だけで、道路台帳と都市計画（必ず）が
- * 増えたあと、地番 34-1 では盛土（▲要注意）とハザードが外れていた（確かめ直し 6 の 4）
+ * スマホの概要の「次にやること」に出す n 件。「前面道路の種別と幅員を確かめる」（road）はいつも先頭に出し（下調べの中心。確かめ直し 5・6 の 2：
+ * 渋谷区神南1-19-11 では、問題のある 4 件に押し出されて消えていた）、残りは、つながる問題（要注意・要確認）があるやることを先に選び、
+ * 優先の順で足す（buildTodo のまとまりの中と同じ選び方）。並びは道路のあと、いつもの順。前は優先の順の先頭 4 件だけで、道路台帳と
+ * 都市計画（必ず）が増えたあと、地番 34-1 では盛土（▲要注意）とハザードが外れていた（確かめ直し 6 の 4）
  */
 export function topActions(t: Triage, n = 4): Action[] {
   const linked = new Set(t.issues.map(actionOfIssue));
   return t.actions
-    .map((a, i) => ({ a, i, special: linked.has(a.id) }))
-    .sort((x, y) => Number(y.special) - Number(x.special) || x.a.priority - y.a.priority || x.i - y.i)
+    .map((a, i) => ({ a, i, road: a.id === "road", special: linked.has(a.id) }))
+    .sort((x, y) => Number(y.road) - Number(x.road) || Number(y.special) - Number(x.special) || x.a.priority - y.a.priority || x.i - y.i)
     .slice(0, n)
-    .sort((x, y) => x.i - y.i)
+    .sort((x, y) => Number(y.road) - Number(x.road) || x.i - y.i)
     .map((x) => x.a);
 }
 

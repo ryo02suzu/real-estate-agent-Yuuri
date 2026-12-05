@@ -6,7 +6,7 @@ import { RECORD_ITEMS, type PropertyRecords } from "../records";
 const act = (id: string, priority: 1 | 2 | 3 = 1): Action => ({ id, priority, title: id, where: "w", what: [] });
 const iss = (id: string, topic: Issue["topic"], level: Issue["level"] = "warn"): Issue => ({ id, level, topic, title: id, detail: "" });
 
-describe("スマホの概要の次にやること（先頭 4 件。確かめ直し 6 の 4）", () => {
+describe("スマホの概要の次にやること（先頭 4 件。確かめ直し 6 の 4・確かめ直し 5・6 の 2）", () => {
   it("つながる問題があるやることを先に選び、残りを優先の順で足す。並びはいつもの順（地番 34-1：盛土・ハザードが入り、道路台帳・謄本が外れる）", () => {
     const t: Triage = {
       issues: [iss("road-check", "road", "check"), iss("morido", "law"), iss("hazard-flood", "hazard", "check")],
@@ -16,9 +16,13 @@ describe("スマホの概要の次にやること（先頭 4 件。確かめ直�
       headline: "",
     };
     expect(topActions(t).map((a) => a.id)).toEqual(["road", "road-ledger", "morido", "hazard"]);
-    // 問題のあるやることが 4 つ以上なら、それだけ（道路も問題が無ければ外れる）
+    // 問題のあるやることが 4 つ以上でも、道路はいつも先頭（下調べの中心。確かめ直し 5・6 の 2：渋谷区神南1-19-11 で消えていた）。
+    // 残りの 3 件は問題のあるやることを優先の順で
     const many = { ...t, issues: [iss("plan-road", "zoning"), iss("morido", "law"), iss("hazard-flood", "hazard"), iss("off-lot", "place", "check")] };
-    expect(topActions(many).map((a) => a.id)).toEqual(["touki", "toshi", "morido", "hazard"]);
+    expect(topActions(many).map((a) => a.id)).toEqual(["road", "touki", "toshi", "morido"]);
+    // 道路が並びの先頭でなくても先頭に出す。道路のやることが無ければ（読み込み前など）ほかで埋める
+    expect(topActions({ ...many, actions: [...many.actions.slice(1), act("road")] }).map((a) => a.id)).toEqual(["road", "touki", "toshi", "morido"]);
+    expect(topActions({ ...many, actions: many.actions.filter((a) => a.id !== "road") }).map((a) => a.id)).toEqual(["touki", "toshi", "morido", "hazard"]);
     // 問題が無ければ優先の順のまま
     expect(topActions({ ...t, issues: [] }).map((a) => a.id)).toEqual(["road", "road-ledger", "touki", "toshi"]);
     expect(topActions(t, 10)).toHaveLength(10);
