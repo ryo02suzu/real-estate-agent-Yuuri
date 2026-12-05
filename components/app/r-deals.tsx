@@ -137,10 +137,12 @@ function DealRow({ hit, onClick }: { hit: LandPriceHit; onClick: () => void }) {
         <span className="mt-[2px] block truncate leading-[1.3]" style={{ fontSize: 12, color: G.faint }}>
           {hit.usage}・{hit.bearing}へ{distanceText(hit.distance)}
         </span>
-        <span className="block truncate leading-[1.3]" style={{ fontSize: 12, color: G.faint }}>
-          {hit.station ? `${stationText(hit, true)}・` : ""}
-          {hit.year}年
-        </span>
+        {/* 年は右の価格の下へ（前は「明治神宮前まで400m・2026年」の1行で、幅 375〜390px では年が切れた。確かめ直し 7） */}
+        {hit.station && (
+          <span className="block truncate leading-[1.3]" style={{ fontSize: 12, color: G.faint }}>
+            {stationText(hit, true)}
+          </span>
+        )}
       </span>
       <span className="shrink-0 text-right">
         <span className="block whitespace-nowrap font-semibold leading-none" style={{ fontSize: 15, color: G.text, ...NUM }}>
@@ -151,6 +153,9 @@ function DealRow({ hit, onClick }: { hit: LandPriceHit; onClick: () => void }) {
         </span>
         <span className="mt-[4px] block whitespace-nowrap leading-none" style={{ fontSize: 11, color: hit.change !== undefined && hit.change < 0 ? G.blue : G.red }}>
           {hit.change !== undefined ? `前年比${hit.change >= 0 ? "+" : ""}${hit.change.toFixed(1)}%` : tsuboText(hit.price)}
+        </span>
+        <span className="mt-[4px] block whitespace-nowrap leading-none" style={{ fontSize: 11, color: G.faint }}>
+          {hit.year}年
         </span>
       </span>
       <ChevronRight size={16} strokeWidth={1.8} absoluteStrokeWidth color={G.chevron} className="shrink-0" />
