@@ -1,6 +1,6 @@
 // 調べた結果を、メモや報告にそのまま貼れる文章にする
 import { deptLabel } from "./roadmap/dept";
-import type { LookupResult } from "./roadmap";
+import { roadDataOwner, type LookupResult } from "./roadmap";
 import { buildingSummary, type BuildingResult } from "./roadmap/building";
 import { BUILDING_CREDIT } from "./roadmap/building-data";
 import { GROUND_NOTE, groundMaps, groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, hazardRows, wagamachiUrl, type Elevation, type HazardMaps, type HazardReport } from "./roadmap/hazard";
@@ -80,7 +80,7 @@ export function buildSummary(
   lines.push(`${m.pref}${m.name}：${COVERAGE_SHORT[m.coverage]}`);
   for (const l of result.links) lines.push(`・${l.label}${l.pinpoint ? "" : "（地図内で住所検索）"}\n  ${l.url}`);
   if (roads?.length) {
-    lines.push("【物件のまわりの道路（市区町村の地図データ・参考）】");
+    lines.push(`【物件のまわりの道路（${roadDataOwner(m, result.links)}の地図データ・参考）】`);
     for (const r of roads) lines.push(`・${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}`);
     // 読んだ市のデータの出典とライセンスの全文の URL（柏崎市は CC BY 4.0 JP。lib/roadmap/road-read-permission.ts）
     const credit = roadCreditText(result.links);

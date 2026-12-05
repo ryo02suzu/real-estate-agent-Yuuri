@@ -140,11 +140,11 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     const loading = { ...failedAll, roads: { status: "loading" } } as unknown as PropertyData;
     const road = (offline: boolean) => topicStatuses(result, loading, undefined, offline).find((x) => x.topic === "road")!;
     expect(road(true).value).toBe("オフラインです。つながると自動で読み直します");
-    expect(road(false).value).toBe("市区町村の道路データを読み込んでいます…");
+    expect(road(false).value).toBe("渋谷区の道路データを読み込んでいます…");
     // ネット非公開の市町村でも、端末がつながっていればオフラインとは言わない
     const none = findMunicipality("11224") ?? m;
     const closed = topicStatuses({ ...result, municipality: { ...none, coverage: "none" } }, loading, undefined, false).find((x) => x.topic === "road")!;
-    expect(closed.value).toBe("市区町村の道路データを読み込んでいます…");
+    expect(closed.value).toBe("戸田市の道路データを読み込んでいます…");
     expect(closed.hint).toContain("窓口で種別を確認");
   });
 
@@ -152,7 +152,7 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     const gone = { ...failedAll, roads: { status: "error", error: new NetError("gone", SOURCE.city, 400) }, parcels: { status: "error", error: new NetError("noanswer", SOURCE.store) } } as unknown as PropertyData;
     const s = topicStatuses(result, gone, undefined);
     const road = s.find((x) => x.topic === "road")!;
-    expect(road).toMatchObject({ status: "failed", chip: "読み込めず", value: "市区町村の道路データを読み込めませんでした。公開データの場所が変わりました（MICHILU の更新待ち）。", hint: "公式図で確認" });
+    expect(road).toMatchObject({ status: "failed", chip: "読み込めず", value: "渋谷区の道路データを読み込めませんでした。公開データの場所が変わりました（MICHILU の更新待ち）。", hint: "公式図で確認" });
     expect(road.retry).toBeUndefined();
     // ほかの失敗（応答なし）は今までどおり読み直せる
     expect(s.find((x) => x.topic === "parcel")).toMatchObject({ hint: "読み直すか、公図で確認", retry: ["parcels"] });

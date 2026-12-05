@@ -106,9 +106,9 @@ describe("地図データを読む", () => {
     const f = vi.fn(async () => ({ ok: true, json: async () => body }));
     const e = await readRoads({ layers: [{ url: `${LAYER}g`, label: "x" }] }, LAT, LNG, { fetchFn: f }).catch((x) => x);
     expect(e).toBeInstanceOf(NetError);
-    expect(e).toMatchObject({ kind: "gone", source: "市区町村のデータ", status: 400 });
+    expect(e).toMatchObject({ kind: "gone", source: "自治体のデータ", status: 400 });
     const e2 = await readRoadShapes({ layers: [{ url: `${LAYER}g`, label: "x" }] }, [139, 35, 139.01, 35.01], { fetchFn: f }).catch((x) => x);
-    expect(e2).toMatchObject({ kind: "gone", source: "市区町村のデータ" });
+    expect(e2).toMatchObject({ kind: "gone", source: "自治体のデータ" });
     // 凡例を読むレイヤ（レイヤの説明が失敗）でも同じ
     const e3 = await readRoads({ layers: [{ url: `${LAYER}h` }], field: "SYUBETU" }, LAT, LNG, { fetchFn: f }).catch((x) => x);
     expect(e3).toMatchObject({ kind: "gone" });

@@ -10,7 +10,7 @@ import { failedHazardNames } from "@/lib/roadmap/hazard";
 import { RECORD_ITEMS, topicProgress, type PropertyRecords, type RecordTopic } from "@/lib/records";
 import { chibanLabel, isLotChiban } from "@/lib/roadmap/parcel";
 import { roadShort } from "@/lib/roadmap/road-read";
-import { noCityPlanning } from "@/lib/roadmap/municipalities";
+import { noCityPlanning, roadDataOwner } from "@/lib/roadmap/municipalities";
 import { noneLabel, zoningArea } from "@/lib/roadmap/zoning";
 import { pointOffLot, registryNeighbors, type ParcelInfo } from "../parcel-card";
 import type { StatusKey } from "./tokens";
@@ -78,15 +78,17 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
   {
     const { roads } = data;
     const link = result.links[0];
+    // 読んでいる道路のデータの持ち主（県の地図を読む町では県の名前。確かめ直し 7 の MEDIUM-3）
+    const owner = roadDataOwner(m, result.links);
     // 道路種別の地図がネットに無い市町村（端末のオフラインとは別。前は同じ名前で、読み込み中の一言が端末のオフラインを見ていなかった）
     const unpublished = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
     // 都市計画区域の外は、種別より先に建築の扱いを窓口で（COVERAGE.outside と同じ考え）
     const hint = m.coverage === "outside" ? "建築の扱い（接道など）は窓口で確認" : unpublished ? `窓口で種別を確認${result.contact?.noPhoneInquiry ? "（電話では答えてもらえません）" : ""} → 幅員・接道` : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
-    if (roads.status === "loading") push("road", { status: "loading", chip: WAIT_CHIP, value: waitText(roads, offline, "市区町村の道路データを読み込んでいます…"), hint });
-    else if (roads.status === "error") push("road", { status: "failed", chip: FAILED_CHIP, value: failText("市区町村の道路データ", roads.error), ...failNext(roads.error, "公式図で確認", ["roads"]) });
+    if (roads.status === "loading") push("road", { status: "loading", chip: WAIT_CHIP, value: waitText(roads, offline, `${owner}の道路データを読み込んでいます…`), hint });
+    else if (roads.status === "error") push("road", { status: "failed", chip: FAILED_CHIP, value: failText(`${owner}の道路データ`, roads.error), ...failNext(roads.error, "公式図で確認", ["roads"]) });
     else if (roads.status === "ok" && roads.roads[0]) {
       const r = roads.roads[0];
-      push("road", { status: "auto", chip: "取得済み", value: `${r.direction}側・${roadShort(r.label)}${r.width ? `・幅員 約${r.width}` : ""}（市区町村の地図データ）`, hint: "幅員・接道は現地と窓口で確認" });
+      push("road", { status: "auto", chip: "取得済み", value: `${r.direction}側・${roadShort(r.label)}${r.width ? `・幅員 約${r.width}` : ""}（${owner}の地図データ）`, hint: "幅員・接道は現地と窓口で確認" });
     } else if (link && !unpublished) push("road", { status: "official", chip: "公式図を確認", value: `道路種別：未確認（${m.name}の公式道路図で）`, hint });
     // 図が無いわけを取り違えない（前は調査中・都市計画区域外の市町村も「ネット非公開の市町村」と言っていた。N1）
     else push("road", { status: "unconfirmed", chip: "未確認", value: `道路種別：未確認${UNPUBLISHED[m.coverage] ?? ""}`, hint });

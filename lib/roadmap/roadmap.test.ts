@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import GSI_CODES from "./data/gsi-muni-codes.json";
 import { GeocoderUnavailable, MUNICIPALITIES, buildLinks, findMunicipality, lookup, lookupPoint, muniFromAddress, muniName, resolveContact, ReverseGeocoderUnavailable } from "./index";
 import { NetError } from "../net";
-import { ALL_MUNICIPALITIES } from "./municipalities";
+import { ALL_MUNICIPALITIES, mapOwner, roadDataOwner, roadMapOwners } from "./municipalities";
 
 // 熊谷市役所（宮町二丁目47）の国土地理院の座標
 const KUMAGAYA_CITY_HALL = { lat: 36.147129, lng: 139.38858 };
@@ -1876,5 +1876,22 @@ describe("日光市の図の境目", () => {
     const [link] = buildLinks(findMunicipality("09206")!, 36.759941, 139.597214);
     expect(["図面5", "図面6"]).toContain(link.sheet?.label);
     expect(link.sheet?.neighbor).toBeDefined();
+  });
+});
+
+describe("地図の持ち主の名前（確かめ直し 7 の MEDIUM-3）", () => {
+  it("県の地図を使う町は県の名前、市の地図は市の名前", () => {
+    const miyoshi = findMunicipality("11324")!; // 三芳町（埼玉県指定道路図）
+    const toin = findMunicipality("24324")!; // 東員町（三重県の指定道路図）
+    const kawagoe = findMunicipality("11201")!; // 川越市（市の地図）
+    expect(roadMapOwners(miyoshi, buildLinks(miyoshi, 35.83, 139.53))).toBe("埼玉県");
+    expect(roadMapOwners(toin, buildLinks(toin, 35.07, 136.58))).toBe("三重県");
+    expect(roadMapOwners(kawagoe, buildLinks(kawagoe, 35.92, 139.48))).toBe("川越市");
+    expect(mapOwner({ pref: "埼玉県", name: "三芳町" }, "埼玉県指定道路図（試行）")).toBe("埼玉県");
+    // 読んだ道路のデータの持ち主：読んでいる地図の持ち主。読んでいなければ市区町村
+    expect(roadDataOwner({ pref: "埼玉県", name: "三芳町" }, [{ label: "埼玉県指定道路図（試行）", read: {} }])).toBe("埼玉県");
+    expect(roadDataOwner({ pref: "新潟県", name: "柏崎市" }, [{ label: "まちナビかしわざき" }])).toBe("柏崎市");
+    // 道路種別の地図が無ければ市区町村の名前
+    expect(roadMapOwners({ pref: "埼玉県", name: "三芳町" }, [{ kind: "public_road", label: "埼玉県 市道の図" }])).toBe("三芳町");
   });
 });

@@ -16,6 +16,7 @@ import { deptLabel } from "../roadmap/dept";
 import { ASK, ASK_LEDGER, BRING } from "../inquiry";
 import type { LookupResult } from "../roadmap";
 import type { BuildingResult } from "../roadmap/building";
+import { roadDataOwner, roadMapOwners } from "../roadmap/municipalities";
 import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
 import { failedHazardNames, groupHazardMaps, hazardNames, HAZARD_MAP_LABELS, HAZARDS, wagamachiUrl, type HazardKind, type HazardMaps, type HazardReport, type LayerHit } from "../roadmap/hazard";
 import { HOUREI_LAWS, houreiGroups, houreiOffice, houreiOfficeAll, PREF_NAMES, type Hourei, type HoureiKind } from "../roadmap/hourei";
@@ -147,8 +148,8 @@ const meters = (d: number) => `約${Math.max(1, Math.round(d))}m`;
 /** 市の担当課の言い方（道路種別の窓口が分かっていれば、都市計画の担当もその市の中） */
 const dept = (m: Ok["municipality"], role: string) => `${m.name}の${role}の担当課`;
 
-/** 最初の道路（地点にいちばん近い道路）の種別から見る注意 */
-function roadIssues(roads: NearbyRoad[]): Issue[] {
+/** 最初の道路（地点にいちばん近い道路）の種別から見る注意。owner は読んだ地図の持ち主（県の地図なら県の名前） */
+function roadIssues(roads: NearbyRoad[], owner: string): Issue[] {
   const out: Issue[] = [];
   const r = roads[0];
   if (!r) return out;
@@ -160,7 +161,7 @@ function roadIssues(roads: NearbyRoad[]): Issue[] {
       level: "warn",
       topic: "road",
       title: "前面道路が2項道路（幅4m未満）の可能性",
-      detail: `${where}は市区町村の地図で「${r.label}」。建て替えのときは道路の中心から2mまで下がる（セットバック）必要があり、その分は敷地面積に入りません。`,
+      detail: `${where}は${owner}の地図で「${r.label}」。建て替えのときは道路の中心から2mまで下がる（セットバック）必要があり、その分は敷地面積に入りません。`,
       confirm: "セットバックの位置・距離と中心線の確定を窓口で",
     });
   else if (/法定外|未判定/.test(s) || /道路以外|非道路|指定外|法外|42条以外|43条/.test(r.label.normalize("NFKC")))
@@ -169,7 +170,7 @@ function roadIssues(roads: NearbyRoad[]): Issue[] {
       level: "warn",
       topic: "road",
       title: "前面道路が建築基準法の道路でない可能性",
-      detail: `${where}は市区町村の地図で「${r.label}」。建築基準法の道路に2m以上接していないと、原則として建物を建てられません（43条）。許可（43条2項）の例があるかも含めて窓口で確かめてください。`,
+      detail: `${where}は${owner}の地図で「${r.label}」。建築基準法の道路に2m以上接していないと、原則として建物を建てられません（43条）。許可（43条2項）の例があるかも含めて窓口で確かめてください。`,
       confirm: "接道の扱いを建築指導の窓口で",
     });
   else if (/5号/.test(s) || /位置指定/.test(r.label))
@@ -178,11 +179,11 @@ function roadIssues(roads: NearbyRoad[]): Issue[] {
       level: "check",
       topic: "road",
       title: "前面道路が位置指定道路（私道）の可能性",
-      detail: `${where}は市区町村の地図で「${r.label}」。私道なら、所有者と通行・掘削の承諾、指定の幅員どおりに整備されているかを確かめます。`,
+      detail: `${where}は${owner}の地図で「${r.label}」。私道なら、所有者と通行・掘削の承諾、指定の幅員どおりに整備されているかを確かめます。`,
       confirm: "指定図面の写しと所有者を窓口・登記で",
     });
   else if (/予定道路/.test(s))
-    out.push({ id: "road-yotei", level: "check", topic: "road", title: "前面道路が予定道路", detail: `${where}は市区町村の地図で「${r.label}」。道路としての扱いを窓口で確かめてください。` });
+    out.push({ id: "road-yotei", level: "check", topic: "road", title: "前面道路が予定道路", detail: `${where}は${owner}の地図で「${r.label}」。道路としての扱いを窓口で確かめてください。` });
   if (roadNarrowerThan4(r.width) && !/^2項/.test(s))
     out.push({
       id: "road-narrow",
@@ -522,7 +523,8 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
           ? "道路図の公開の有無は調査中です。都道府県または市町村の建築指導課で種別を確かめます。"
           : m.coverage === "outside"
             ? "都市計画区域の外です。接道（条例で決めている所もあります）と建築確認の扱いを、市町村で確かめます。"
-          : `まず${m.name}の地図で${m.coverage === "full" ? "種別を見てから" : "分かる種別を見てから"}、重説には窓口で道路台帳・指定道路調書を確かめます。${phoneNote}`;
+          : // 県の地図を使う町は県の名前で（「まず三芳町の地図で」ではなく「まず埼玉県の地図で」。確かめ直し 7 の MEDIUM-3）
+            `まず${roadMapOwners(m, maps)}の地図で${m.coverage === "full" ? "種別を見てから" : "分かる種別を見てから"}、重説には窓口で道路台帳・指定道路調書を確かめます。${phoneNote}`;
     out.push({
       id: "road",
       priority: 1,
@@ -775,9 +777,9 @@ export function triageOf(input: TriageInput): Triage {
   const cov = COVERAGE_ISSUE[result.municipality.coverage];
   if (cov) issues.push(cov);
   if (input.roads.status === "ok") {
-    issues.push(...roadIssues(input.roads.roads));
-    if (!input.roads.roads.length && result.municipality.coverage !== "none") issues.push({ id: "road-none", level: "check", topic: "road", title: "50m以内に道路種別のデータが無い", detail: `${result.municipality.name}の地図データに、物件のまわりの道路の種別が入っていません。地図を直接見るか、窓口で確かめます。`, confirm: `${result.municipality.name}の地図・建築指導の窓口で` });
-  } else if (input.roads.status === "error") issues.push({ id: "road-error", level: "check", topic: "road", title: "道路種別のデータを読めなかった", detail: `${result.municipality.name}の地図データを読み込めませんでした。${result.municipality.name}の地図を直接開いて確かめてください。` });
+    issues.push(...roadIssues(input.roads.roads, roadDataOwner(result.municipality, result.links)));
+    if (!input.roads.roads.length && result.municipality.coverage !== "none") issues.push({ id: "road-none", level: "check", topic: "road", title: "50m以内に道路種別のデータが無い", detail: `${roadDataOwner(result.municipality, result.links)}の地図データに、物件のまわりの道路の種別が入っていません。地図を直接見るか、窓口で確かめます。`, confirm: `${roadDataOwner(result.municipality, result.links)}の地図・建築指導の窓口で` });
+  } else if (input.roads.status === "error") issues.push({ id: "road-error", level: "check", topic: "road", title: "道路種別のデータを読めなかった", detail: `${roadDataOwner(result.municipality, result.links)}の地図データを読み込めませんでした。${roadDataOwner(result.municipality, result.links)}の地図を直接開いて確かめてください。` });
   if (input.zoning.status === "ok") {
     const zi = zoningIssues(result, input.zoning.zoning, input.zoning.st, input.zoning.morido, input.zoning.hourei, input.zoning.tochi, input.ratioRef);
     // データの有無を読めなかったときは「用途地域・都市計画道路が国のデータに無い」と言わず、読めなかったことを要確認にする

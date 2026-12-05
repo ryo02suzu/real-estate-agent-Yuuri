@@ -27,7 +27,8 @@ export const SOURCE = {
   hazard: "国土交通省（ハザードマップ）",
   /** R2 とサイトの /data のファイル */
   store: "MICHILU のデータ置き場",
-  city: "市区町村のデータ",
+  /** 道路種別のデータ（ArcGIS の公開レイヤ）。持ち主は市区町村のことも県のこともあるので「自治体」（確かめ直し 7） */
+  city: "自治体のデータ",
 } as const;
 
 export class NetError extends Error {

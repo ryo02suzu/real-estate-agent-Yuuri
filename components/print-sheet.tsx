@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { ASK, ASK_LEDGER, BRING } from "@/lib/inquiry";
 import { otherLawsText } from "@/lib/draft";
 import { counterBlocks, type CounterBlock } from "@/lib/app/todo";
-import type { LookupResult, MapKind } from "@/lib/roadmap";
+import { roadDataOwner, type LookupResult, type MapKind } from "@/lib/roadmap";
 import { buildingSummary } from "@/lib/roadmap/building";
 import { BUILDING_CREDIT } from "@/lib/roadmap/building-data";
 import { groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, HAZARD_TABLE_NOTE, hazardRows, wagamachiUrl } from "@/lib/roadmap/hazard";
@@ -331,7 +331,7 @@ function Memo({
           </ol>
           {roads.status === "ok" && (
             <div className="mt-2 break-inside-avoid">
-              <p className="font-semibold">物件のまわりの道路（市区町村の地図データ・{roads.roads.length ? "近い順" : "50m以内に無し"}）</p>
+              <p className="font-semibold">物件のまわりの道路（{roadDataOwner(result.municipality, result.links)}の地図データ・{roads.roads.length ? "近い順" : "50m以内に無し"}）</p>
               {roads.roads.length > 0 ? (
                 <ul className="grid grid-cols-2 gap-x-4 text-[10.5px]">
                   {roads.roads.map((r) => (

@@ -54,7 +54,7 @@ describe("読めなかったわけ（失敗の種類から）", () => {
     expect(failCause(new NetError("blocked", SOURCE.store, 401, true))).toBe("ログインが切れています。ページを読み込み直してください");
     // R2（同じ MICHILU のデータ置き場でも、別のサイト）・市のデータ・国土地理院
     expect(failCause(new NetError("blocked", SOURCE.store, 403))).toBe("MICHILU のデータ置き場に断られました（403）");
-    expect(failCause(new NetError("blocked", SOURCE.city, 403))).toBe("市区町村のデータに断られました（403）");
+    expect(failCause(new NetError("blocked", SOURCE.city, 403))).toBe("自治体のデータに断られました（403）");
     expect(failCause(new NetError("blocked", SOURCE.gsi, 401))).toBe("国土地理院に断られました（401）");
     for (const s of [SOURCE.store, SOURCE.city, SOURCE.gsi, SOURCE.hazard]) expect(failCause(new NetError("blocked", s, 403))).not.toMatch(/ログイン|読み込み直/);
   });
