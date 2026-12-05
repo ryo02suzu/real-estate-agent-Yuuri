@@ -8,7 +8,7 @@
 // 選ぶ前に、印の下の筆が分かるようにする（数mずれると前の道路の筆に乗るので）：筆の線（「筆・地番」）を最初から出し、
 // 印の下の筆を地図で強調して、町名の下に「この地点の筆：39-7・約201㎡」の 1 行を出す（components/lot-under.ts。案内だけで、選ぶことは止めない）
 import { ArrowLeft, Crosshair, LoaderCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LOADING } from "@/lib/app/load-state";
 import { muniName, reverseGeocode } from "@/lib/roadmap";
 import { GLASS, HEAD, LIGHT, TEXT } from "./app/r-ui";
@@ -16,6 +16,7 @@ import { NAVY } from "./app/ui";
 import { lotUnderAt, lotUnderText, type LotUnder } from "./lot-under";
 import { MapPanel } from "./map-panel";
 import { composing } from "@/lib/app/ime";
+import { useModalFocus } from "./modal-focus";
 
 /** 町名まで読める程度に拡大してから選んでもらう */
 const MIN_ZOOM = 14;
@@ -43,6 +44,9 @@ export function LocationPicker({
 }) {
   const [center, setCenter] = useState<Center | null>(null);
   const [place, setPlace] = useState("");
+  // 開いたら「閉じる」へフォーカス・後ろの画面を inert・閉じたら戻す（components/modal-focus.ts）
+  const root = useRef<HTMLDivElement>(null);
+  const isTop = useModalFocus(true, root);
 
   // 中央の地点の市区町村・町名（地図を止めて少し待ってから聞く）
   const key = center && center.zoom >= MIN_ZOOM ? `${center.lat.toFixed(5)},${center.lng.toFixed(5)}` : "";
@@ -80,16 +84,16 @@ export function LocationPicker({
 
   useEffect(() => {
     // 日本語の変換をやめる Esc では閉じない（lib/app/ime.ts）
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && isTop() && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, isTop]);
 
   const zoomedIn = !!center && center.zoom >= MIN_ZOOM;
   // 開いたあと地図を動かした（市区町村を出して開いたときの案内を、動かしたら外す）
   const moved = !!center && !!start && (Math.abs(center.lat - start.lat) > 1e-4 || Math.abs(center.lng - start.lng) > 1e-4 || (start.zoom !== undefined && Math.abs(center.zoom - start.zoom) > 0.05));
   return (
-    <div className="picker-map app-touch fixed inset-0 z-50 flex flex-col bg-[#e8eef5]" role="dialog" aria-modal="true" aria-label="地図で物件の場所を選ぶ">
+    <div ref={root} className="picker-map app-touch fixed inset-0 z-50 flex flex-col bg-[#e8eef5]" role="dialog" aria-modal="true" aria-label="地図で物件の場所を選ぶ">
       <div className="relative min-h-0 flex-1">
         <MapPanel
           mode="crosshair"
@@ -107,7 +111,7 @@ export function LocationPicker({
         {/* 上のガラスのバー：戻る・見出し */}
         <div className="pointer-events-none absolute inset-x-0 top-0 px-[12px]" style={{ paddingTop: "max(10px, env(safe-area-inset-top))" }}>
           <div className="pointer-events-auto flex h-[46px] items-center gap-[6px] rounded-full pl-[3px] pr-[16px] shadow-[0_6px_18px_rgba(20,45,85,0.16)]" style={GLASS}>
-            <button onClick={onClose} aria-label="閉じる" className="press flex size-[40px] shrink-0 items-center justify-center rounded-full">
+            <button data-modal-title onClick={onClose} aria-label="閉じる" className="press flex size-[40px] shrink-0 items-center justify-center rounded-full">
               <ArrowLeft size={22} strokeWidth={2} absoluteStrokeWidth color={HEAD} />
             </button>
             <span className="min-w-0 flex-1 truncate font-semibold leading-none" style={{ fontSize: 15, color: HEAD }}>

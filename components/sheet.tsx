@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon } from "./icons";
 import { composing } from "@/lib/app/ime";
 import { useBackLayer } from "./app/back-layer";
+import { useModalFocus } from "./modal-focus";
 
 /**
  * 中身が画面に入りきらなければ、data-dense を "1" → "2" → "3" と付けて詰める（globals.css の dense・denser・densest。
@@ -51,6 +52,7 @@ const SWIPE_CLOSE_V = 0.6;
  * 戻してから下に引くと閉じられる（app/globals.css の .sheet-*）。PC は今までどおり（動かさない）
  */
 export function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const dim = useRef<HTMLButtonElement>(null);
   // 閉じるときは、閉じる動きが終わるまで残す（スマホだけ。指ですべらせて閉じたときは、もう下にあるので残さない）
@@ -73,17 +75,16 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
   useDense(body, shown);
   // スマホの端末の「戻る」でも閉じる（PC の画面では何もしない。components/app/back-layer.tsx）
   useBackLayer(open, onClose);
+  // 開いたら見出しへフォーカスを移し、後ろの画面を inert にし（Tab・読み上げが後ろへ行かない）、閉じたら開く前の所へ戻す。
+  // 後ろの画面のスクロールも止める（components/modal-focus.ts。重ねて開いたときは、いちばん上だけ）
+  const isTop = useModalFocus(open, root);
   useEffect(() => {
     if (!open) return;
-    // 日本語の変換をやめる Esc では閉じない（書きかけのメモが消える。lib/app/ime.ts）
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
+    // 日本語の変換をやめる Esc では閉じない（書きかけのメモが消える。lib/app/ime.ts）。重ねて開いているときは、いちばん上だけ閉じる
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && isTop() && onClose();
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose, isTop]);
 
   // 指で下にすべらせて閉じる（スマホだけ）。つまみ・見出しからはいつでも、中身からはいちばん上にあるときだけ
   useEffect(() => {
@@ -149,7 +150,7 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
 
   if (!shown) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={title} data-state={closing ? "closing" : "open"}>
+    <div ref={root} className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={title} data-state={closing ? "closing" : "open"}>
       <button ref={dim} aria-label="閉じる" className="sheet-backdrop absolute inset-0 bg-black/40" onClick={onClose} />
       <div
         ref={body}
@@ -158,7 +159,9 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
         <div data-sheet-grip className="-mx-5 -mt-4 px-5 pt-4 [@media(max-height:720px)]:-mt-2 [@media(max-height:720px)]:pt-2">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line lg:hidden [@media(max-height:720px)]:mb-1 densest:mb-0.5" />
           <div className="mb-4 flex items-center justify-between [@media(max-height:720px)]:mb-2 densest:mb-0.5">
-            <h2 className="text-lg font-bold text-ink densest:text-base">{title}</h2>
+            <h2 data-modal-title tabIndex={-1} className="text-lg font-bold text-ink densest:text-base">
+              {title}
+            </h2>
             <button onClick={onClose} aria-label="閉じる" className="rounded-full p-2 text-muted hover:bg-mint">
               <CloseIcon className="h-5 w-5" />
             </button>

@@ -10,6 +10,7 @@ import { addPhoto, listPhotos, MAX_PHOTOS, reencode, removePhoto } from "@/lib/s
 import { NAVY } from "./ui";
 import { composing } from "@/lib/app/ime";
 import { useBackLayer } from "./back-layer";
+import { useModalFocus } from "../modal-focus";
 import { Sheet } from "../sheet";
 
 export type PhotoItem = { id: string; url: string; at: number };
@@ -146,6 +147,9 @@ export function SitePhotos({ photos }: { photos: SitePhotosState }) {
 function Lightbox({ photos, index, onIndex, onClose }: { photos: SitePhotosState; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   // 端末の「戻る」でも閉じる
   useBackLayer(true, onClose);
+  // 開いたら「閉じる」へフォーカス・後ろの画面（写真のシートも）を inert・閉じたら戻す（components/modal-focus.ts）
+  const root = useRef<HTMLDivElement>(null);
+  const isTop = useModalFocus(true, root);
   const { items, remove } = photos;
   const p = items[index];
   const [confirm, setConfirm] = useState(false);
@@ -161,7 +165,7 @@ function Lightbox({ photos, index, onIndex, onClose }: { photos: SitePhotosState
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // 日本語の変換中（メモの変換をやめる Esc・候補を選ぶ矢印）は、閉じたり写真を送ったりしない（lib/app/ime.ts）
-      if (composing(e)) return;
+      if (composing(e) || !isTop()) return;
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowLeft") go(-1);
       else if (e.key === "ArrowRight") go(1);
@@ -172,9 +176,9 @@ function Lightbox({ photos, index, onIndex, onClose }: { photos: SitePhotosState
   const d = new Date(p.at);
   const when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   return createPortal(
-    <div className="sp-lb fixed inset-0 z-[70] flex flex-col bg-[rgba(6,12,24,0.97)] text-white backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="現地の写真">
+    <div ref={root} className="sp-lb fixed inset-0 z-[70] flex flex-col bg-[rgba(6,12,24,0.97)] text-white backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="現地の写真">
       <div className="flex items-center gap-2 px-3" style={{ paddingTop: "max(10px, env(safe-area-inset-top))" }}>
-        <button onClick={onClose} aria-label="閉じる" className="press flex size-[44px] items-center justify-center rounded-full bg-white/10">
+        <button data-modal-title onClick={onClose} aria-label="閉じる" className="press flex size-[44px] items-center justify-center rounded-full bg-white/10">
           <X size={22} />
         </button>
         <span className="min-w-0 flex-1 text-center text-[14px] font-semibold tabular-nums">

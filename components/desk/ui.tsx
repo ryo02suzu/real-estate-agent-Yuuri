@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { composing } from "@/lib/app/ime";
+import { hasModal } from "@/components/modal-focus";
 
 const noop = () => () => {};
 
@@ -25,20 +26,31 @@ export function BodyPortal({ children }: { children: ReactNode }) {
  */
 export function Overlay({ title, hint, actions, onClose, narrow, children, label }: { title: string; hint?: ReactNode; actions?: ReactNode; onClose: () => void; narrow?: boolean; children: ReactNode; label?: string }) {
   const head = useRef<HTMLHeadingElement>(null);
+  // 開く前にフォーカスのあった所（描く前に覚える。開くとカルテが隠れて、フォーカスが外れることがあるため）
+  const [before] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
     head.current?.focus({ preventScroll: true });
     return () => {
-      // 開く前にフォーカスのあった所へ戻す（まだ画面にあれば）
-      if (before && document.contains(before)) before.focus({ preventScroll: true });
+      // 開く前にフォーカスのあった所へ戻す（まだ画面にあり、見えていれば）。書類・比較のあとはカルテが見えるようになるのを
+      // 待つ（閉じた直後は、まだ見えない。.desk[data-ovwide]）。戻せなければ、カルテの見出しか検索欄へ（前は body に落ちていた）
+      const ok = (el: Element | null): el is HTMLElement => el instanceof HTMLElement && el.isConnected && !el.closest("[inert]") && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+      const back = (late: boolean) => {
+        const a = document.activeElement;
+        if (a && a !== document.body && a.isConnected) return;
+        if (ok(before)) return before.focus({ preventScroll: true });
+        // カルテが現れる動き（0.3 秒。visibility）の間は、まだ見えない：動きが終わってから、もう一度
+        if (!late) return void setTimeout(() => back(true), 350);
+        [...document.querySelectorAll(".desk [data-focus-home], #address")].find(ok)?.focus({ preventScroll: true });
+      };
+      requestAnimationFrame(() => back(false));
     };
-  }, []);
+  }, [before]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // 日本語の変換をやめる Esc では閉じない（Safari は keydown の前に変換を終えるので、キーの番号 229 も見る。lib/app/ime.ts）
       if (e.key !== "Escape" || composing(e)) return;
-      // 今までのシート（document.body の上の dialog）が開いていれば、そちらが閉じる
-      if (document.querySelector("body > [role=dialog], body > div > [role=dialog]")) return;
+      // シート（カルテの中・document.body の上）が開いていれば、そちらが閉じる（components/modal-focus.ts）
+      if (hasModal()) return;
       e.preventDefault();
       onClose();
     };

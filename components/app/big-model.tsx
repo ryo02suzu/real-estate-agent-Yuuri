@@ -8,6 +8,7 @@
 import { Box, Check, ChevronDown, Copy, Layers3, LocateFixed, Map as MapIcon, Minus, Plus, Search, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useBackLayer } from "./back-layer";
+import { useModalFocus } from "../modal-focus";
 import { createPortal } from "react-dom";
 import { bearingOf, dir8, sideText, type Side } from "@/lib/app/neighbor-plan";
 import { kuikiLabel } from "@/lib/roadmap/parcel";
@@ -123,6 +124,8 @@ function Overlay({
   motion,
 }: Omit<Parameters<typeof BigModel>[0], "open"> & { closing: boolean }) {
   const root = useRef<HTMLDivElement>(null);
+  // 開いたら「閉じる」へフォーカス・後ろの画面を inert・閉じたら戻す（閉じる動きのあいだは外す。components/modal-focus.ts）
+  const isTop = useModalFocus(!closing, root);
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
@@ -217,10 +220,10 @@ function Overlay({
   // Esc で閉じる
   useEffect(() => {
     // 日本語の変換をやめる Esc では閉じない（lib/app/ime.ts）
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && isTop() && onClose();
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, isTop]);
 
   const sides = pick.plan?.status === "ok" ? pick.plan.sides : undefined;
   const chosen = new Set(pick.list.map(pickKey));
@@ -240,7 +243,7 @@ function Overlay({
       {/* 上：閉じる・物件・方位 */}
       <div ref={top} className="pointer-events-none absolute inset-x-0 top-0 flex justify-center" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="bm-top flex items-center gap-[8px] px-[12px] pt-[8px]" style={{ width: ART_W, zoom: ZOOM }}>
-          <button data-bm-ui onClick={onClose} aria-label="閉じる（物件の画面へ戻る）" className="press pointer-events-auto flex h-[44px] shrink-0 items-center gap-[4px] rounded-full pl-[10px] pr-[14px] font-semibold text-white" style={{ ...DARK_GLASS, fontSize: 14 }}>
+          <button data-bm-ui data-modal-title onClick={onClose} aria-label="閉じる（物件の画面へ戻る）" className="press pointer-events-auto flex h-[44px] shrink-0 items-center gap-[4px] rounded-full pl-[10px] pr-[14px] font-semibold text-white" style={{ ...DARK_GLASS, fontSize: 14 }}>
             <ChevronDown size={20} strokeWidth={2} absoluteStrokeWidth />
             閉じる
           </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LookupResult } from "@/lib/roadmap";
 import type { HazardKind } from "@/lib/roadmap/hazard";
 import { pickedChibanText, registryChiban } from "@/lib/roadmap/parcel";
@@ -13,6 +13,7 @@ import { pickKey, type ParcelPick } from "./parcel-card";
 import { useCopy } from "./use-copy";
 import { composing } from "@/lib/app/ime";
 import { useBackLayer } from "./app/back-layer";
+import { useModalFocus } from "./modal-focus";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -49,22 +50,25 @@ export function FullMap({
 }) {
   // スマホの端末の「戻る」でも閉じる（components/app/back-layer.tsx）
   useBackLayer(true, onClose);
+  // 開いたら「閉じる」へフォーカス・後ろの画面を inert・閉じたら戻す（components/modal-focus.ts）
+  const root = useRef<HTMLDivElement>(null);
+  const isTop = useModalFocus(true, root);
   // 凡例は地図の下に出す（地図とピンを隠さない）
   const [legendSlot, setLegendSlot] = useState<HTMLDivElement | null>(null);
   // 重ねた色の濃さ（%）。用途地域・道路種別・ハザードの色を薄くして、下の地図を読む
   const [opacity, setOpacity] = useState(100);
   useEffect(() => {
     // 日本語の変換をやめる Esc では閉じない（lib/app/ime.ts）
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && isTop() && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, isTop]);
 
   const sheet = result.links.find((l) => l.sheet)?.sheet;
   const roadLink = result.links.find((l) => l.read);
   const roads = roadLink?.read ? { read: roadLink.read, city: result.municipality.name } : undefined;
   return (
-    <div className="app-touch fixed inset-0 z-50 flex flex-col bg-[#e8eef5]" role="dialog" aria-modal="true" aria-label="物件のまわりの地図">
+    <div ref={root} className="app-touch fixed inset-0 z-50 flex flex-col bg-[#e8eef5]" role="dialog" aria-modal="true" aria-label="物件のまわりの地図">
       <div className="relative min-h-0 flex-1">
         <MapPanel
           point={{ lat: result.lat, lng: result.lng }}
@@ -96,7 +100,7 @@ export function FullMap({
         {/* 上のガラスのバー：戻る・住所 */}
         <div className="pointer-events-none absolute inset-x-0 top-0 px-[12px]" style={{ paddingTop: "max(10px, env(safe-area-inset-top))" }}>
           <div className="pointer-events-auto flex h-[46px] items-center gap-[6px] rounded-full pl-[3px] pr-[16px] shadow-[0_6px_18px_rgba(20,45,85,0.16)]" style={GLASS}>
-            <button onClick={onClose} aria-label="閉じる" className="press flex size-[40px] shrink-0 items-center justify-center rounded-full">
+            <button data-modal-title onClick={onClose} aria-label="閉じる" className="press flex size-[40px] shrink-0 items-center justify-center rounded-full">
               <ArrowLeft size={22} strokeWidth={2} absoluteStrokeWidth color={HEAD} />
             </button>
             <span className="min-w-0 flex-1">
