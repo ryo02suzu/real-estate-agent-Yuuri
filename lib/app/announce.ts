@@ -1,14 +1,17 @@
 // 画面読み上げへのお知らせ（A11Y-03。docs/features.md の 200 の C）。前は、調べ終わったこと・読めなかったことが、画面読み上げに何も
 // 伝わらなかった（スマホは何も、PC は「調べています…」だけ）。各画面（PC・スマホ）に、見えない polite の領域を 1 つだけ置き
 // （components/live-region.tsx。いつも置いておき、中の字だけを変える）、節目だけを短く言う：
-// - 結果を出した（「〈住所〉の結果を出しました」。住所は端末の中で読み上げるだけで、残さない・送らない）
+// - 結果を出した（「〈住所〉の結果を出しました」。住所は端末の中で読み上げるだけで、残さない・送らない）。見つからない・入力が足りない・
+//   候補から選ぶときは、見えている見出しと同じ字（shownMessage）
 // - 読み込みが落ち着いたとき（読み込み中が 1.5 秒続けて 0）に、読めなかった項目があれば「読み込めなかった項目が N 件あります」
 // - 読み直したあと落ち着いたら「読み直しました」（まだ読めなければ「読み直しましたが、読み込めなかった項目が N 件あります」）
 // データが 1 つ届くたびには言わない。続けて言うときは 2.5 秒あける（前の文を読み終える前に次の文で消さない。間に来た文は最新の 1 つだけ）。
 // コピーのお知らせ（PC の components/desk/ui.tsx のトースト）・地図の重ねの一言（components/live-map.tsx）は、それぞれの role=status が言うので、
 // ここでは言わない（二重にしない）
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { LookupResult } from "@/lib/roadmap";
 import { useRetryCount } from "./reload";
+import { vagueInput } from "./vague-input";
 
 /** 続けて言うときにあける間 */
 export const GAP_MS = 2500;
@@ -70,6 +73,20 @@ export function useAnnouncement(): string {
 
 /** 「〈住所〉の結果を出しました」（地図で選んだ所など、名前が無ければ「選んだ場所」） */
 export const resultMessage = (label: string): string => `${label.trim() || "選んだ場所"}の結果を出しました`;
+/**
+ * 結果の画面を出したときに言うこと。物件の結果（ok・未対応の市区町村）は「〈住所〉の結果を出しました」。見つからない・入力が足りない・
+ * 候補から選ぶときは、見えている見出しと同じ字（入力が足りないときは vagueInput の見出し。候補の見出しは PC とスマホで違うので desk で
+ * 分ける）。前は、「番地だけでは調べられません」のカードでも「1-2-3の結果を出しました」と言っていた（確かめ 8 の M2）
+ */
+export function shownMessage(label: string, query: string, result: LookupResult, desk: boolean): string {
+  if (result.status === "not_found") return result.reason ? vagueInput(result.reason).title : result.miss ? `町名「${result.miss.typed}」が見つかりませんでした` : "住所が見つかりませんでした";
+  if (result.status === "choose") {
+    if (result.miss) return `町名「${result.miss.typed}」が見つかりませんでした`;
+    if (desk) return `「${query}」に当てはまる場所が複数あります`;
+    return result.near ? "近い名前の町が複数あります" : "当てはまる場所が複数あります";
+  }
+  return resultMessage(label);
+}
 /** 「読み込めなかった項目が N 件あります」 */
 export const unreadMessage = (n: number): string => `読み込めなかった項目が ${n} 件あります`;
 

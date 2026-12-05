@@ -41,7 +41,7 @@ import { StorageSheet } from "./app/info";
 import { useStandalone } from "./app/install";
 import { LiveRegion } from "./live-region";
 import { displayAddress } from "./app/r-ui";
-import { announce, resultMessage } from "@/lib/app/announce";
+import { announce, shownMessage } from "@/lib/app/announce";
 import { OFFLINE_NOTE, useOffline } from "./use-offline";
 import { composing } from "@/lib/app/ime";
 import { hasModal } from "./modal-focus";
@@ -196,9 +196,9 @@ export function DesktopShell({
   const vp = useViewport();
   // オフラインの間、読み込みはつながるまで待つ（lib/net.ts）ので、そのことを上の帯に出す（スマホと同じ一言）
   const offline = useOffline();
-  // 結果を出したら、画面読み上げに「〈住所〉の結果を出しました」（調べた失敗は上の帯の role=alert が言うので、ここでは言わない）
+  // 結果を出したら、画面読み上げに「〈住所〉の結果を出しました」（見つからない・入力が足りない・候補から選ぶときは見出しの字。lib/app/announce.ts の shownMessage。調べた失敗は上の帯の role=alert が言うので、ここでは言わない）
   useEffect(() => {
-    if (shown) announce(resultMessage(displayAddress(shown.query)));
+    if (shown) announce(shownMessage(displayAddress(shown.query), shown.query, shown.result, true));
   }, [shown]);
   // キーボードで調べた（Enter・キーで選んだ候補）ときだけ、結果を出したらフォーカスをカルテの見出し（見つからない・選ぶときは
   // 真ん中のカード）へ移す（前は body に落ち、Tab で地図の部品から順にたどり直していた）。マウス・指で調べたときは動かさない

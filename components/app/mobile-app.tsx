@@ -87,7 +87,7 @@ import { RetryAllButton, useReloadNeeded } from "../retry-button";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
 import { DiagSheet, useDiagOpen } from "../diag-sheet";
 import { checkBuild, notePart } from "@/lib/diag";
-import { announce, resultMessage, useLoadAnnouncer } from "@/lib/app/announce";
+import { announce, shownMessage, useLoadAnnouncer } from "@/lib/app/announce";
 import { LiveRegion } from "../live-region";
 import { placeDate, placeOf, plainPoint, unmovedPlace } from "@/lib/app/picked-places";
 import { parcelDoc } from "@/lib/app/parcel-doc";
@@ -306,7 +306,7 @@ export function MobileApp(props: MobileAppProps) {
   const diagOpen = useDiagOpen();
   // 画面読み上げへのお知らせ（lib/app/announce.ts）：結果を出した・調べられなかった（スマホの一言の帯は読み上げの領域ではないので、ここで言う）
   useEffect(() => {
-    if (shown) announce(resultMessage(displayAddress(shown.query)));
+    if (shown) announce(shownMessage(displayAddress(shown.query), shown.query, shown.result, false));
   }, [shown]);
   useEffect(() => {
     if (error) announce(error);
