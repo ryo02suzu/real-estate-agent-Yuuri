@@ -1041,11 +1041,12 @@
   /* 余白（左 8px・右 28px）と外の空き 10px の分も引く */
   max-width: calc(100vw - var(--desk-left, 16px) - var(--desk-right, 16px) - 52px);
 }
-/* ホーム（物件を出していない間）は出典の枠を 4 行まで（ほかは 3 行。globals.css の PC-08）。夕・夜の「夜の街の明かり」の出典は
-   幅 1024〜1300px くらいで 4 行になり、最後の「…人口を加工して作成」（CC BY 4.0 の、加工したことの表示）がスクロールしないと
-   見えなかった。字は削らない。確かめ 8 の L3 */
-.desk[data-home="1"] .desk-stage .maplibregl-ctrl-attrib-inner {
-  max-height: 80px;
+/* PC の地図の出典の枠は、出ている出典が全部入る高さまで伸ばす（globals.css の PC-08 の 3 行までは PC では使わない）。
+   夕・夜のホームの「夜の街の明かり」は幅 1024〜1300px くらいで 4 行（確かめ 8 の L3。前はホームだけ 4 行まで）、ホームから物件へ飛ぶ間
+   （朝などで、背景の日本と地理院の写真の出典が並ぶ数秒）は 6〜10 行になり、「…を加工して作成」などがスクロールしないと見えなかった。
+   字は削らない。何もしていない画面はどれも 4 行以下なので、高さは前と同じ（確かめ直し 2026-12-05・2回目） */
+.desk .desk-stage .maplibregl-ctrl-attrib-inner {
+  max-height: none;
 }
 .desk .desk-stage .maplibregl-ctrl-bottom-left {
   left: var(--desk-left, 16px);

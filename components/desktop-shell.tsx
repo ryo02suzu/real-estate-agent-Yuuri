@@ -469,7 +469,7 @@ export function DesktopShell({
 
   return (
     <BackContext.Provider value={back}>
-    <div className="desk" data-theme={prefs.theme} data-home={ok ? undefined : "1"} data-karte={karteShown ? "1" : undefined} data-wide={wide ? "1" : undefined} data-ovwide={overlay === "docs" || overlay === "compare" ? "1" : undefined} data-ov={overlay ? "1" : undefined} data-view={view} data-motion={motionOn ? undefined : "off"} style={deskStyle}>
+    <div className="desk" data-theme={prefs.theme} data-karte={karteShown ? "1" : undefined} data-wide={wide ? "1" : undefined} data-ovwide={overlay === "docs" || overlay === "compare" ? "1" : undefined} data-ov={overlay ? "1" : undefined} data-view={view} data-motion={motionOn ? undefined : "off"} style={deskStyle}>
       {/* キーボードで最初に止まる所（ふだんは見えない。Tab で止まると左上に出る）。前は地図・ズーム・出典・地図の道具の
           17 番目にやっと検索欄だった。リンク（#…）にしないのは、URL の # を住所の受け渡しに使っているため */}
       <button type="button" className="btn desk-skip" onClick={() => focusAddress()}>
