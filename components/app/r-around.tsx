@@ -8,11 +8,11 @@ import type { ReactNode } from "react";
 import { livingScores, totalScore } from "@/lib/app/scores";
 import { POI_SOURCES, type PoiWalk } from "@/lib/roadmap/poi";
 import { schoolGaps, schoolGapShort, schoolLabel } from "@/lib/roadmap/school";
-import { lineLabel } from "@/lib/roadmap/walk";
+import { lineLabel, walkMinText } from "@/lib/roadmap/walk";
 import { G, GCard, GNote, GRow, NUM, TILE } from "./g-ui";
 import { AwardFill, CapFill, CutleryFill, PillIcon, TrainOutline, TreeFill } from "./icons";
 import { PropertyMap } from "./property-map";
-import { KIND_STYLE, metersText, wayMeters } from "./shared";
+import { KIND_STYLE, metersText } from "./shared";
 import { projector } from "./tile-map";
 import type { TabProps } from "./types";
 import { Stars } from "./ui";
@@ -51,9 +51,9 @@ export const CATS: { kinds: number[]; title: string; icon: ReactNode }[] = [
   { kinds: [13], title: "飲食店", icon: <CutleryFill size={14} color="#ffc56b" /> },
 ];
 
-/** 「徒歩6分」（道のりが分からなければ直線距離） */
+/** 「徒歩約6分」（道のりが分からなければ直線距離） */
 function walkText(w: { routed: boolean; minutes?: number; meters?: number; straight: number }): string {
-  return w.routed && w.minutes !== undefined ? `徒歩${w.minutes}分` : `直線${metersText(w.straight)}`;
+  return w.routed && w.minutes !== undefined ? walkMinText(w.minutes) : `直線${metersText(w.straight)}`;
 }
 
 export function AroundTab({ result, data, open, expand, mapApps, has3d }: TabProps) {
@@ -93,7 +93,7 @@ export function AroundTab({ result, data, open, expand, mapApps, has3d }: TabPro
           iconBg="rgba(69,211,158,0.14)"
           title={school.title}
           sub={school.sub}
-          right={e ? (e.walk ? `徒歩${e.walk.minutes}分` : e.distance !== undefined ? `直線${metersText(e.distance)}` : undefined) : undefined}
+          right={e ? (e.walk ? walkMinText(e.walk.minutes) : e.distance !== undefined ? `直線${metersText(e.distance)}` : undefined) : undefined}
           rightColor={e?.walk ? G.gold : G.sub}
           minH={56}
           onClick={schools.status === "ok" || schools.status === "none" ? () => open("schools") : undefined}
@@ -236,7 +236,8 @@ function CatCell({ title, icon, poi, loading, failed, noData, onClick }: { title
         {poi ? shortName(poi.name) : loading ? WAIT : failed ? "読み込めず" : noData ? "MICHILU 未対応" : "該当なし"}
       </span>
       <span className="mt-[3px] block truncate leading-none" style={{ fontSize: 10.5, color: poi?.routed ? G.gold : G.faint, minHeight: 11 }}>
-        {poi ? `${walkText(poi)}・${metersText(wayMeters(poi))}` : loading || failed ? "" : "約1.2km以内"}
+        {/* 幅 375px のマスに入るのは「徒歩約5分」まで。道のりの距離は、押して開くシートに出す */}
+        {poi ? walkText(poi) : loading || failed ? "" : "約1.2km以内"}
       </span>
     </>
   );

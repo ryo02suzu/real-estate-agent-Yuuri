@@ -7,7 +7,7 @@
 // 街の模型が出せない端末では、いちばん上に平らな地図を出す
 import { Check, ChevronRight, Copy, Eye, EyeOff, ListChecks, Map as MapIcon, SquareArrowOutUpRight, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { areaLabel, parcelAreaM2 } from "@/lib/app/area";
+import { areaLabel, parcelAreaM2, tsuboNum } from "@/lib/app/area";
 import { ratioHint, refLandPoint } from "@/lib/app/ratio-hint";
 import type { Triage } from "@/lib/app/triage";
 import { topActions } from "@/lib/app/todo";
@@ -33,8 +33,7 @@ import { useOffline } from "../use-offline";
 import { itemList, WAIT } from "@/lib/app/load-words";
 import { statusSummary } from "./status";
 import type { TabProps } from "./types";
-
-const TSUBO = 400 / 121;
+import { walkMinText } from "@/lib/roadmap/walk";
 
 export function BasicTab({ result, data, go, open, expand, mapApps, statuses, record, triage, checklist, has3d, neighbors, setNeighbors, pick, motion }: TabProps) {
   const { zoning, parcels, building, stations, schools, landPrice } = data;
@@ -135,7 +134,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
           <GCell
             label={condo ? "敷地全体の面積（図面上）" : "面積（図面上）"}
             value={parcels.status === "loading" ? <GFaint>{WAIT}</GFaint> : area ? <span style={NUM}>約{areaLabel(area, roughArea)}㎡</span> : <GFaint>{parcels.status === "error" ? "読み込めず" : townCenter || offLot ? "場所を直すと出ます" : "登記で確認"}</GFaint>}
-            sub={area ? (roughArea ? `公図の形からの目安・約${Math.round(area / TSUBO)}坪` : parcels.status === "ok" && parcels.kind === "address" ? `住所の地点の筆（参考）・約${(area / TSUBO).toFixed(1)}坪` : `約${(area / TSUBO).toFixed(1)}坪・公簿は登記で確認`) : ""}
+            sub={area ? (roughArea ? `公図の形からの目安・約${tsuboNum(area, true)}坪` : parcels.status === "ok" && parcels.kind === "address" ? `住所の地点の筆（参考）・約${tsuboNum(area)}坪` : `約${tsuboNum(area)}坪・公簿は登記で確認`) : ""}
             onClick={parcel ? () => open("parcel") : undefined}
           />
           <GCell
@@ -148,7 +147,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
           <GCell
             label="最寄り駅"
             value={stations.status === "loading" ? <GFaint><Wait state={stations} /></GFaint> : st ? `${st.name}駅` : <GFaint>{stations.status === "error" ? "読み込めず" : "近くに駅なし"}</GFaint>}
-            sub={st ? (st.routed ? `徒歩${st.minutes}分・${metersText(st.meters)}` : `直線${metersText(st.straight)}`) : ""}
+            sub={st ? (st.routed ? `${walkMinText(st.minutes)}・${metersText(st.meters)}` : `直線${metersText(st.straight)}`) : ""}
             onClick={() => open("stations")}
             action={stations.status === "error" && <RetryButton source="stations" what="最寄り駅" tone="glass" />}
           />
@@ -166,7 +165,7 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
                 <GFaint>{schools.status === "error" ? "読み込めず" : schoolWhy === "absent" ? "国のデータなし" : schoolWhy === "outside" ? "該当なし" : "データなし"}</GFaint>
               )
             }
-            sub={school ? (school.walk ? `徒歩${school.walk.minutes}分` : school.owner ? `${school.owner}立` : "小学校区") : schoolWhy === "absent" || schoolWhy === "outside" ? "教育委員会で確認" : schoolWhy ? schoolGapShort(schoolWhy, result.municipality.name) : ""}
+            sub={school ? (school.walk ? walkMinText(school.walk.minutes) : school.owner ? `${school.owner}立` : "小学校区") : schoolWhy === "absent" || schoolWhy === "outside" ? "教育委員会で確認" : schoolWhy ? schoolGapShort(schoolWhy, result.municipality.name) : ""}
             onClick={schools.status === "ok" || schools.status === "none" ? () => open("schools") : undefined}
             action={schools.status === "error" && <RetryButton source="schools" what="学区" tone="glass" />}
           />

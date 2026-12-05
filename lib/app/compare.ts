@@ -2,6 +2,7 @@
 // 比べる値は、物件の画面が読んだデータから作った「その時点の写し」（面積・坪・隣地・辺の数・道路の筆と接する長さ・用途地域・駅・
 // 地価の地点・ハザード（国のデータの 1 行の事実）・調査の進み具合）。良し悪しは決めない（色で「良い値」を示さない。数は地図データからの目安）
 import { historyKey, type HistoryItem } from "../history";
+import { tsuboNum } from "./area";
 
 /** 並べられる数（PC の画面の幅で読める数） */
 export const COMPARE_MAX = 4;
@@ -88,8 +89,6 @@ export function clearCompare(): CompareItem[] {
 
 export const compareKey = (h: HistoryItem) => historyKey(h);
 
-const TSUBO_M2 = 400 / 121;
-
 /** 面積の字（目安の筆は 10㎡ 単位） */
 export function areaCell(c: CompareItem): string | undefined {
   if (!c.area) return undefined;
@@ -98,7 +97,7 @@ export function areaCell(c: CompareItem): string | undefined {
 
 export function tsuboCell(c: CompareItem): string | undefined {
   if (!c.area) return undefined;
-  return c.rough ? `約${Math.round(c.area / TSUBO_M2)}坪` : `${(c.area / TSUBO_M2).toFixed(1)}坪`;
+  return c.rough ? `約${tsuboNum(c.area, true)}坪` : `${tsuboNum(c.area)}坪`;
 }
 
 /** 前の版が保存したハザードの字（「低い（目安）」など。安全かどうかの評価に読めるので出さない） */

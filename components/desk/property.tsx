@@ -6,7 +6,7 @@
 import { ChevronRight, Copy, Info, Share2, Star, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { parcelAreaM2, TSUBO_M2 } from "@/lib/app/area";
+import { parcelAreaM2, tsuboNum } from "@/lib/app/area";
 import type { CompareItem } from "@/lib/app/compare";
 import { compareKey } from "@/lib/app/compare";
 import { docText } from "@/lib/app/doc";
@@ -63,6 +63,7 @@ import { Stage3D, type Engine, type StageControls } from "./stage-3d";
 import { TriageOverlay } from "./triage";
 import { BodyPortal, copyText, Overlay, Ring, RingMini, type Toast } from "./ui";
 import { composing } from "@/lib/app/ime";
+import { walkMinText } from "@/lib/roadmap/walk";
 
 export type PropOverlay = "triage" | "docs" | "deals" | "copy";
 /** 3D の層のボタン（Google の 3D：筆・地番と駅・学校。代わりの 3D：見せ方） */
@@ -211,8 +212,8 @@ export function DeskProperty(props: Props) {
   const where = displayAddress(result.matchedAddress);
   const town = result.town || where;
   const areaText = lotArea ? (rough ? `約${Math.round(lotArea / 10) * 10}` : `約${lotArea.toFixed(0)}`) : undefined;
-  const tsuboText = lotArea ? (rough ? `約${Math.round(lotArea / TSUBO_M2)}` : (lotArea / TSUBO_M2).toFixed(1)) : undefined;
-  const lotAreaLine = lotArea ? `約${rough ? Math.round(lotArea / 10) * 10 : lotArea.toFixed(2)}㎡（約${rough ? Math.round(lotArea / TSUBO_M2) : (lotArea / TSUBO_M2).toFixed(1)}坪）` : undefined;
+  const tsuboText = lotArea ? (rough ? `約${tsuboNum(lotArea, true)}` : tsuboNum(lotArea)) : undefined;
+  const lotAreaLine = lotArea ? `約${rough ? Math.round(lotArea / 10) * 10 : lotArea.toFixed(2)}㎡（約${tsuboNum(lotArea, rough)}坪）` : undefined;
 
   // 左の列の「いまの物件」
   const { onInfo } = props;
@@ -318,7 +319,7 @@ export function DeskProperty(props: Props) {
       corners,
       road,
       zoning: y ? `${youtoShort(y.name)}${y.bcr && y.far ? ` ${y.bcr}/${y.far}` : ""}` : undefined,
-      station: st ? `${st.name}駅 ${st.routed ? `徒歩${st.minutes}分` : `直線${distanceText(st.straight)}`}` : undefined,
+      station: st ? `${st.name}駅 ${st.routed ? walkMinText(st.minutes) : `直線${distanceText(st.straight)}`}` : undefined,
       price: top ? `${top.kind} ${priceText(top.price)}（${distanceText(top.distance)}）` : undefined,
       hazard: total?.headline,
       done: data.triage.actions.filter((a) => checklist.done.has(a.id)).length,

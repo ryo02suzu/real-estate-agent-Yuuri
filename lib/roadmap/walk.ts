@@ -56,6 +56,9 @@ const ROAD_TILE = (x: number, y: number) => `https://cyberjapandata.gsi.go.jp/xy
 /** 道路距離から徒歩の分数（不動産広告の決まり：80m を1分、1分未満は1分に切り上げ） */
 export const walkMinutes = (meters: number) => Math.max(1, Math.ceil(meters / 80));
 
+/** 徒歩の分数の書き方（地図の道のりから出した目安なので、どの画面・書類でも「約」を付ける）：「徒歩約6分」 */
+export const walkMinText = (minutes: number) => `徒歩約${minutes}分`;
+
 /** 道のりを使うか：直線の 3 倍（近い所は直線＋600m）を超える道のりは、道がつながっていない（川・線路の向こうなど）とみなす */
 export const routedOk = (meters: number | undefined, straight: number): meters is number => meters !== undefined && meters <= Math.max(straight * 3, straight + 600);
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import SRC from "./data/station-source.json";
 import { REGIONS } from "./regions";
 import type { LngLat } from "./parcel";
-import { isCableOnly, lineLabel, nearbyStations, nearestStations, stationLine, walkDistances, walkMinutes, type Station } from "./walk";
+import { isCableOnly, lineLabel, nearbyStations, nearestStations, stationLine, walkDistances, walkMinText, walkMinutes, type Station } from "./walk";
 
 // 緯度 35.5・経度 139.6 のあたり。1m ≒ 経度 0.0000110・緯度 0.0000090
 const X = 139.6;
@@ -13,6 +13,11 @@ const my = 1 / 110_950;
 const at = (e: number, n: number): LngLat => [X + e * mx, Y + n * my];
 
 describe("徒歩の道のり", () => {
+  it("徒歩の分数はどこでも「徒歩約6分」（地図の道のりからの目安。COPY-07）", () => {
+    expect(walkMinText(6)).toBe("徒歩約6分");
+    expect(walkMinText(walkMinutes(420))).toBe("徒歩約6分");
+  });
+
   it("道路に沿った距離（道路に出るまで・道路から駅までの直線も足す）", () => {
     // 東西の道（北 0m）と、東 300m で北へ曲がる道。駅は東 300m・北 200m の道の脇（東 10m）
     const lines = [

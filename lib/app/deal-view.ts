@@ -1,6 +1,6 @@
 // 実際の取引事例（不動産情報ライブラリ）の1件を、何の売買か・広さ・築年数が一目で分かる言葉にする（スマホの相場のタブ）。
 // 「宅地(土地と建物)」は戸建てだけでなく、アパート・店舗つきの建物の売買も入るので、建物の用途（Use）で言い分ける
-import { TSUBO_M2 } from "./area";
+import { tsuboNum } from "./area";
 import { areaCap, areaOf, dealKind, type DealKind, type DealRecord } from "../roadmap/deals";
 
 /** 絞り込みの札の名前 */
@@ -54,7 +54,7 @@ export function builtText(r: DealRecord): string | undefined {
 }
 
 const sqm = (v: number) => v.toLocaleString("ja-JP", { maximumFractionDigits: 1 });
-const tsubo = (v: number) => (v / TSUBO_M2).toFixed(1);
+const tsubo = (v: number) => tsuboNum(v);
 
 /** 広さと建物の中身：土地の面積・延床・専有面積・間取り・築年数・構造（分かるものだけ） */
 export function dealFacts(r: DealRecord): string[] {

@@ -95,7 +95,7 @@ import { dataHints, roadSides } from "@/lib/app/todo";
 import { confirmedItems } from "@/lib/app/confirmed";
 import { useSender } from "@/lib/sender";
 import { buildDraft } from "@/lib/draft";
-import { parcelAreaM2, TSUBO_M2 } from "@/lib/app/area";
+import { parcelAreaM2, tsuboNum } from "@/lib/app/area";
 import { DraftSheet } from "../draft-sheet";
 import { FullMap } from "../full-map";
 import { GuideMapSheet } from "../guide-map";
@@ -2582,7 +2582,7 @@ function PropertyView({
   const lotRough = !!(lotParcel?.estimated || lotParcel?.sanko);
   // 上の帯と見出しの「コピー」の名前：地番で調べた筆は地番まで写すので「住所と地番」（写すものと名前を合わせる）
   const copyName = copyHasLot(result) ? "住所と地番" : "住所";
-  const lotAreaText = lotArea ? `約${areaLabel(lotArea, lotRough)}㎡（約${lotRough ? Math.round(lotArea / TSUBO_M2) : (lotArea / TSUBO_M2).toFixed(1)}坪）` : undefined;
+  const lotAreaText = lotArea ? `約${areaLabel(lotArea, lotRough)}㎡（約${tsuboNum(lotArea, lotRough)}坪）` : undefined;
   const eyebrow = result.addressKept
     ? "住所で調べて、地図で場所を直した"
     : result.picked
@@ -2603,8 +2603,8 @@ function PropertyView({
           約{areaLabel(lotArea, !!(lotParcel?.estimated || lotParcel?.sanko))}㎡
           <span className="opacity-60">・</span>
           {lotParcel?.estimated || lotParcel?.sanko
-            ? `約${Math.round(lotArea / TSUBO_M2)}坪（目安）`
-            : `${(lotArea / TSUBO_M2).toFixed(1)}坪`}
+            ? `約${tsuboNum(lotArea, true)}坪（目安）`
+            : `${tsuboNum(lotArea)}坪`}
         </HeroChip>
       )}
       {lotParcel && (lotParcel.estimated || lotParcel.sanko) && (

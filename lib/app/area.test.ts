@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaText, averageWidthM, clipRing, ringAreaM2, TSUBO_M2 } from "./area";
+import { areaText, averageWidthM, clipRing, ringAreaM2, TSUBO_M2, tsuboNum } from "./area";
 import { tileBounds, tileOf, type LngLat } from "../roadmap/parcel";
 
 // 東京の緯度で、東西・南北に約10mの四角
@@ -25,6 +25,14 @@ describe("筆の面積", () => {
 
   it("坪と㎡の表示", () => {
     expect(areaText(100)).toBe(`約100.00㎡（約${(100 / TSUBO_M2).toFixed(2)}坪）`);
+  });
+
+  it("坪の数は千の位で区切る（値は今までの小数1桁・整数の丸めのまま。COPY-07）", () => {
+    expect(tsuboNum(166)).toBe("50.2");
+    expect(tsuboNum(166)).toBe((166 / TSUBO_M2).toFixed(1));
+    expect(tsuboNum(4081)).toBe("1,234.5");
+    expect(tsuboNum(28_839, true)).toBe("8,724");
+    expect(tsuboNum(221, true)).toBe("67");
   });
 });
 

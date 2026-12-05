@@ -42,6 +42,7 @@ import type { NeighborPlan } from "../app/neighbor-plan";
 import type { TopicStatus } from "../app/status";
 import type { FrontRoad } from "../app/types";
 import type { Ok, PropertyData } from "../app/use-property";
+import { walkMinText } from "@/lib/roadmap/walk";
 
 export type SectionKey = "basic" | "road" | "law" | "hazard" | "around" | "price" | "parcel";
 
@@ -116,7 +117,7 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
       const es = data.schools.status === "ok" ? data.schools.schools.elementary : undefined;
       // 読めなかったときは「—」でなく「読み込めず」（ほかの項目と同じ字）
       if (!st && !es && (data.stations.status === "error" || data.schools.status === "error" || data.around.status === "error")) return "読み込めず";
-      return [st ? `${st.name}駅${st.routed ? ` 徒歩${st.minutes}分` : ""}` : data.stations.status === "loading" ? WAIT : "", es?.name ?? ""].filter(Boolean).join("・") || "—";
+      return [st ? `${st.name}駅${st.routed ? ` ${walkMinText(st.minutes)}` : ""}` : data.stations.status === "loading" ? WAIT : "", es?.name ?? ""].filter(Boolean).join("・") || "—";
     }
     case "price": {
       if (data.landPrice.status !== "ok") return data.landPrice.status === "loading" ? WAIT : "読み込めず";
@@ -395,7 +396,7 @@ function Hazard({ ctx }: { ctx: SectionCtx }) {
         <dt>災害履歴</dt>
         <dd>{data.rireki.status === "loading" ? <Wait state={data.rireki} /> : rireki.length ? `${rireki.length}件（${rirekiLine(rireki[0])}）` : data.rireki.status === "ok" ? "近くの記録なし" : data.rireki.status === "error" ? <NotRead source="rireki" what="災害履歴" error={data.rireki.error} /> : "—"}</dd>
         <dt>避難場所</dt>
-        <dd>{data.evac.status === "loading" ? <Wait state={data.evac} /> : evac[0] ? `${evac[0].name}（${evac[0].walk ? `徒歩${evac[0].walk.minutes}分` : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? EVAC_NONE : <NotRead source="evac" what="避難場所" error={data.evac.status === "error" ? data.evac.error : undefined} />}</dd>
+        <dd>{data.evac.status === "loading" ? <Wait state={data.evac} /> : evac[0] ? `${evac[0].name}（${evac[0].walk ? walkMinText(evac[0].walk.minutes) : `直線${Math.round(evac[0].straight)}m`}）` : data.evac.status === "ok" ? EVAC_NONE : <NotRead source="evac" what="避難場所" error={data.evac.status === "error" ? data.evac.error : undefined} />}</dd>
       </dl>
       <p className="desk-small">{liq ? LIQ_CREDIT : "国土交通省 不動産情報ライブラリ・国土数値情報など（参考）。"}</p>
       <Row>

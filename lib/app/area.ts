@@ -86,6 +86,15 @@ export function averageWidthM(pieces: readonly ParcelPiece[]): number | undefine
   return area > 0 && perim > 0 ? (2 * area) / perim : undefined;
 }
 
+/**
+ * 坪の数（千の位の区切り付き）：「50.3」「1,234.5」。公図から推定した筆・市の地番参考図の筆（rough）は整数の目安「8,724」。
+ * 「約」は呼ぶ側で付ける（㎡と並べる所は前の「約」1つで足りる）
+ */
+export function tsuboNum(m2: number, rough = false): string {
+  const t = m2 / TSUBO_M2;
+  return rough ? Math.round(t).toLocaleString("ja-JP") : Number(t.toFixed(1)).toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
 /** 「約123.45㎡（約37.34坪）」 */
 export function areaText(m2: number): string {
   const f = (v: number) => v.toLocaleString("ja-JP", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

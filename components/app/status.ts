@@ -15,6 +15,7 @@ import { noneLabel, zoningArea } from "@/lib/roadmap/zoning";
 import { pointOffLot, registryNeighbors, type ParcelInfo } from "../parcel-card";
 import type { StatusKey } from "./tokens";
 import type { Ok, PropertyData } from "./use-property";
+import { walkMinText } from "@/lib/roadmap/walk";
 
 export type TopicStatus = {
   topic: RecordTopic;
@@ -165,7 +166,7 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
         hint: "読み直すか、現地で確認",
         retry: [...(stations.status === "error" ? ["stations"] : []), ...(around.status === "error" ? ["around"] : [])],
       });
-    else push("around", { status: "auto", chip: "取得済み", value: `${st ? `${st.name}駅${st.routed ? ` 徒歩${st.minutes}分` : ""}` : "近くに駅なし"}・施設 ${around.status === "ok" ? around.all.length : 0}件`, hint });
+    else push("around", { status: "auto", chip: "取得済み", value: `${st ? `${st.name}駅${st.routed ? ` ${walkMinText(st.minutes)}` : ""}` : "近くに駅なし"}・施設 ${around.status === "ok" ? around.all.length : 0}件`, hint });
   }
   // 地番・土地
   {

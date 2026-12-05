@@ -21,6 +21,7 @@ import type { HazardPick, TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
 import { WAIT_CHIP } from "@/lib/app/load-words";
+import { walkMinText } from "@/lib/roadmap/walk";
 
 const ICONS: Record<HazardPick | "ekijo", ReactNode> = {
   flood: <WavesFill size={19} color="#8ec5ff" />,
@@ -176,7 +177,7 @@ export function HazardTab({ result, data, open, expand, has3d, hazard: shown, se
           icon={<Runner size={20} color="#8ff0c8" />}
           iconBg="rgba(69,211,158,0.14)"
           title={`避難場所${site ? `：${site.name}` : ""}`}
-          right={<GBadge tone={siteM !== undefined && siteM <= EVAC_NEAR_M ? "near" : "none"}>{evac.status === "loading" ? WAIT_CHIP : evac.status === "error" ? "読み込めず" : site ? (site.walk ? `徒歩${site.walk.minutes}分` : `直線${metersText(site.straight)}`) : EVAC_NONE_SHORT}</GBadge>}
+          right={<GBadge tone={siteM !== undefined && siteM <= EVAC_NEAR_M ? "near" : "none"}>{evac.status === "loading" ? WAIT_CHIP : evac.status === "error" ? "読み込めず" : site ? (site.walk ? walkMinText(site.walk.minutes) : `直線${metersText(site.straight)}`) : EVAC_NONE_SHORT}</GBadge>}
           onClick={() => open("evac")}
           minH={52}
         />
