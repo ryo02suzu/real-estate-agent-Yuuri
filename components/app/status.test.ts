@@ -140,11 +140,11 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     const loading = { ...failedAll, roads: { status: "loading" } } as unknown as PropertyData;
     const road = (offline: boolean) => topicStatuses(result, loading, undefined, offline).find((x) => x.topic === "road")!;
     expect(road(true).value).toBe("オフラインです。つながると自動で読み直します");
-    expect(road(false).value).toBe("市の道路データを読み込んでいます…");
+    expect(road(false).value).toBe("市区町村の道路データを読み込んでいます…");
     // ネット非公開の市町村でも、端末がつながっていればオフラインとは言わない
     const none = findMunicipality("11224") ?? m;
     const closed = topicStatuses({ ...result, municipality: { ...none, coverage: "none" } }, loading, undefined, false).find((x) => x.topic === "road")!;
-    expect(closed.value).toBe("市の道路データを読み込んでいます…");
+    expect(closed.value).toBe("市区町村の道路データを読み込んでいます…");
     expect(closed.hint).toContain("窓口で種別を確認");
   });
 
@@ -152,7 +152,7 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
     const gone = { ...failedAll, roads: { status: "error", error: new NetError("gone", SOURCE.city, 400) }, parcels: { status: "error", error: new NetError("noanswer", SOURCE.store) } } as unknown as PropertyData;
     const s = topicStatuses(result, gone, undefined);
     const road = s.find((x) => x.topic === "road")!;
-    expect(road).toMatchObject({ status: "failed", chip: "読み込めず", value: "市の道路データを読み込めませんでした。公開データの場所が変わりました（MICHILU の更新待ち）。", hint: "公式図で確認" });
+    expect(road).toMatchObject({ status: "failed", chip: "読み込めず", value: "市区町村の道路データを読み込めませんでした。公開データの場所が変わりました（MICHILU の更新待ち）。", hint: "公式図で確認" });
     expect(road.retry).toBeUndefined();
     // ほかの失敗（応答なし）は今までどおり読み直せる
     expect(s.find((x) => x.topic === "parcel")).toMatchObject({ hint: "読み直すか、公図で確認", retry: ["parcels"] });
@@ -170,7 +170,10 @@ describe("調査の状況の、読めなかった行の「読み直す」（2026
   it("道路種別の図がネットに無いわけを取り違えない：非公開・調査中・都市計画区域外（N1。前は 3 つとも「ネット非公開の市町村」）", () => {
     const none = { ...failedAll, roads: { status: "none" } } as unknown as PropertyData;
     const road = (coverage: "none" | "unknown" | "outside") => topicStatuses({ ...result, links: [], municipality: { ...m, coverage } }, none, undefined).find((x) => x.topic === "road")!;
-    expect(road("none")).toMatchObject({ chip: "未確認", value: "道路種別：未確認（ネット非公開の市町村）", hint: "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" });
+    expect(road("none")).toMatchObject({ chip: "未確認", value: "道路種別：未確認（ネット非公開の市町村）", hint: "窓口で種別を確認（電話では答えてもらえません） → 幅員・接道" });
+    // 電話で答えない市区町村（渋谷区）のときだけ、そう書く（前はどこでも「電話不可の市あり」。COPY-19）
+    const phoneOk = topicStatuses({ ...result, links: [], municipality: { ...m, coverage: "none" }, contact: { dept: "建築指導課" } } as typeof result, none, undefined).find((x) => x.topic === "road")!;
+    expect(phoneOk.hint).toBe("窓口で種別を確認 → 幅員・接道");
     expect(road("unknown")).toMatchObject({ chip: "未確認", value: "道路種別：未確認（道路図の公開の有無は調査中）" });
     expect(road("outside")).toMatchObject({ chip: "未確認", value: "道路種別：未確認（都市計画区域外）", hint: "建築の扱い（接道など）は窓口で確認" });
   });

@@ -121,7 +121,7 @@ export type Action = {
   where: string;
   /** 確かめること */
   what: string[];
-  /** 連絡の仕方・注意（「電話では答えてもらえない。窓口で確認」） */
+  /** 連絡の仕方・注意（「電話では答えてもらえません（窓口・FAX・メール）。」） */
   how?: string;
   phone?: string;
   links?: Link[];
@@ -160,7 +160,7 @@ function roadIssues(roads: NearbyRoad[]): Issue[] {
       level: "warn",
       topic: "road",
       title: "前面道路が2項道路（幅4m未満）の可能性",
-      detail: `${where}は市の地図で「${r.label}」。建て替えのときは道路の中心から2mまで下がる（セットバック）必要があり、その分は敷地面積に入りません。`,
+      detail: `${where}は市区町村の地図で「${r.label}」。建て替えのときは道路の中心から2mまで下がる（セットバック）必要があり、その分は敷地面積に入りません。`,
       confirm: "セットバックの位置・距離と中心線の確定を窓口で",
     });
   else if (/法定外|未判定/.test(s) || /道路以外|非道路|指定外|法外|42条以外|43条/.test(r.label.normalize("NFKC")))
@@ -169,7 +169,7 @@ function roadIssues(roads: NearbyRoad[]): Issue[] {
       level: "warn",
       topic: "road",
       title: "前面道路が建築基準法の道路でない可能性",
-      detail: `${where}は市の地図で「${r.label}」。建築基準法の道路に2m以上接していないと、原則として建物を建てられません（43条）。許可（43条2項）の例があるかも含めて窓口で確かめてください。`,
+      detail: `${where}は市区町村の地図で「${r.label}」。建築基準法の道路に2m以上接していないと、原則として建物を建てられません（43条）。許可（43条2項）の例があるかも含めて窓口で確かめてください。`,
       confirm: "接道の扱いを建築指導の窓口で",
     });
   else if (/5号/.test(s) || /位置指定/.test(r.label))
@@ -178,11 +178,11 @@ function roadIssues(roads: NearbyRoad[]): Issue[] {
       level: "check",
       topic: "road",
       title: "前面道路が位置指定道路（私道）の可能性",
-      detail: `${where}は市の地図で「${r.label}」。私道なら、所有者と通行・掘削の承諾、指定の幅員どおりに整備されているかを確かめます。`,
+      detail: `${where}は市区町村の地図で「${r.label}」。私道なら、所有者と通行・掘削の承諾、指定の幅員どおりに整備されているかを確かめます。`,
       confirm: "指定図面の写しと所有者を窓口・登記で",
     });
   else if (/予定道路/.test(s))
-    out.push({ id: "road-yotei", level: "check", topic: "road", title: "前面道路が予定道路", detail: `${where}は市の地図で「${r.label}」。道路としての扱いを窓口で確かめてください。` });
+    out.push({ id: "road-yotei", level: "check", topic: "road", title: "前面道路が予定道路", detail: `${where}は市区町村の地図で「${r.label}」。道路としての扱いを窓口で確かめてください。` });
   if (roadNarrowerThan4(r.width) && !/^2項/.test(s))
     out.push({
       id: "road-narrow",
@@ -285,7 +285,7 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
       confirm: "開発許可の担当で、建築の可否と条件を",
     });
   if (!z.tokei && !z.jyuntoshi && (st && flag("tokei") === 1))
-    out.push({ id: "outside", level: "check", topic: "zoning", title: "都市計画区域の外", detail: "接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので、接道・建築確認の扱いを市町村で確かめてください。", confirm: "市の建築・都市計画の担当で" });
+    out.push({ id: "outside", level: "check", topic: "zoning", title: "都市計画区域の外", detail: "接道義務（建築基準法43条）や用途地域の扱いが区域の中と違います。条例で決めている所もあるので、接道・建築確認の扱いを市町村で確かめてください。", confirm: `${m.name}の建築・都市計画の担当で` });
   // 都市計画道路：データの線は計画線（計画の道路の両側の線。30m 以内。整備済みの道路も含む）。地点が計画線の中（都市計画施設の区域）
   // かは 1 本の線までの距離では決められないので、近さだけを言って要確認（lib/roadmap/zoning.ts の ROAD_M）。計画線の中に建てるには
   // 許可が要り（都市計画法53条1項）、許可される建物の決まり（階数2以下・地階なし・移転しやすい構造など）は 54条（e-Gov の本文で確認）
@@ -317,7 +317,7 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
     out.push({ id: "youto-near", level: "check", topic: "zoning", title: `${b.title}が近い`, detail: `${b.text}敷地がまたがると、面積の割合で建ぺい率・容積率が決まります。`, confirm: "都市計画図で境目の位置を" });
   }
   for (const p of z.others.filter((o) => o.layer === "chikukei"))
-    out.push({ id: "chikukei", level: "warn", topic: "zoning", title: `地区計画${p.name ? `「${p.name}」` : ""}の区域`, detail: "用途・高さ・壁面の位置・最低敷地面積などに独自のルールがあることがあります。", confirm: "市の地区計画の図書で" });
+    out.push({ id: "chikukei", level: "warn", topic: "zoning", title: `地区計画${p.name ? `「${p.name}」` : ""}の区域`, detail: "用途・高さ・壁面の位置・最低敷地面積などに独自のルールがあることがあります。", confirm: `${m.name}の地区計画の図書で` });
   // 国のデータにその市区町村の地区計画の区域が無い（東京都の 42 区市町村など。zoning.ts の chikuNoData）ときは、行の「データなし」だけで
   // 黙らず要確認にする（区域の外とは言えない。都市計画道路のデータなしと同じ）。地区計画は市区町村が決めるので、確かめる先は市区町村
   if (chikuNoData(z, st))
@@ -332,8 +332,8 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
   // 防火地域は、データで地点に見つかった建築の制限なので要注意。決まりは建築基準法61条と施行令136条の2
   // （防火地域の階数3以上か延べ面積100㎡超は耐火建築物等と同等、それ以外は準耐火建築物等と同等。e-Gov で確認。lib/app/legal.ts と同じ字）
   if (z.bouka === "防火地域")
-    out.push({ id: "bouka", level: "warn", topic: "zoning", title: "防火地域", detail: "階数3以上か延べ面積100㎡超の建物は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。", confirm: "市の都市計画図で" });
-  if (z.koudoti) out.push({ id: "koudoti", level: "check", topic: "zoning", title: "高度地区の指定", detail: "建物の高さの上限や北側の斜線が加わります。種類（第1種・第2種など）はデータに無いので、都市計画図で確かめます。", confirm: "市の都市計画図で" });
+    out.push({ id: "bouka", level: "warn", topic: "zoning", title: "防火地域", detail: "階数3以上か延べ面積100㎡超の建物は耐火建築物等、それ以外は準耐火建築物等にする必要があります（建築基準法61条）。", confirm: `${m.name}の都市計画図で` });
+  if (z.koudoti) out.push({ id: "koudoti", level: "check", topic: "zoning", title: "高度地区の指定", detail: "建物の高さの上限や北側の斜線が加わります。種類（第1種・第2種など）はデータに無いので、都市計画図で確かめます。", confirm: `${m.name}の都市計画図で` });
   if (y && (!y.bcr || !y.far))
     out.push(
       ratioRef
@@ -343,12 +343,12 @@ function zoningIssues(result: Ok, z: Zoning, st: ZoningStatus | undefined, morid
             topic: "zoning",
             title: "建ぺい率・容積率は都市計画のデータに無い",
             detail: `${m.name}の都市計画のデータに数値が入っていません。画面の「${ratioRef.bcr}%・${ratioRef.far}%（参考）」は、${meters(ratioRef.distance)}先の同じ用途地域の${ratioRef.label}の値です。この土地の値は都市計画図・窓口で確かめてください。`,
-            confirm: "市の都市計画の担当で",
+            confirm: `${m.name}の都市計画の担当で`,
           }
-        : { id: "ratio", level: "check", topic: "zoning", title: "建ぺい率・容積率がデータに無い", detail: "市のデータに数値が入っていません。都市計画図・窓口で確かめてください。", confirm: "市の都市計画の担当で" },
+        : { id: "ratio", level: "check", topic: "zoning", title: "建ぺい率・容積率がデータに無い", detail: `${m.name}の都市計画のデータに数値が入っていません。都市計画図・窓口で確かめてください。`, confirm: `${m.name}の都市計画の担当で` },
     );
   if ((z.tokei || z.jyuntoshi) && !y && z.senbiki !== "市街化調整区域" && flag("youto") === 0)
-    out.push({ id: "youto-nodata", level: "check", topic: "zoning", title: "用途地域のデータが無い", detail: `${m.name}の用途地域は国のデータにありません。都市計画図で確かめてください。`, confirm: "市の都市計画図で" });
+    out.push({ id: "youto-nodata", level: "check", topic: "zoning", title: "用途地域のデータが無い", detail: `${m.name}の用途地域は国のデータにありません。都市計画図で確かめてください。`, confirm: `${m.name}の都市計画図で` });
 
   // 盛土規制法の区域は、データで地点に見つかった工事の制限なので要注意（重要事項説明の項目。決まりは lib/roadmap/morido.ts の moridoRule）
   if (morido?.area)
@@ -521,7 +521,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
           ? "道路図の公開の有無は調査中です。都道府県または市町村の建築指導課で種別を確かめます。"
           : m.coverage === "outside"
             ? "都市計画区域の外です。接道（条例で決めている所もあります）と建築確認の扱いを、市町村で確かめます。"
-          : `まず${m.coverage === "full" ? "市の地図で種別を見てから" : "市の地図で分かる種別を見てから"}、重説には窓口で道路台帳・指定道路調書を確かめます。${phoneNote}`;
+          : `まず${m.name}の地図で${m.coverage === "full" ? "種別を見てから" : "分かる種別を見てから"}、重説には窓口で道路台帳・指定道路調書を確かめます。${phoneNote}`;
     out.push({
       id: "road",
       priority: 1,
@@ -609,7 +609,7 @@ function buildActions(input: TriageInput, issues: Issue[]): Action[] {
       if (has("chikukei-nodata")) what.push("地区計画の区域に入るかと、その内容（国のデータに区域が無い）");
       if (has("outside")) what.push("都市計画区域の外での建築の扱い");
       out.push({ id: "toshi", priority: 1, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), what, how: `${LAW}都市計画図（縦覧）か窓口。多くの市は都市計画情報をネットでも公開しています。` });
-    } else out.push({ id: "toshi", priority: 1, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), how: LAW, what: ["用途地域・建ぺい率・容積率・防火地域の指定値（データは概ねの位置。重説の数値は市の都市計画図で）"] });
+    } else out.push({ id: "toshi", priority: 1, title: "都市計画の制限を確かめる", where: dept(m, "都市計画"), how: LAW, what: [`用途地域・建ぺい率・容積率・防火地域の指定値（データは概ねの位置。重説の数値は${m.name}の都市計画図で）`] });
   }
 
   // 5. 盛土規制法・土砂災害等の区域・自然公園など。区域のデータを読めなかったときも、その区域を確かめる項目を残す（前は読めなかった
@@ -775,8 +775,8 @@ export function triageOf(input: TriageInput): Triage {
   if (cov) issues.push(cov);
   if (input.roads.status === "ok") {
     issues.push(...roadIssues(input.roads.roads));
-    if (!input.roads.roads.length && result.municipality.coverage !== "none") issues.push({ id: "road-none", level: "check", topic: "road", title: "50m以内に道路種別のデータが無い", detail: "市の地図データに、物件のまわりの道路の種別が入っていません。地図を直接見るか、窓口で確かめます。", confirm: "市の地図・建築指導の窓口で" });
-  } else if (input.roads.status === "error") issues.push({ id: "road-error", level: "check", topic: "road", title: "道路種別のデータを読めなかった", detail: "市の地図データを読み込めませんでした。市の地図を直接開いて確かめてください。" });
+    if (!input.roads.roads.length && result.municipality.coverage !== "none") issues.push({ id: "road-none", level: "check", topic: "road", title: "50m以内に道路種別のデータが無い", detail: `${result.municipality.name}の地図データに、物件のまわりの道路の種別が入っていません。地図を直接見るか、窓口で確かめます。`, confirm: `${result.municipality.name}の地図・建築指導の窓口で` });
+  } else if (input.roads.status === "error") issues.push({ id: "road-error", level: "check", topic: "road", title: "道路種別のデータを読めなかった", detail: `${result.municipality.name}の地図データを読み込めませんでした。${result.municipality.name}の地図を直接開いて確かめてください。` });
   if (input.zoning.status === "ok") {
     const zi = zoningIssues(result, input.zoning.zoning, input.zoning.st, input.zoning.morido, input.zoning.hourei, input.zoning.tochi, input.ratioRef);
     // データの有無を読めなかったときは「用途地域・都市計画道路が国のデータに無い」と言わず、読めなかったことを要確認にする
@@ -787,8 +787,8 @@ export function triageOf(input: TriageInput): Triage {
         level: "check",
         topic: "zoning",
         title: "都市計画のデータの時点を読めなかった",
-        detail: "市区町村ごとのデータの有無と時点を読み込めませんでした。「データなし」の欄は、指定が無いとは限りません。市の都市計画図で確かめてください。",
-        confirm: "市の都市計画図で",
+        detail: `市区町村ごとのデータの有無と時点を読み込めませんでした。「データなし」の欄は、指定が無いとは限りません。${result.municipality.name}の都市計画図で確かめてください。`,
+        confirm: `${result.municipality.name}の都市計画図で`,
       });
     // 一緒に読む区域のデータ（盛土規制法・砂防指定地など）を読めなかったときは、その区域を区域の外とは言わず要確認にする
     // （前は注意が黙って減り、読めなかったデータにも入らず、コピーから区域と確かめる項目が消えていた）
@@ -802,7 +802,7 @@ export function triageOf(input: TriageInput): Triage {
         detail: `${unread.join("、")}のデータを読み込めませんでした。区域の外とは限りません。区域を指定した都道府県・市の担当課で確かめてください。`,
         confirm: "都道府県・市の担当課で",
       });
-  } else if (input.zoning.status === "error") issues.push({ id: "zoning-error", level: "check", topic: "zoning", title: "都市計画のデータを読めなかった", detail: "用途地域・建ぺい率・容積率・防火地域などを読み込めませんでした。市の都市計画図で確かめてください。", confirm: "市の都市計画図で" });
+  } else if (input.zoning.status === "error") issues.push({ id: "zoning-error", level: "check", topic: "zoning", title: "都市計画のデータを読めなかった", detail: `用途地域・建ぺい率・容積率・防火地域などを読み込めませんでした。${result.municipality.name}の都市計画図で確かめてください。`, confirm: `${result.municipality.name}の都市計画図で` });
   // 一部の種類を読み込めなかったときは、その種類を区域の外とは言わず要確認にする（要注意の数が減ったのを「問題なし」と読ませない）
   const hazardFailed = input.hazard.status === "ok" ? failedHazardNames(input.hazard.report) : [];
   if (input.hazard.status === "ok") {
@@ -868,4 +868,4 @@ export function triageLines(t: Triage, done: ReadonlySet<string> = new Set(), ex
   return lines;
 }
 
-export const TRIAGE_NOTE = "国・市のデータから MICHILU が拾った注意と確認先です。法令上の判断（再建築の可否など）はしません。重要事項説明は役所・法務局・現地で確かめてください。";
+export const TRIAGE_NOTE = "国・市区町村のデータから MICHILU が拾った注意と確認先です。法令上の判断（再建築の可否など）はしません。重要事項説明は役所・法務局・現地で確かめてください。";

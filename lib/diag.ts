@@ -30,8 +30,8 @@ export type DiagEntry = ReadEntry | EventEntry;
 export const DIAG_MAX = 300;
 /** 同じサイト（このアプリを配っているサイト）の置き場の名前 */
 export const SITE = "このサイト";
-/** 市の道路種別のデータの提供元（lib/net.ts の SOURCE.city と同じ字。lib/diag.test.ts が食い違いを見つける） */
-const CITY = "市のデータ";
+/** 市区町村の道路種別のデータの提供元（lib/net.ts の SOURCE.city と同じ字。lib/diag.test.ts が食い違いを見つける） */
+const CITY = "市区町村のデータ";
 
 const entries: DiagEntry[] = [];
 /** いま読んでいるもの（データの名前 → 置き場と数） */

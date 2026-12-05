@@ -13,15 +13,23 @@ function files(dir: string): string[] {
   });
 }
 
+function hitsOf(bad: RegExp): string[] {
+  return [...files(join(ROOT, "components")), ...files(join(ROOT, "lib"))].flatMap((p) =>
+    readFileSync(p, "utf8")
+      .split("\n")
+      .map((l, i) => (bad.test(l) ? `${p.slice(ROOT.length + 1)}:${i + 1}` : ""))
+      .filter(Boolean),
+  );
+}
+
 describe("同じものは同じ名前で", () => {
   it("公示地価・基準地価でなく地価公示・地価調査。図面上でなく地図データ上。㎡あたりの価格は ㎡", () => {
-    const bad = /公示地価|基準地価|図面上|地価×図面|円\/m²/;
-    const hits = [...files(join(ROOT, "components")), ...files(join(ROOT, "lib"))].flatMap((p) =>
-      readFileSync(p, "utf8")
-        .split("\n")
-        .map((l, i) => (bad.test(l) ? `${p.slice(ROOT.length + 1)}:${i + 1}` : ""))
-        .filter(Boolean),
-    );
-    expect(hits).toEqual([]);
+    expect(hitsOf(/公示地価|基準地価|図面上|地価×図面|円\/m²/)).toEqual([]);
+  });
+
+  // COPY-19：町・村・区でも「市の〜」と書かない（市区町村の名前か「市区町村」）。電話の一言は「答えてもらえません」にそろえる。
+  // 市区町村ごとの窓口の注意（lib/roadmap/data/）は自治体の書き方のまま
+  it("アプリの文で「市の都市計画図」「国・市のデータ」「公道（市道）」、文末の「電話では答えてもらえない」と書かない", () => {
+    expect(hitsOf(/市の都市計画図|国・市のデータ|公道（市道）|電話では答えてもらえない(?!ので)|電話不可の市あり/)).toEqual([]);
   });
 });

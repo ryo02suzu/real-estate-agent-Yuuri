@@ -52,7 +52,7 @@ type Ok = Extract<LookupResult, { status: "ok" }>;
 const KIND: Record<MapKind, string> = {
   road_type: "道路種別",
   designated_only: "位置指定道路など一部",
-  public_road: "公道（市道）かどうか",
+  public_road: "公道かどうか",
 };
 
 const noop = () => () => {};
@@ -280,7 +280,7 @@ function Memo({
           <dd className="break-all text-[10px]">{`https://maps.gsi.go.jp/#18/${result.lat.toFixed(6)}/${result.lng.toFixed(6)}/`}</dd>
           {(m.note || m.coverage !== "full") && (
             <>
-              <dt className="text-[#7a6a55]">市の案内</dt>
+              <dt className="text-[#7a6a55]">市区町村の案内</dt>
               <dd className="text-[10.5px]">{m.note ?? COVERAGE[m.coverage].long}</dd>
             </>
           )}
@@ -331,7 +331,7 @@ function Memo({
           </ol>
           {roads.status === "ok" && (
             <div className="mt-2 break-inside-avoid">
-              <p className="font-semibold">物件のまわりの道路（市の地図データ・{roads.roads.length ? "近い順" : "50m以内に無し"}）</p>
+              <p className="font-semibold">物件のまわりの道路（市区町村の地図データ・{roads.roads.length ? "近い順" : "50m以内に無し"}）</p>
               {roads.roads.length > 0 ? (
                 <ul className="grid grid-cols-2 gap-x-4 text-[10.5px]">
                   {roads.roads.map((r) => (
@@ -484,7 +484,7 @@ function Memo({
                   <dt className="text-[#7a6a55]">電話</dt>
                   <dd className="tabular">
                     {c.phone}
-                    {c.noPhoneInquiry && <span className="text-[10px]">（道路種別は電話では答えてもらえない）</span>}
+                    {c.noPhoneInquiry && <span className="text-[10px]">（道路種別は電話では答えてもらえません）</span>}
                   </dd>
                 </>
               )}

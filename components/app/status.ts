@@ -74,19 +74,19 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     out.push({ topic, label: RECORD_ITEMS[topic].label, ...auto, ...(r ?? {}), ...(sum ? { value: recordSummaryText(sum), recorded: sum.short } : {}) });
   };
 
-  // 道路：市の公開データで種別が読めれば取得済み。読めない市は公式図（リンク）か窓口
+  // 道路：市区町村の公開データで種別が読めれば取得済み。読めない所は公式図（リンク）か窓口
   {
     const { roads } = data;
     const link = result.links[0];
     // 道路種別の地図がネットに無い市町村（端末のオフラインとは別。前は同じ名前で、読み込み中の一言が端末のオフラインを見ていなかった）
     const unpublished = m.coverage === "none" || m.coverage === "outside" || m.coverage === "unknown";
     // 都市計画区域の外は、種別より先に建築の扱いを窓口で（COVERAGE.outside と同じ考え）
-    const hint = m.coverage === "outside" ? "建築の扱い（接道など）は窓口で確認" : unpublished ? "窓口で種別を確認（電話不可の市あり）→ 幅員・接道" : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
-    if (roads.status === "loading") push("road", { status: "loading", chip: WAIT_CHIP, value: waitText(roads, offline, "市の道路データを読み込んでいます…"), hint });
-    else if (roads.status === "error") push("road", { status: "failed", chip: FAILED_CHIP, value: failText("市の道路データ", roads.error), ...failNext(roads.error, "公式図で確認", ["roads"]) });
+    const hint = m.coverage === "outside" ? "建築の扱い（接道など）は窓口で確認" : unpublished ? `窓口で種別を確認${result.contact?.noPhoneInquiry ? "（電話では答えてもらえません）" : ""} → 幅員・接道` : m.coverage === "partial" ? "一部は公式図、ほかは窓口で確認 → 幅員・接道" : "公式道路図で種別を確認 → 幅員・接道";
+    if (roads.status === "loading") push("road", { status: "loading", chip: WAIT_CHIP, value: waitText(roads, offline, "市区町村の道路データを読み込んでいます…"), hint });
+    else if (roads.status === "error") push("road", { status: "failed", chip: FAILED_CHIP, value: failText("市区町村の道路データ", roads.error), ...failNext(roads.error, "公式図で確認", ["roads"]) });
     else if (roads.status === "ok" && roads.roads[0]) {
       const r = roads.roads[0];
-      push("road", { status: "auto", chip: "取得済み", value: `${r.direction}側・${roadShort(r.label)}${r.width ? `・幅員 約${r.width}` : ""}（市の地図データ）`, hint: "幅員・接道は現地と窓口で確認" });
+      push("road", { status: "auto", chip: "取得済み", value: `${r.direction}側・${roadShort(r.label)}${r.width ? `・幅員 約${r.width}` : ""}（市区町村の地図データ）`, hint: "幅員・接道は現地と窓口で確認" });
     } else if (link && !unpublished) push("road", { status: "official", chip: "公式図を確認", value: `道路種別：未確認（${m.name}の公式道路図で）`, hint });
     // 図が無いわけを取り違えない（前は調査中・都市計画区域外の市町村も「ネット非公開の市町村」と言っていた。N1）
     else push("road", { status: "unconfirmed", chip: "未確認", value: `道路種別：未確認${UNPUBLISHED[m.coverage] ?? ""}`, hint });
@@ -138,14 +138,14 @@ export function topicStatuses(result: Ok, data: PropertyData, records: PropertyR
     const { hazard } = data;
     const hint = `${m.name}のハザードマップで確認（重要事項説明はこちらで）`;
     if (hazard.status === "loading") push("hazard", { status: "loading", chip: WAIT_CHIP, value: waitText(hazard, offline, "国のハザードマップを読み込んでいます…"), hint });
-    else if (hazard.status === "error") push("hazard", { status: "failed", chip: FAILED_CHIP, value: failText("国のハザードマップ", hazard.error), ...failNext(hazard.error, "市のハザードマップで確認", ["hazard"]) });
+    else if (hazard.status === "error") push("hazard", { status: "failed", chip: FAILED_CHIP, value: failText("国のハザードマップ", hazard.error), ...failNext(hazard.error, `${m.name}のハザードマップで確認`, ["hazard"]) });
     else if (hazard.status === "ok") {
       // 種類のどれかがまだ読めていなければ、国のデータのまとめは出ない（読み込み中。一部の種類を読み直している間も）
       const t = hazardTotal(hazard.report);
       // 行の字はまとめの一言だけ（区域の中・近く・データの無い種類。前は「総合の目安：低い。」を前に付けていた）
       // 種類のどれかを読み込めなかったときは「取得済み」と言わない（区域にかかる種類があっても）
       if (t && (t.tone === "none" || failedHazardNames(hazard.report).length))
-        push("hazard", { status: "failed", chip: "一部読めず", value: t.comment, hint: "読み直すか、市のハザードマップで確認", retry: ["hazard"] });
+        push("hazard", { status: "failed", chip: "一部読めず", value: t.comment, hint: `読み直すか、${m.name}のハザードマップで確認`, retry: ["hazard"] });
       else if (t) push("hazard", { status: "auto", chip: "取得済み", value: t.comment, hint });
       else push("hazard", { status: "loading", chip: WAIT_CHIP, value: waitText({ status: "loading" }, offline, "国のハザードマップを読み込んでいます…"), hint });
     } else push("hazard", { status: "unconfirmed", chip: "未確認", value: "国のデータなし", hint });

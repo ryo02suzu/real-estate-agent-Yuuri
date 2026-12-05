@@ -84,9 +84,9 @@ describe("法令・規制の一般的なルールの目安", () => {
   it("防火・準防火のデータが国のデータに無い市区町村（横浜市など）では「指定はありません」と言わず、指定と法22条区域を市で確かめると書く", () => {
     const fire = (st?: ZoningStatus) => buildingNotes({ zoning: zoning({ youto: [{ name: "商業地域", code: 9, bcr: 80, far: 400 }] }), st }).find((n) => n.icon === "fire")!;
     const none = fire({ city: "横浜市", asOf: null, layers: { tokei: 1, youto: 1, bouka: 0 } });
-    expect(none).toEqual({ icon: "fire", title: "防火地域・準防火地域の確認", body: "防火地域・準防火地域は国のデータにありません。指定と、屋根の不燃化などが要る法22条区域かは市で確認してください。" });
+    expect(none).toEqual({ icon: "fire", title: "防火地域・準防火地域の確認", body: "防火地域・準防火地域は国のデータにありません。指定と、屋根の不燃化などが要る法22条区域かは市区町村で確認してください。" });
     // データの有無の一覧を読めなかったときは、国のデータに無いとは言わない
-    expect(fire(undefined).body).toBe("防火地域・準防火地域はデータがありません。指定と、屋根の不燃化などが要る法22条区域かは市で確認してください。");
+    expect(fire(undefined).body).toBe("防火地域・準防火地域はデータがありません。指定と、屋根の不燃化などが要る法22条区域かは市区町村で確認してください。");
     expect(`${none.body}${fire(undefined).body}`).not.toContain("指定はありません");
     // データがあって指定が無いときは今までどおり
     expect(fire({ city: "テスト市", asOf: null, layers: { tokei: 1, youto: 1, bouka: 1 } }).title).toBe("法22条区域かの確認");

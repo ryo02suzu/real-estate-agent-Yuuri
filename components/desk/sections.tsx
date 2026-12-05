@@ -256,7 +256,7 @@ function Road({ ctx }: { ctx: SectionCtx }) {
       {(m.note || m.coverage !== "full") && <p className="desk-small mt-1">{m.note ?? COVERAGE[m.coverage].long}</p>}
       {result.links.length > 0 && (
         <div className="paper mt-2 space-y-2">
-          <p className="text-[12px] font-semibold">{offline ? "参考：公道（市道）かどうかの地図" : "道路種別の地図を開く（新しいタブ）"}</p>
+          <p className="text-[12px] font-semibold">{offline ? "参考：公道かどうかの地図" : "道路種別の地図を開く（新しいタブ）"}</p>
           {primary.map((l) => (
             <MapButton key={l.url} link={l} primary desktop onOpen={opened(l)} />
           ))}
@@ -297,7 +297,7 @@ function Road({ ctx }: { ctx: SectionCtx }) {
               <FrontRow key={r.key} label={`${r.side?.dir ?? ""}の${r.kind === "water" ? "水路" : "道路"}の筆`} value={r.side ? `接する長さ 約${r.side.length.toFixed(1)}m` : "接している"} />
             ))}
           </dl>
-          <p className="desk-small">地番の無い道路・水路の筆と境界が接している長さと、地理院の地図の道路です。建築基準法の道路か・接道を満たすかは判断しません。種別と幅員は市の図・窓口・現地で確かめてください。</p>
+          <p className="desk-small">地番の無い道路・水路の筆と境界が接している長さと、地理院の地図の道路です。建築基準法の道路か・接道を満たすかは判断しません。種別と幅員は市区町村の図・窓口・現地で確かめてください。</p>
         </>
       )}
       {result.contact && (

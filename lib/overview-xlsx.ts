@@ -152,7 +152,7 @@ export function overviewSheet(sections: DraftSection[], name: string, at: Date):
 
   const title = `物件概要書（下書き）　${name}`;
   full(title, S.title, Math.max(26, textLines(title, wAll, 14) * lineHeight(14) + 2));
-  full(`作成 ${dateText(at)}・MICHILU（国・市のデータによる参考。法令上の判断はしていません）`, S.small, 15);
+  full(`作成 ${dateText(at)}・MICHILU（国・市区町村のデータによる参考。法令上の判断はしていません）`, S.small, 15);
   for (const part of parts) {
     full(part.title, S.section, 18);
     for (const it of part.items) {

@@ -310,7 +310,7 @@ function Found({
         {offline && result.links.length > 0 && (
           <section className={`${CARD} p-4`}>
             <h3 className="mb-2 text-[13px] text-ink">
-              参考：公道（市道）かどうかの地図
+              参考：公道かどうかの地図
             </h3>
             <div className="space-y-2">
               {result.links.map((l) => (
@@ -992,7 +992,7 @@ function DesktopFound({ query, result, onPick }: { query: string; result: Extrac
 
       {result.links.length > 0 && (
         <section className={`${CARD} p-4`}>
-          <h3 className="mb-2 text-[13px] font-semibold text-ink">{offline ? "参考：公道（市道）かどうかの地図" : "地図を開く"}</h3>
+          <h3 className="mb-2 text-[13px] font-semibold text-ink">{offline ? "参考：公道かどうかの地図" : "地図を開く"}</h3>
           <div className="space-y-2">
             {primary.map((l) => (
               <MapButton key={l.url} link={l} primary desktop />

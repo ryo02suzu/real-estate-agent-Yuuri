@@ -28,6 +28,7 @@ import { MORIDO_CREDIT, moridoLine, type Morido } from "./roadmap/morido";
 import { zoningRows, type Zoning, type ZoningStatus } from "./roadmap/zoning";
 import { ZONING_CREDIT } from "./roadmap/zoning-data";
 import { triageLines, type Triage } from "./app/triage";
+import { PHONE_NOTE } from "./draft";
 
 const COVERAGE_SHORT = { full: "ネットで全種別が分かる", partial: "ネットで分かるのは一部", none: "ネット非公開（窓口で確認）", outside: "都市計画区域外（窓口で確認）",
   unknown: "公開の有無は調査中（都道府県か市町村の建築指導課で確認）" } as const;
@@ -79,7 +80,7 @@ export function buildSummary(
   lines.push(`${m.pref}${m.name}：${COVERAGE_SHORT[m.coverage]}`);
   for (const l of result.links) lines.push(`・${l.label}${l.pinpoint ? "" : "（地図内で住所検索）"}\n  ${l.url}`);
   if (roads?.length) {
-    lines.push("【物件のまわりの道路（市の地図データ・参考）】");
+    lines.push("【物件のまわりの道路（市区町村の地図データ・参考）】");
     for (const r of roads) lines.push(`・${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}`);
     // 読んだ市のデータの出典とライセンスの全文の URL（柏崎市は CC BY 4.0 JP。lib/roadmap/road-read-permission.ts）
     const credit = roadCreditText(result.links);
@@ -88,7 +89,7 @@ export function buildSummary(
   const c = result.contact;
   if (c) {
     const dept = deptLabel(m.name, c.dept);
-    lines.push(`・窓口：${dept}${c.phone ? ` ${c.phone}` : ""}${c.noPhoneInquiry ? "（道路種別は電話不可・窓口で確認）" : ""}`);
+    lines.push(`・窓口：${dept}${c.phone ? ` ${c.phone}` : ""}${c.noPhoneInquiry ? `（${PHONE_NOTE}）` : ""}`);
   }
   if (zoning) {
     lines.push("【都市計画（参考）】");

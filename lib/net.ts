@@ -27,7 +27,7 @@ export const SOURCE = {
   hazard: "国土交通省（ハザードマップ）",
   /** R2 とサイトの /data のファイル */
   store: "MICHILU のデータ置き場",
-  city: "市のデータ",
+  city: "市区町村のデータ",
 } as const;
 
 export class NetError extends Error {

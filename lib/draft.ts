@@ -1,5 +1,5 @@
 // 重要事項説明書・販売図面（物件概要）に書き写すための下書き。ミチルで調べた結果を、書類の欄の並びに並べ直す。
-// どれも国・市のデータによる参考で、法令上の判断（再建築の可否など）はしない。分からない欄は「要確認」とし、確かめる先を添える
+// どれも国・市区町村のデータによる参考で、法令上の判断（再建築の可否など）はしない。分からない欄は「要確認」とし、確かめる先を添える
 import { deptLabel } from "./roadmap/dept";
 import type { LookupResult } from "./roadmap";
 import { buildingSummary, type BuildingResult } from "./roadmap/building";
@@ -84,6 +84,8 @@ export const OTHER_LAWS_UNCHECKED = ["景観法", "生産緑地法", "土壌汚�
 /** 調べていない法令の並び（「景観法・生産緑地法・…・建築協定」） */
 export const otherLawsText = (): string => OTHER_LAWS_UNCHECKED.join("・");
 /** 重説で説明する法令の一覧の在りか（宅地建物取引業法施行令3条） */
+/** 道路種別を電話で答えない市区町村の、アプリ自身の一言（結果の文面・下書きで同じ言い方にする） */
+export const PHONE_NOTE = "道路種別は電話では答えてもらえません。窓口で確認してください";
 export const OTHER_LAWS_LIST = "宅地建物取引業法施行令3条";
 
 /** 重要事項説明書（法令上の制限・道路・災害）と販売図面（物件概要）の欄の並びの下書き */
@@ -174,10 +176,10 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
       }
       const missing = r.value === "データなし";
       // 都市計画道路のデータなしは、国のデータに線が無いことも注に書く（lib/roadmap/zoning.ts の planRoadNoDataSub）
-      law.push({ label: r.label === "区域" ? "区域区分" : r.label, value: missing ? CHECK : r.value, note: missing ? (r.label === "都市計画道路" ? r.sub : "市の都市計画図で確認") : r.sub, check: missing || r.warn, src: "zoning" });
+      law.push({ label: r.label === "区域" ? "区域区分" : r.label, value: missing ? CHECK : r.value, note: missing ? (r.label === "都市計画道路" ? r.sub : "市区町村の都市計画図で確認") : r.sub, check: missing || r.warn, src: "zoning" });
     }
     if (zoning.st?.asOf) law.push({ label: "データの時点", value: `${zoning.st.city}：${zoning.st.asOf}` });
-  } else law.push({ label: "用途地域など", value: CHECK, note: "都市計画のデータを読み込めませんでした。市の都市計画図で確認", check: true });
+  } else law.push({ label: "用途地域など", value: CHECK, note: "都市計画のデータを読み込めませんでした。市区町村の都市計画図で確認", check: true });
   // 砂防指定地・地すべり防止区域・急傾斜地崩壊危険区域・災害危険区域（国のデータ。概略の区域で、重要事項説明の根拠には使えない）
   const hr = zoning?.hourei;
   const houreiRow = (kind: HoureiKind): DraftRow => {
@@ -267,13 +269,13 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
         value: `${r.label}${r.width ? `・幅員 ${r.width}` : ""}`,
         check: true,
       });
-  else road.push({ label: "道路の種別・幅員", value: CHECK, note: "市の道路種別の地図・窓口で確認", check: true });
+  else road.push({ label: "道路の種別・幅員", value: CHECK, note: "市区町村の道路種別の地図・窓口で確認", check: true });
   const map = result.links.find((l) => l.kind !== "public_road") ?? result.links[0];
   if (map) road.push({ label: "確認先の地図", value: `${map.label}`, note: map.url });
   const c = result.contact;
   if (c) {
     const dept = deptLabel(m.name, c.dept);
-    road.push({ label: "窓口", value: `${dept}${c.phone ? ` ${c.phone}` : ""}`, note: c.noPhoneInquiry ? "道路種別は電話では答えてもらえない（窓口で確認）" : undefined });
+    road.push({ label: "窓口", value: `${dept}${c.phone ? ` ${c.phone}` : ""}`, note: c.noPhoneInquiry ? PHONE_NOTE : undefined });
   }
   sections.push({ title: "敷地と道路との関係（参考）", rows: road });
 
@@ -542,4 +544,4 @@ export function sectionLines(s: DraftSection): string[] {
 
 /** 下書きに必ず添える注意 */
 export const DRAFT_NOTE =
-  "※国・市のデータをもとにした参考の下書きです。重要事項説明・広告に書く内容は、役所・法務局での調査と現地で確認してください。MICHILU は法令上の判断（再建築の可否など）はしません。";
+  "※国・市区町村のデータをもとにした参考の下書きです。重要事項説明・広告に書く内容は、役所・法務局での調査と現地で確認してください。MICHILU は法令上の判断（再建築の可否など）はしません。";

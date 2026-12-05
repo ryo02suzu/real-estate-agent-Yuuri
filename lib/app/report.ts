@@ -30,7 +30,7 @@ import { contactName, noContactText, UTILITIES_CHECKED, utilitiesFor } from "../
 import { ROAD_CREDIT, STATION_CREDIT, stationLine, type StationWalk } from "../roadmap/walk";
 import { zoningRows, type Zoning, type ZoningStatus } from "../roadmap/zoning";
 import { ZONING_CREDIT } from "../roadmap/zoning-data";
-import { OTHER_LAWS_LIST, otherLawsText } from "../draft";
+import { OTHER_LAWS_LIST, otherLawsText, PHONE_NOTE } from "../draft";
 import { RECORD_ITEMS, RECORD_TOPICS, type PropertyRecords } from "../records";
 import { compactParcels, half, jaDate, type Doc, type DocItem, type DocSection } from "./doc";
 import { ratioHint } from "./ratio-hint";
@@ -153,7 +153,7 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     if (bf)
       outline.push({
         label: "建ぺい率・容積率",
-        text: bf.value === "データなし" ? (hint ? `都市計画のデータになし（参考：約${Math.round(hint.distance)}m先の同じ用途地域の${hint.label}は ${hint.bcr}%・${hint.far}%）` : "データなし（市で確認）") : bf.value.replace(" ・ ", "・"),
+        text: bf.value === "データなし" ? (hint ? `都市計画のデータになし（参考：約${Math.round(hint.distance)}m先の同じ用途地域の${hint.label}は ${hint.bcr}%・${hint.far}%）` : "データなし（市区町村で確認）") : bf.value.replace(" ・ ", "・"),
         tone: bf.value === "データなし" ? "check" : undefined,
       });
     // 「防火 防火地域」のように名前が重ならないよう、値だけで読める字にする（「防火地域／高度地区の指定なし」）
@@ -165,7 +165,7 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
   }
   if (roads?.length) {
     const r = roads[0];
-    outline.push({ label: "まわりの道路", text: `${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}`, note: "市の地図データで読んだ参考。種別は窓口で確認", tone: "check" });
+    outline.push({ label: "まわりの道路", text: `${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}`, note: "市区町村の地図データで読んだ参考。種別は窓口で確認", tone: "check" });
   }
   if (stations?.length) outline.push({ label: "最寄り駅", text: stationLine(stations[0]) });
   if (schools?.elementary || schools?.junior) outline.push({ label: "学区", text: [schools.elementary && `小 ${schools.elementary.name}`, schools.junior && `中 ${schools.junior.name}`].filter(Boolean).join("・") });
@@ -306,7 +306,7 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
     const c = result.contact;
     if (c) {
       const dept = deptLabel(m.name, c.dept);
-      items.push({ label: "窓口", text: `${dept}${c.phone ? ` ${c.phone}` : ""}`, note: c.noPhoneInquiry ? "道路種別は電話では答えてもらえない。窓口で確認" : undefined });
+      items.push({ label: "窓口", text: `${dept}${c.phone ? ` ${c.phone}` : ""}`, note: c.noPhoneInquiry ? PHONE_NOTE : undefined });
     }
     if (full) for (const l of result.links) items.push({ text: `${l.label}${l.pinpoint ? "" : "（地図の中で住所を検索）"}`, link: { label: l.label, url: l.url } });
     if (full && roads && roads.length > 1) for (const r of roads.slice(1)) items.push({ label: "まわりの道路", text: `${r.direction === "地点上" ? "地点の上" : `${r.direction} 約${Math.max(1, Math.round(r.distance))}m`}：${r.label}${r.width ? `（幅員 ${r.width}）` : ""}` });
@@ -333,7 +333,7 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
   }
 
   // 注意と出典（要点では短く1つにまとめる）
-  const foot = ["※国・市のデータによる参考情報です。法令上の判断（再建築の可否など）はしていません。重要事項説明などの最終確認は、役所・法務局・現地で行ってください。"];
+  const foot = ["※国・市区町村のデータによる参考情報です。法令上の判断（再建築の可否など）はしていません。重要事項説明などの最終確認は、役所・法務局・現地で行ってください。"];
   // まわりの道路を読んだ市のデータの出典とライセンスの全文の URL（柏崎市は CC BY 4.0 JP。要点にもまわりの道路が載るので、どちらにも）
   const roadCredit = roads?.length ? roadCreditText(result.links) : undefined;
   if (full) {

@@ -273,7 +273,7 @@ export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[]
     rows.push({
       label: "用途地域",
       value: z.senbiki === "市街化調整区域" ? "指定なし（市街化調整区域）" : none("youto"),
-      sub: "建ぺい率・容積率は市の窓口で確認してください",
+      sub: "建ぺい率・容積率は市区町村の窓口で確認してください",
     });
   }
 
@@ -282,7 +282,7 @@ export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[]
     rows.push({
       label: "高度地区",
       value: z.koudoti ? "指定あり" : none("koudoti"),
-      sub: z.koudoti ? "種類・高さの制限は市の都市計画図で確認" : undefined,
+      sub: z.koudoti ? "種類・高さの制限は市区町村の都市計画図で確認" : undefined,
     });
     const plans = z.others.filter((o) => o.layer === "chikukei");
     rows.push({ label: "地区計画", value: plans.length ? plans.map((o) => o.name ?? "区域内").join("／") : none("chikukei"), warn: plans.length > 0 });
@@ -299,7 +299,7 @@ export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[]
     rows.push({
       label: "都市計画道路",
       value: `計画線まで約${Math.max(1, Math.round(z.road))}m`,
-      sub: "整備済みも含む。計画線・事業予定は市で確認",
+      sub: "整備済みも含む。計画線・事業予定は市区町村で確認",
       warn: true,
     });
   } else if (planRoadNoData(z, st)) rows.push({ label: "都市計画道路", value: "データなし", sub: planRoadNoDataSub(st) });
@@ -308,7 +308,7 @@ export function zoningRows(z: Zoning, st: ZoningStatus | undefined): ZoningRow[]
     rows.push({
       label: "用途地域の境目",
       value: youtoNearText(near),
-      sub: "敷地がまたがるときは市の窓口で確認",
+      sub: "敷地がまたがるときは市区町村の窓口で確認",
       warn: true,
       color: YOUTO_COLORS[near.code],
     });

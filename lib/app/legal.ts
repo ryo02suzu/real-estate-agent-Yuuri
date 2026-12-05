@@ -41,9 +41,9 @@ export function slopeRule(g: ZoneGroup, koudoti: boolean): Rule {
 export function shadeRule(g: ZoneGroup): Rule {
   if (g === "com" || g === "ind" || g === "indOnly")
     return { value: "対象外", sub: "対象区域の外。ただし、まわりの規制区域に影を落とす高さ10m超の建物は対象" };
-  if (g === "low") return { value: "条例で指定", sub: "軒の高さ7m超か3階以上の建物が対象。時間は市の条例で確認" };
+  if (g === "low") return { value: "条例で指定", sub: "軒の高さ7m超か3階以上の建物が対象。時間は市区町村の条例で確認" };
   if (g === "none") return { value: "条例で指定", sub: "用途地域の無い区域は、条例で決めた区域だけが対象" };
-  return { value: "条例で指定", sub: "高さ10m超の建物が対象。測定面（4mか6.5m）・時間は市の条例で確認" };
+  return { value: "条例で指定", sub: "高さ10m超の建物が対象。測定面（4mか6.5m）・時間は市区町村の条例で確認" };
 }
 
 /** 道路の幅（「4.0〜4.5m」「6m」）→ 小さい方の数値（m） */
@@ -126,7 +126,7 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
     warn.push({ icon: "warn", title: b.title, body: `${b.text}敷地がまたがると、面積の割合で建ぺい率・容積率が決まります。` });
   }
   for (const p of z.others.filter((o) => o.layer === "chikukei"))
-    warn.push({ icon: "plan", title: "地区計画の区域", body: `${p.name ? `「${p.name}」の` : ""}区域内です。用途・高さ・壁面の位置などに独自のルールがあることがあります（市の地区計画の図書で確認）。`, warn: true });
+    warn.push({ icon: "plan", title: "地区計画の区域", body: `${p.name ? `「${p.name}」の` : ""}区域内です。用途・高さ・壁面の位置などに独自のルールがあることがあります（市区町村の地区計画の図書で確認）。`, warn: true });
   // 国のデータにこの市区町村の地区計画の区域が無い（lib/roadmap/zoning.ts の chikuNoData）ときは、黙らずにそう書く（要注意の数には入れない。
   // 要注意点の要確認「地区計画のデータが無い」と同じ。データの有無の一覧を読めなかったときは言わない）
   if (st && chikuNoData(z, st))
@@ -152,8 +152,8 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
   else if (z.tokei || z.jyuntoshi)
     base.push(
       noneLabel(st, "bouka") === "データなし"
-        ? { icon: "fire", title: "防火地域・準防火地域の確認", body: `防火地域・準防火地域は${st ? "国のデータにありません" : "データがありません"}。指定と、屋根の不燃化などが要る法22条区域かは市で確認してください。` }
-        : { icon: "fire", title: "法22条区域かの確認", body: "防火地域・準防火地域の指定はありません（都市計画のデータ）。屋根の不燃化などが要る法22条区域かは市で確認してください。" },
+        ? { icon: "fire", title: "防火地域・準防火地域の確認", body: `防火地域・準防火地域は${st ? "国のデータにありません" : "データがありません"}。指定と、屋根の不燃化などが要る法22条区域かは市区町村で確認してください。` }
+        : { icon: "fire", title: "法22条区域かの確認", body: "防火地域・準防火地域の指定はありません（都市計画のデータ）。屋根の不燃化などが要る法22条区域かは市区町村で確認してください。" },
     );
 
   // 容積率の前面道路の幅による上限（建築基準法52条2項。e-Gov で確認）：前面道路（2 つ以上あれば幅の最大のもの）の幅が 12m 未満なら、
@@ -183,7 +183,7 @@ export function buildingNotes({ zoning: z, st, outside, morido, hourei, tochi, b
     const shade = shadeRule(g);
     base.push({ icon: "sun", title: "高さの制限", body: `斜線制限：${slope.value}（${slope.sub}）。日影規制：${shade.value}（${shade.sub}）。` });
   }
-  if (z.koudoti) base.push({ icon: "sun", title: "高度地区", body: "高度地区の指定があります。建物の高さの上限や北側の斜線が加わります（種類は市の都市計画図で確認）。" });
+  if (z.koudoti) base.push({ icon: "sun", title: "高度地区", body: "高度地区の指定があります。建物の高さの上限や北側の斜線が加わります（種類は市区町村の都市計画図で確認）。" });
 
   if (buildingYear !== undefined && buildingYear <= 1981)
     warn.push({ icon: "old", title: "建物の建築年", body: `データ上の建築年は${buildingYear}年です。1981年5月以前に確認を受けた建物は旧耐震基準の可能性があります。`, warn: true });
