@@ -16,7 +16,7 @@ export type HistoryItem = {
    * 開くとき、端末に覚えた場所が無ければ（履歴を全部消した・書き出したファイルを別の端末で読み込んだ）、この場所で出す。
    * matched：物件の住所として残している、住所検索で見つかった住所
    */
-  place?: { ll: [number, number]; matched?: string };
+  place?: { ll: [number, number]; matched?: string; /** 地図で選んだ日時（分かるときだけ。画面の「前に地図で選んだ場所（11月21日）」。207） */ at?: number };
 };
 
 /** 同じ検索かどうか（地図で選んだ地点は座標で比べる） */

@@ -26,10 +26,10 @@ import { clearPlaces, forgetPlace, keepablePoint, pickFix, placeKey, placeOf, re
  * fix：入れた住所・地番 q の場所を、地図で選び直して出している（address は、物件の住所として残している、見つかった住所）。
  *      端末に保存できなくても付く（place は保存できたときだけ）
  */
-type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: { q: string; at: number; kind: "saved" | "recalled"; prev?: PickedPlace }; fix?: { q: string; address?: string } };
+type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: { q: string; at?: number; kind: "saved" | "recalled"; prev?: PickedPlace }; fix?: { q: string; address?: string } };
 
 /** 開いた行（履歴・お気に入り・比較）が持っている直した場所と、その行の日時 */
-type SeedPlace = NonNullable<HistoryItem["place"]> & { at: number };
+type SeedPlace = NonNullable<HistoryItem["place"]>;
 
 export default function Home() {
   const [input, setInput] = useState("");
@@ -117,7 +117,7 @@ export default function Home() {
       const query = "q" in target ? (saved ? target.q : (fixed ?? target.q)) : fix ? fix.q : result.status === "ok" || result.status === "unsupported" ? result.matchedAddress : "";
       // 画面の一言：覚えた場所で出した・この場所を覚えた（端末に保存できたときだけ）
       let place: Shown["place"];
-      if (saved) place = { q: saved.q, at: saved.at, kind: "recalled" };
+      if (saved) place = { q: saved.q, ...(saved.at !== undefined ? { at: saved.at } : {}), kind: "recalled" };
       // 道路・水路（地番の無い筆）の上の地点は覚えない（keepablePoint）
       else if ("ll" in target && fix && looked.status === "ok" && keepablePoint(looked)) {
         const prev = recallPlace(fix.q);
@@ -152,7 +152,7 @@ export default function Home() {
             // 同じ物件の見分け（信頼できる識別情報があるときだけ。lib/property-id.ts）
             ...(result.status === "ok" ? { pid: propertyIdOf(query, result) } : {}),
             // 直した場所は行にも持たせる（覚えた場所が端末から消えても、行を開けば直した場所が出る）。覚えなかった地点（道路の筆の上）は持たせない
-            ...(place && result.status === "ok" && placeOf(query, result) ? { place: placeOf(query, result) } : {}),
+            ...(place && result.status === "ok" && placeOf(query, result) ? { place: placeOf(query, result, place.at) } : {}),
           }),
         );
       }
@@ -223,7 +223,7 @@ export default function Home() {
   }, []);
   // 履歴・お気に入りの地点は、地図で選び直したのではないので、いま出している住所の場所として覚えない（plain）。
   // 直した場所を持っている行は、入れた住所・地番で開く（覚えた場所が無ければ、行の場所で出す）
-  const pickHistory = (h: HistoryItem) => (h.ll ? run({ ll: h.ll, plain: true }, true) : search(h.address, true, h.place ? { ...h.place, at: h.at } : undefined));
+  const pickHistory = (h: HistoryItem) => (h.ll ? run({ ll: h.ll, plain: true }, true) : search(h.address, true, h.place));
 
   // 調べている途中の検索を止める（その検索の結果・失敗で画面を書き換えない。「戻る」で離れたとき）
   const cancelRun = useCallback(() => {

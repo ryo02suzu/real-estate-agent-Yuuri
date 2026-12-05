@@ -250,24 +250,29 @@ export const plainPoint = (query: string, r: { picked?: true; addressKept?: true
  * 履歴・お気に入り・比較の行に持たせる、直した場所（入れた住所・地番の場所として出している地点のときだけ。ふつうに地図で選んだ地点は
  * 座標の行なので要らない）。覚えた場所が端末から消えても（履歴を全部消した・別の端末で読み込んだ）、行を開けば直した場所が出る
  */
-export function placeOf(query: string, r: { picked?: true; addressKept?: true; matchedAddress: string; lat: number; lng: number }): HistoryItem["place"] {
+export function placeOf(query: string, r: { picked?: true; addressKept?: true; matchedAddress: string; lat: number; lng: number }, at?: number): HistoryItem["place"] {
   if (!r.picked || plainPoint(query, r)) return undefined;
-  return { ll: [r.lat, r.lng], ...(r.addressKept ? { matched: r.matchedAddress } : {}) };
+  // at：地図で選んだ日時（覚えた場所の日時。分かるときだけ。行から開いたときの「前に地図で選んだ場所（11月21日）」に出す）
+  return { ll: [r.lat, r.lng], ...(r.addressKept ? { matched: r.matchedAddress } : {}), ...(typeof at === "number" && Number.isFinite(at) ? { at } : {}) };
 }
+
+/** 覚えた場所か、行が持っていた直した場所。行の場所で、選んだ日時が分からないときは at が無い */
+export type RecalledPlace = Omit<PickedPlace, "at"> & { at?: number };
 
 /**
  * 住所・地番 q の覚えた場所。無ければ、開いた行（履歴・お気に入り・比較）が持っている直した場所（seed）を返す。
  * 行の場所は端末に覚え直さない（その行で出すだけ）：取り消した直しが、お気に入りを開いただけで、入れて調べたときにも
  * 戻ってきていた。覚えた場所があれば、そちらを使う（あとから直した場所が勝つ）。行の場所が壊れていれば undefined（住所・地番で探す）
  */
-export function recallOrSeed(q: string, seed?: { ll: [number, number]; matched?: string; at: number }): PickedPlace | undefined {
+export function recallOrSeed(q: string, seed?: { ll: [number, number]; matched?: string; at?: number }): RecalledPlace | undefined {
   const saved = recallPlace(q);
   if (saved || !seed) return saved;
   const [lat, lng] = Array.isArray(seed.ll) ? seed.ll : [Number.NaN, Number.NaN];
   if (!placeKey(q) || !Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
-  const at = Number.isFinite(seed.at) ? seed.at : Date.now();
+  // 選んだ日時は、行に残っていれば。無ければ付けない（前は行の日時を使い、「前に地図で選んだ場所（…）」が行を開いた日・お気に入りに入れた日になっていた）
+  const at = typeof seed.at === "number" && Number.isFinite(seed.at) ? seed.at : undefined;
   const address = typeof seed.matched === "string" && seed.matched ? seed.matched : undefined;
-  return { q, lat, lng, at, ...(address ? { address } : {}) };
+  return { q, lat, lng, ...(at !== undefined ? { at } : {}), ...(address ? { address } : {}) };
 }
 
 /** 画面の短い日付（「11月21日」） */

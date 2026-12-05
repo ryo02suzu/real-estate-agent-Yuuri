@@ -83,7 +83,8 @@ import { inquiryDeptOf, inquiryInputOf, inquiryLead } from "@/lib/app/inquiry-te
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { useAutoRetry } from "@/lib/app/reload";
 import { itemList } from "@/lib/app/load-words";
-import { RetryAllButton } from "../retry-button";
+import { RetryAllButton, useReloadNeeded } from "../retry-button";
+import { reloadKeepingSearch } from "@/lib/app/pending-search";
 import { DiagSheet, useDiagOpen } from "../diag-sheet";
 import { checkBuild, notePart } from "@/lib/diag";
 import { announce, resultMessage, useLoadAnnouncer } from "@/lib/app/announce";
@@ -224,7 +225,7 @@ import { backStack } from "@/lib/app/back-stack";
 
 /** literal：書き間違いを直した住所を、入れたとおりに探し直した（そのときの直し） */
 /** 地図で選んだ場所を、入れた住所・地番 q の場所として覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
-type PlaceMemo = { q: string; at: number; kind: "saved" | "recalled" };
+type PlaceMemo = { q: string; at?: number; kind: "saved" | "recalled" };
 type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: PlaceMemo };
 
 const noop = () => () => {};
@@ -1033,7 +1034,7 @@ export function MobileApp(props: MobileAppProps) {
     } else queueMicrotask(close);
   }, [pickerBusy, loading]);
   /** いま開いている物件（履歴・お気に入りと同じ形） */
-  const current = ok ? itemOf(shown!.query, ok) : undefined;
+  const current = ok ? itemOf(shown!.query, ok, shown!.place?.at) : undefined;
   /**
    * その物件のレポートの画面を開く（開いている物件ならそのまま、ほかの物件なら調べ直してから）。書類・出力・お気に入り・履歴の
    * ページでほかの物件を押したときは、調べ終わるまでそのページのまま、押した行に「調べています」を出し、調べ終わったらその物件の
@@ -1298,7 +1299,7 @@ export function MobileApp(props: MobileAppProps) {
                   error={error}
                   offline={offline}
                   favorite={isFav(itemOf(shown!.query, ok))}
-                  onFavorite={() => toggleFav(itemOf(shown!.query, ok))}
+                  onFavorite={() => toggleFav(itemOf(shown!.query, ok, shown!.place?.at))}
                   notice={notice}
                   onDismiss={() => setNotice(null)}
                   named={!picker}
@@ -1610,7 +1611,7 @@ const OFFLINE = OFFLINE_NOTE;
 /** ハザードの種類の短い名前（大きく見る画面の札） */
 const HAZ_NAMES: Record<HazardPick, string> = { flood: "洪水", naisui: "内水", takashio: "高潮", tsunami: "津波", dosha: "土砂" };
 
-function itemOf(query: string, r: Ok): HistoryItem {
+function itemOf(query: string, r: Ok, pickedAt?: number): HistoryItem {
   return {
     // 入れた住所・地番の場所として出している地点（場所の直し・覚えた場所）は、入れた住所・地番の行のまま（開くと、覚えた場所で出る）
     address: plainPoint(query, r) ? r.matchedAddress : query,
@@ -1619,7 +1620,7 @@ function itemOf(query: string, r: Ok): HistoryItem {
     at: Date.now(),
     ...(plainPoint(query, r) ? { ll: [r.lat, r.lng] as [number, number] } : {}),
     // 直した場所は行にも持たせる（覚えた場所が端末から消えても、お気に入りから開けば直した場所が出る）
-    ...(placeOf(query, r) ? { place: placeOf(query, r) } : {}),
+    ...(placeOf(query, r) ? { place: placeOf(query, r, pickedAt) } : {}),
   };
 }
 
@@ -1873,6 +1874,11 @@ function PropertyView({
   const [neighbors, setNeighbors] = useState(false);
   const [hazPick, setHazPick] = useState<HazardPick>("flood");
   const [has3d, setHas3d] = useState(true);
+  // 3D の部品（JS の塊）を読めなかった（WebGL が無いのとは別）。右下に一言と「読み直す」（attempt で模型を作り直す）
+  const [modelUnread, setModelUnread] = useState(false);
+  const [modelAttempt, setModelAttempt] = useState(0);
+  // 新しい版が出た・ログインが切れたと分かったら、「読み直す」を「ページを読み込み直す」に（オフラインの間は null）
+  const reloadNeeded = useReloadNeeded();
   const [front, setFront] = useState<FrontRoad[] | null>(null);
   const scene = useRef<PropertyScene | null>(null);
   // 大きく見る画面に渡す模型（描くときに ref を読まないよう、できたときに覚えておく）
@@ -2662,6 +2668,7 @@ function PropertyView({
       {sceneSlot &&
         createPortal(
           <PropertyBackdrop
+            key={modelAttempt}
             result={result}
             data={data}
             tab={tab}
@@ -2678,6 +2685,7 @@ function PropertyView({
               if (api) placeScene.current();
             }}
             onFlat={() => setHas3d(false)}
+            onUnread={() => setModelUnread(true)}
             onFront={setFront}
             flatCenter={flatCenter}
             boxRef={backdropBox}
@@ -2831,6 +2839,25 @@ function PropertyView({
         />
         {/* 右下：街の模型を大きく見る（模型が出せない端末は、平らな地図を大きく）と、その下に出典。ボタンは出典の枠の上に積むので重ならない */}
         <div className="pv-map-tools pointer-events-none relative z-[3] mt-auto flex flex-col items-end gap-[7px] px-[12px] pb-[10px] pt-[24px]">
+          {/* 3D の部品を読めなかったとき：黙って平らな地図にせず、そう言って読み直せるように（PC の舞台と同じ。WebGL が無い端末は今までどおり平らな地図だけ） */}
+          {modelUnread && (
+            <div role="alert" className="pointer-events-auto flex items-center gap-[8px] rounded-full py-[4px] pl-[12px] pr-[4px] font-semibold text-white" style={{ ...LIGHT_GLASS, fontSize: 12, textShadow: "none" }}>
+              街の模型を読み込めませんでした
+              <button
+                type="button"
+                onClick={() => {
+                  if (reloadNeeded) return reloadKeepingSearch();
+                  setModelUnread(false);
+                  setHas3d(true);
+                  setModelAttempt((n) => n + 1);
+                }}
+                className="press relative h-[30px] rounded-full bg-white px-[11px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-['']"
+                style={{ fontSize: 12, color: "#1b3f73" }}
+              >
+                {reloadNeeded ? "ページを読み込み直す" : "読み直す"}
+              </button>
+            </div>
+          )}
           <button
             ref={bigBtn}
             onClick={has3d ? enterBig : () => setFull({})}
@@ -2920,6 +2947,8 @@ function PropertyView({
           role="tabpanel"
           id={TAB_PANEL_ID}
           aria-labelledby={tabId(tab)}
+          // 中の字は長押しで選べる（ボタン・リンクは選ばない。app/globals.css。CMP-09）
+          data-copyable
           className="pv-pane px-[14px] pt-[10px]"
           style={{ paddingBottom: BAR_PAD + 18 }}
         >
@@ -3429,7 +3458,7 @@ function PlaceNote({
     >
       {place.kind === "saved"
         ? `「${place.q}」の場所として、この端末に覚えました。次からすぐこの場所を出します。`
-        : `「${place.q}」は、前に地図で選んだ場所（${placeDate(place.at)}）で出しています。`}
+        : `「${place.q}」は、前に地図で選んだ場所${place.at !== undefined ? `（${placeDate(place.at)}）` : ""}で出しています。`}
     </PlaceBanner>
   );
   // 注意が無いときも、何を元に出しているかの 1 行と「場所を直す」を出す（あとから注意の帯が差し込まれて画面がずれない。

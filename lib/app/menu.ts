@@ -39,13 +39,16 @@ export function backupNote(last: number | null, now: number, items: number): { t
   return { text: "機種変更・データの消失への備え", warn: false };
 }
 
+/** iPad か（iPadOS の Safari は Mac と名のるので、指で触れる点の数で見分ける。lib/diag.ts の browserName と同じ見分け方） */
+export const isIpad = (ua: string, touchPoints: number): boolean => /iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+
 /**
  * PC・iPad の「調査記録の書き出し・読み込み」で出す一言の分け方（CMP-03）：ホーム画面に追加したアプリ（app）・iPad の Safari の
  * タブ（ipad。iPadOS の Safari は Mac と名のるので、指で触れる点の数で見分ける）・そのほかの PC（pc）。safari は Safari の
  * 「使った日が7日分たまると消すことがある」決まりが当てはまるブラウザか（iPad と Mac の Safari）
  */
 export function deskStorageKind(ua: string, touchPoints: number, standalone: boolean): { kind: "app" | "ipad" | "pc"; safari: boolean } {
-  const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+  const ipad = isIpad(ua, touchPoints);
   const safari = ipad || (/Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|OPR/.test(ua));
   return { kind: standalone ? "app" : ipad ? "ipad" : "pc", safari };
 }

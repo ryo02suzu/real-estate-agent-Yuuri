@@ -70,11 +70,11 @@ export type PropOverlay = "triage" | "docs" | "deals" | "copy";
 export type Layers3D = { parcels: boolean; zoning: boolean; hazard: boolean; places: boolean };
 
 /** お気に入り・比較に残す形（検索履歴と同じ。地図で選んだ地点は座標で調べ直す） */
-export function itemOf(query: string, r: Ok): HistoryItem {
+export function itemOf(query: string, r: Ok, pickedAt?: number): HistoryItem {
   // 入れた住所・地番の場所として出している地点（場所の直し・覚えた場所）は、入れた住所・地番の行のまま（開くと、覚えた場所で出る）
   const point = plainPoint(query, r);
   // 直した場所は行にも持たせる（覚えた場所が端末から消えても、お気に入り・比較から開けば直した場所が出る）
-  const place = placeOf(query, r);
+  const place = placeOf(query, r, pickedAt);
   return { address: point ? r.matchedAddress : query, city: r.municipality.name, coverage: r.municipality.coverage, at: Date.now(), ...(point ? { ll: [r.lat, r.lng] as [number, number] } : {}), ...(place ? { place } : {}) };
 }
 
@@ -82,9 +82,9 @@ type Props = {
   query: string;
   result: Ok;
   /** 地図で選んだ場所を、入れた住所・地番 q の場所として覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
-  place?: { q: string; at: number; kind: "saved" | "recalled" };
+  place?: { q: string; at?: number; kind: "saved" | "recalled" };
   /** 覚えた場所を消す（recalled のときは、住所・地番で探し直す） */
-  onForgetPlace: (place: { q: string; at: number; kind: "saved" | "recalled" }) => void;
+  onForgetPlace: (place: { q: string; at?: number; kind: "saved" | "recalled" }) => void;
   mode: "map" | "3d";
   section: SectionKey | null;
   setSection: (k: SectionKey | null) => void;
@@ -307,7 +307,7 @@ export function DeskProperty(props: Props) {
         : data.roads.status === "ok" && data.roads.roads[0]
           ? `${data.roads.roads[0].direction}側 ${roadShort(data.roads.roads[0].label)}`
           : undefined;
-    const item = itemOf(query, result);
+    const item = itemOf(query, result, props.place?.at);
     props.onCompare({
       key: compareKey(item),
       item,
@@ -487,7 +487,7 @@ export function DeskProperty(props: Props) {
               <span>
                 {props.place.kind === "saved"
                   ? `「${props.place.q}」の場所として、この端末に覚えました。次からすぐこの場所を出します。`
-                  : `「${props.place.q}」は、前に地図で選んだ場所（${placeDate(props.place.at)}）で出しています。`}
+                  : `「${props.place.q}」は、前に地図で選んだ場所${props.place.at !== undefined ? `（${placeDate(props.place.at)}）` : ""}で出しています。`}
               </span>
               <button type="button" className="link" onClick={() => props.onForgetPlace(props.place!)}>
                 {props.place.kind === "saved" ? "取り消す" : "住所で探し直す"}
@@ -512,7 +512,7 @@ export function DeskProperty(props: Props) {
               <button type="button" className="btn ghost icon" onClick={copyAddress} aria-label={copyAddressName} title={`${copyAddressName}（地図の住所検索に貼る）`}>
                 <Copy size={17} />
               </button>
-              <button type="button" className="btn ghost icon" aria-pressed={props.favorite} onClick={() => props.onFavorite(itemOf(query, result))} aria-label={props.favorite ? "お気に入りから外す" : "お気に入りに保存"} title={props.favorite ? "お気に入りから外す" : "お気に入りに保存"}>
+              <button type="button" className="btn ghost icon" aria-pressed={props.favorite} onClick={() => props.onFavorite(itemOf(query, result, props.place?.at))} aria-label={props.favorite ? "お気に入りから外す" : "お気に入りに保存"} title={props.favorite ? "お気に入りから外す" : "お気に入りに保存"}>
                 <Star size={17} fill={props.favorite ? "currentColor" : "none"} />
               </button>
               <button type="button" className="btn ghost icon" onClick={askCopy} aria-label="結果をコピー" title="結果をコピー（メール・チャットに貼る）">

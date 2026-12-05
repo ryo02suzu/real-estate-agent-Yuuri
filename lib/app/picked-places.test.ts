@@ -255,6 +255,17 @@ describe("地図で選んだ物件の場所を、端末に覚える", () => {
     expect(placeOf(Q, { matchedAddress: "東京都渋谷区神南一丁目１９番１１号", ...HERE })).toBeUndefined();
   });
 
+  it("行には地図で選んだ日時も持たせ、行の場所で出すときはその日時。分からない行（前の版の行）は日時を付けない（行の日時を使わない）", () => {
+    const kept = { picked: true as const, addressKept: true as const, matchedAddress: "東京都渋谷区神南一丁目１９番１１号", ...NEAR };
+    expect(placeOf(Q, kept, 1234)).toEqual({ ll: [NEAR.lat, NEAR.lng], matched: "東京都渋谷区神南一丁目１９番１１号", at: 1234 });
+    expect(placeOf(Q, kept, Number.NaN)).toEqual({ ll: [NEAR.lat, NEAR.lng], matched: "東京都渋谷区神南一丁目１９番１１号" });
+    clearPlaces();
+    expect(recallOrSeed(Q, { ll: [NEAR.lat, NEAR.lng], at: 1234 })?.at).toBe(1234);
+    const old = recallOrSeed(Q, { ll: [NEAR.lat, NEAR.lng] });
+    expect(old).toMatchObject({ q: Q, lat: NEAR.lat });
+    expect(old && "at" in old).toBe(false);
+  });
+
   it("覚えた場所が端末から消えていたら（履歴を全部消した・別の端末で読み込んだ・取り消した）、開いた行の場所で出す。覚えた場所があれば、そちらが勝つ", () => {
     const seed = { ll: [NEAR.lat, NEAR.lng] as [number, number], matched: "東京都渋谷区神南一丁目１９番１１号", at: 7 };
     rememberPlace(Q, 35.6628, 139.7001, 9, "東京都渋谷区神南一丁目１９番１１号");

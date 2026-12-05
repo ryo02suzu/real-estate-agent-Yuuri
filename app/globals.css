@@ -1838,6 +1838,18 @@ html[data-home="night"] .sf-ghost {
 .app-touch img {
   -webkit-touch-callout: none;
 }
+/*
+ * 物件の見出し（住所・地番）とタブの中身の字は、長押しで選べる（ほかのアプリへコピーする・調べる・訳す。前は画面全体が選べなかった）。
+ * 中のボタン・リンク・タブは今までどおり選ばない（押したときに選択が始まらない。CMP-09）
+ */
+.app-touch [data-copyable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.app-touch [data-copyable] :is(button, a, label, [role="button"], [role="tab"]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
 
 /* 住所や電話番号の数字は桁を揃える */
 .tabular {

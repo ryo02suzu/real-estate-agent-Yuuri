@@ -142,7 +142,7 @@ export function PropertyHero({
         </p>
         {lot ? (
           // data-focus-home：重ねて開いたものを閉じたとき、開いた所が無ければここへフォーカスを戻す（components/modal-focus.ts）
-          <h1 tabIndex={-1} data-focus-home className="pv-rise mt-[8px] flex items-baseline gap-[10px] leading-none" style={{ viewTransitionName: named ? "place-title" : undefined }}>
+          <h1 tabIndex={-1} data-focus-home data-copyable className="pv-rise mt-[8px] flex items-baseline gap-[10px] leading-none" style={{ viewTransitionName: named ? "place-title" : undefined }}>
             <span className="font-semibold" style={{ fontSize: 14, letterSpacing: 2, color: "#ffe2a3" }}>
               地番
             </span>
@@ -151,7 +151,7 @@ export function PropertyHero({
             </span>
           </h1>
         ) : (
-          <h1 tabIndex={-1} data-focus-home className="pv-rise mt-[8px] font-bold leading-[1.2]" style={{ fontSize: title.length > 14 ? 22 : 26, letterSpacing: 0.4, viewTransitionName: named ? "place-title" : undefined }}>
+          <h1 tabIndex={-1} data-focus-home data-copyable className="pv-rise mt-[8px] font-bold leading-[1.2]" style={{ fontSize: title.length > 14 ? 22 : 26, letterSpacing: 0.4, viewTransitionName: named ? "place-title" : undefined }}>
             {title}
           </h1>
         )}

@@ -49,7 +49,7 @@ import { BackContext, useBackLayer } from "./app/back-layer";
 import { backStack } from "@/lib/app/back-stack";
 
 /** place：地図で選んだ場所を覚えた（saved）か、覚えた場所で出した（recalled）。lib/app/picked-places.ts */
-type PickedPlaceNote = { q: string; at: number; kind: "saved" | "recalled" };
+type PickedPlaceNote = { q: string; at?: number; kind: "saved" | "recalled" };
 type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?: PickedPlaceNote };
 type ShellOverlay = "favorites" | "history" | "compare" | "guide" | "area" | "settings";
 type AnyOverlay = ShellOverlay | PropOverlay;
@@ -367,7 +367,7 @@ export function DesktopShell({
     return () => document.removeEventListener("keydown", onKey);
   }, [wide]);
 
-  const favItem = ok && shown ? itemOf(shown.query, ok) : null;
+  const favItem = ok && shown ? itemOf(shown.query, ok, shown.place?.at) : null;
   const isFav = !!favItem && favorites.some((f) => favoriteKey(f) === favoriteKey(favItem));
   const toggleFav = (item: HistoryItem) => {
     const r = toggleFavoriteChecked(item);

@@ -3,7 +3,7 @@ import { lastExported, noteExported } from "../backup";
 import { EMPTY_SETTINGS } from "../inquiry-store";
 import type { PropertyRecords } from "../records";
 import { EMPTY_SENDER, senderShort } from "../sender";
-import { backupNote, deskStorageKind, recordedCount, resumeTarget, senderNote, templateNote } from "./menu";
+import { backupNote, deskStorageKind, isIpad, recordedCount, resumeTarget, senderNote, templateNote } from "./menu";
 
 // 端末の localStorage の代わり（テストの間だけ）
 const store = new Map<string, string>();
@@ -88,5 +88,15 @@ describe("PC・iPad の書き出しの一言の分け方（CMP-03）", () => {
   });
   it("ホーム画面に追加したアプリで開いていれば app", () => {
     expect(deskStorageKind(IPAD, 5, true).kind).toBe("app");
+  });
+});
+
+describe("iPad の見分け方（CMP-07）", () => {
+  it("iPadOS の Safari（Mac と名のる）は触れる点の数で iPad。Mac は iPad ではない", () => {
+    const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+    expect(isIpad(MAC, 5)).toBe(true);
+    expect(isIpad(MAC, 0)).toBe(false);
+    expect(isIpad("Mozilla/5.0 (iPad; CPU OS 16_7 like Mac OS X)", 5)).toBe(true);
+    expect(isIpad("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5)).toBe(false);
   });
 });
