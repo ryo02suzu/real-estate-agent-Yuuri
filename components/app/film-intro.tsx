@@ -6,7 +6,7 @@
 // ボタンを押さない）。最後は映像とロゴがホームへ溶ける。流れ始めない（読み込みが遅い・映像が読めない・低電力モードで自動で
 // 流れない）ときは待たせず、すぐホームを出す。React が動く前は、app/globals.css の紺の幕が覆っている（data-film で外す）
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { arcMask, glintMask, sweepMask, type LogoFrame } from "@/lib/app/opening";
+import { arcMask, glintMask, muteVideo, sweepMask, type LogoFrame } from "@/lib/app/opening";
 import { composing } from "@/lib/app/ime";
 import { SP_OPENING, SP_OPENING_CREDIT, spBars, spLogoBox, spLogoFly, spLogoFrame, spPoint, spRise } from "@/lib/app/opening-sp";
 
@@ -61,6 +61,10 @@ export function FilmIntro() {
 
 function Film() {
   const video = useRef<HTMLVideoElement>(null);
+  const setVideo = useCallback((el: HTMLVideoElement | null) => {
+    video.current = el;
+    muteVideo(el);
+  }, []);
   const box = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -236,7 +240,8 @@ function Film() {
       }}
       role="presentation"
     >
-      <video ref={video} className="film-video" muted playsInline autoPlay preload="auto" disablePictureInPicture disableRemotePlayback aria-hidden tabIndex={-1}>
+      {/* muted は属性としても付ける（React は muted を属性にしないため。Safari が音なしの自動再生と分かるように。CMP-11） */}
+      <video ref={setVideo} className="film-video" muted playsInline autoPlay preload="auto" disablePictureInPicture disableRemotePlayback aria-hidden tabIndex={-1}>
         {SP_OPENING.sources.map((s) => (
           <source key={s.src} src={s.src} type={s.type} />
         ))}

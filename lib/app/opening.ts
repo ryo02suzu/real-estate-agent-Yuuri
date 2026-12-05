@@ -26,16 +26,26 @@ export const OPENING = {
   startTimeout: 4.0,
   /**
    * 上から順に、再生できる最初のものを使う：大きい画面・細かい画面は AV1 の 2560×1440、ふつうの画面は AV1 の 1920×1080
-   * （軽く、弱い PC でもなめらか）→ AV1 を再生できない Apple の機器は HEVC → ほかは H.264。media は読み込むときの画面で選ぶ
-   * （media を見ない古いブラウザーは一番上）。?v= は映像を作り直したら変える（vercel.json で長く覚えさせるため）
+   * （軽く、弱い PC でもなめらか）→ AV1 を再生できない Apple の機器は HEVC（大きい画面・細かい画面は 2560×1440、ふつうの画面は
+   * 1920×1080。前は HEVC が 2560×1440 の 18MB だけで、iPad など AV1 を再生できない機器はいつも大きい方を読んでいた。CMP-11）
+   * → ほかは H.264。media は読み込むときの画面で選ぶ（media を見ない古いブラウザーは一番上）。?v= は映像を作り直したら変える
+   * （vercel.json で長く覚えさせるため。HEVC の 1920×1080 は scripts/owner-opening/encode.sh で同じ元から作った）
    */
   sources: [
     { src: "/opening4/opening-av1.webm?v=2026120401", type: 'video/webm; codecs="av01.0.12M.10"', media: OPENING_BIG_SCREEN },
     { src: "/opening4/opening-av1-1080.webm?v=2026120401", type: 'video/webm; codecs="av01.0.08M.10"', media: undefined },
-    { src: "/opening4/opening-hevc.mp4?v=2026120401", type: 'video/mp4; codecs="hvc1.2.4.L150.B0"', media: undefined },
+    { src: "/opening4/opening-hevc.mp4?v=2026120401", type: 'video/mp4; codecs="hvc1.2.4.L150.B0"', media: OPENING_BIG_SCREEN },
+    { src: "/opening4/opening-hevc-1080.mp4?v=2026120401", type: 'video/mp4; codecs="hvc1.2.4.L120.B0"', media: undefined },
     { src: "/opening4/opening.mp4?v=2026120401", type: 'video/mp4; codecs="avc1.640029"', media: undefined },
   ],
 } as const;
+
+/** 映像の要素に、音なしを属性としても付ける（React は muted を属性にしない。Safari が音なしの自動再生と分かるように。CMP-11） */
+export function muteVideo(el: HTMLVideoElement | null): void {
+  if (!el) return;
+  el.muted = true;
+  el.setAttribute("muted", "");
+}
 
 /** 映像（public/opening4/）が入っているか。入っていないあいだは流さない（読めない映像で一瞬暗くならないように） */
 export const OPENING_READY = true;

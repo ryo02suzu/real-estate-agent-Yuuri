@@ -4,7 +4,7 @@
 // 映像の時刻に合わせるので、読み込みで映像が止まればロゴも止まる）。音なし。画面を押す・キーを押すと飛ばせる。
 // 最後は映像の白い雲（END の色）から、ホームへ溶けて変わる。流れ始めないとき（読み込みが遅い・映像が読めない）は流さない。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { arcMask, glintMask, logoBox, logoFrame, OPENING, OPENING_CREDIT, sweepMask, type LogoFrame } from "@/lib/app/opening";
+import { arcMask, glintMask, logoBox, logoFrame, muteVideo, OPENING, OPENING_CREDIT, sweepMask, type LogoFrame } from "@/lib/app/opening";
 
 const LETTERS = ["l0", "l1", "l2", "l3", "l4", "l5", "l6"] as const;
 const PARTS = ["star", "arc", "mountain", "wave", ...LETTERS, "gold"] as const;
@@ -25,6 +25,10 @@ export function DeskOpening({
   onLeave?: (how: "skip" | "end") => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const setVideo = useCallback((el: HTMLVideoElement | null) => {
+    video.current = el;
+    muteVideo(el);
+  }, []);
   const box = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const parts = useRef<Partial<Record<Part, HTMLImageElement | null>>>({});
@@ -162,7 +166,8 @@ export function DeskOpening({
       }}
       role="presentation"
     >
-      <video ref={video} className="desk-opening-video" muted playsInline autoPlay preload="auto" disablePictureInPicture disableRemotePlayback aria-hidden tabIndex={-1}>
+      {/* muted は属性としても付ける（React は muted を属性にしないため。iPad などの Safari が、音なしの自動再生と分かるように。CMP-11） */}
+      <video ref={setVideo} className="desk-opening-video" muted playsInline autoPlay preload="auto" disablePictureInPicture disableRemotePlayback aria-hidden tabIndex={-1}>
         {OPENING.sources.map((s) => (
           <source key={s.src} src={s.src} type={s.type} media={s.media} />
         ))}

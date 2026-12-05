@@ -103,10 +103,17 @@ describe("ロゴの出し方（朝日の光から生まれる）", () => {
 
 describe("映像の選び方", () => {
   it("大きい画面・細かい画面だけ 2560×1440 を選び、ほかの映像は画面を問わない（一番下の H.264 はいつでも選べる）", () => {
-    const [big, ...rest] = OPENING.sources;
-    expect(big.media).toBe(OPENING_BIG_SCREEN);
-    expect(rest.every((s) => s.media === undefined)).toBe(true);
+    const big = OPENING.sources.filter((s) => !s.src.includes("1080") && !s.type.includes("avc1"));
+    expect(big.map((s) => s.src.split("?")[0])).toEqual(["/opening4/opening-av1.webm", "/opening4/opening-hevc.mp4"]);
+    expect(big.every((s) => s.media === OPENING_BIG_SCREEN)).toBe(true);
+    expect(OPENING.sources.filter((s) => !big.includes(s)).every((s) => s.media === undefined)).toBe(true);
     expect(OPENING.sources.at(-1)?.type).toMatch(/^video\/mp4; codecs="avc1\./);
+  });
+
+  it("AV1 を再生できない機器（iPad など）も、ふつうの画面では 1920×1080 の HEVC（大きい方の次に置く。CMP-11）", () => {
+    const i = OPENING.sources.findIndex((s) => s.src.startsWith("/opening4/opening-hevc.mp4"));
+    expect(OPENING.sources[i + 1]).toMatchObject({ type: 'video/mp4; codecs="hvc1.2.4.L120.B0"', media: undefined });
+    expect(OPENING.sources[i + 1].src).toMatch(/^\/opening4\/opening-hevc-1080\.mp4\?v=/);
   });
   it("映像を作り直したときに変える印（?v=）は、全部の映像で同じ", () => {
     const v = new Set(OPENING.sources.map((s) => new URL(s.src, "https://x").searchParams.get("v")));
