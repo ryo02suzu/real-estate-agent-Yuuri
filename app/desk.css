@@ -581,6 +581,11 @@
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
+.desk-suggest.home .src + .src {
+  margin-top: 0;
+  padding-top: 4px;
+  border-top: 0;
+}
 .desk-search:focus-within {
   border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(184, 138, 77, 0.24);
@@ -1334,9 +1339,10 @@
 .desk .paper a {
   color: #8a6632;
 }
+/* 使い方の 4 つの手順は 2 列 × 2 段（前は 3 つを 3 列。COPY-16） */
 .desk-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .desk-step {

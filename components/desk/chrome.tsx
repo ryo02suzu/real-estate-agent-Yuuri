@@ -267,6 +267,13 @@ export function Topbar({
               <MapPin size={13} aria-hidden className="mr-1 inline-block align-[-2px]" />
               住所が分からない土地は、地図の上を押して「ここで調べる」
             </li>
+            {/* まだ 1 件も調べていない人にだけ、使い方の場所を一言（COPY-16） */}
+            {!recent.length && (
+              <li role="presentation" className="src">
+                <CircleHelp size={13} aria-hidden className="mr-1 inline-block align-[-2px]" />
+                はじめての方は、左の列の ?（使い方）に調べ方の手順があります
+              </li>
+            )}
           </ul>
         )}
       </form>

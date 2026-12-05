@@ -304,22 +304,28 @@ export function CompareOverlay({ items, current, onAddCurrent, onOpen, onRemove,
 export function GuideOverlay({ onClose, mac }: { onClose: () => void; mac: boolean }) {
   const k = mac ? "⌘K" : "Ctrl+K";
   return (
-    <Overlay title="使い方" hint="3つの手順" narrow onClose={onClose}>
+    <Overlay title="使い方" hint="4つの手順" narrow onClose={onClose}>
+      {/* 手順と書類の名前は、いまの画面の字と同じ（地図の右上のボタン・「…を記録」・「調査の状況」・「書類を作る」の一覧。COPY-16） */}
       <div className="desk-steps">
         <div className="desk-step">
           <div className="no">1</div>
           <b>住所か地番を入れる</b>
-          上の検索欄に入れて「調べる」。<span className="kbd">{k}</span> か <span className="kbd">/</span> で検索欄へ。住所が分からない土地は、地図の上を押して「ここで調べる」。場所がずれていたら、地図のピンを動かして直せます。
+          上の検索欄に入れて「調べる」。地番は「地番 渋谷区神南1丁目34-1」のように「地番」を付けます。<span className="kbd">{k}</span> か <span className="kbd">/</span> で検索欄へ。住所が分からない土地は、地図の上を押して「ここで調べる」。場所がずれていたら、カルテの「場所を直す（地図で）」か、地図のピンを動かして直せます。
         </div>
         <div className="desk-step">
           <div className="no">2</div>
-          <b>カルテを読む</b>
-          右のカルテに道路・法令・ハザード・周辺・相場・筆と隣地が並びます。道路の項目から市区町村の公式の道路図を開けます。「地図」と「3D」は真ん中の上で切り替えます。
+          <b>カルテを読む・地図に重ねる</b>
+          右のカルテに道路・法令・ハザード・周辺・相場・筆と隣地が並びます。道路の項目から市区町村の公式の道路図を開けます。地図の右上のボタンで、筆・地番・用途地域・地価・ハザードなどを重ねられます（建物・道路種別は、データのある市区町村だけ）。「地図」と「3D」は左上で切り替えます。
         </div>
         <div className="desk-step">
           <div className="no">3</div>
+          <b>確かめて記録する</b>
+          公式の図・窓口・現地で確かめたら、項目の「…を記録」や「調査の状況」の行から答えを残します。答えがそろうと上の「調査の進み具合」が進み、書類にも入ります（記録はこの端末の中だけ）。
+        </div>
+        <div className="desk-step">
+          <div className="no">4</div>
           <b>書類にする</b>
-          「書類を作る」で重説の下書き・結果の文面・照会文（送る・ひな形）・謄本用の地番・案内図・調査メモができます。お気に入りと比較で、何件も同時に進められます。
+          「書類を作る」で、物件概要書・重説の下書き（Excel で保存）・結果の文面・役所への照会文・謄本・公図用の地番・案内図・調査メモ・要注意点と次にやること。お気に入りと比較で、何件も同時に進められます。
         </div>
       </div>
       <h3 className="desk-subhead mt-5">キーボード</h3>
