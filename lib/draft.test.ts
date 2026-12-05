@@ -313,4 +313,20 @@ describe("まわりの道路を読んだ市のデータの出典（柏崎市・C
     );
     expect(buildDraft(kr, {}).find((x) => x.title === "出典")?.rows.some((r) => r.src === "road") ?? false).toBe(false);
   });
+
+  it("販売図面の「近くの地価」は画面と同じ地点（用途地域に合う用途の地点。一番近い別の用途の地点ではない）：D12", () => {
+    const pt = (no: string, usage: "住宅地" | "商業地", price: number, distance: number) => ({ kind: "公示" as const, no, point: [139.48, 35.92] as [number, number], price, change: 2.7, usage, year: 2026, history: [], distance, bearing: "東" });
+    const near = pt("川越-1", "住宅地", 190_000, 230);
+    const shop = pt("川越5-4", "商業地", 331_000, 410);
+    const shopZone: Zoning = { ...zoning, youto: [{ name: "商業地域", code: 10, bcr: 80, far: 400 }] };
+    const row = (input: Parameters<typeof buildDraft>[1]) => buildDraft(base, input).flatMap((x) => x.rows).find((r) => r.label === "近くの地価")?.value;
+    // 商業地域の物件：一番近い住宅地の地点でなく、商業地の地点。用途も書く
+    expect(row({ zoning: { zoning: shopZone, st }, landPrice: [near, shop] })).toBe("地価公示 川越5-4・商業地（東へ約410m）：33.1万円/m²");
+    // 画面が選んだ地点（近い5地点の外のこともある）を渡されたら、それを使う
+    expect(row({ zoning: { zoning: shopZone, st }, landPrice: [near], landRef: shop })).toContain("川越5-4・商業地");
+    // 住居系の物件は住宅地の地点
+    expect(row({ zoning: { zoning, st }, landPrice: [shop, near] })).toContain("川越-1・住宅地");
+    // 用途地域が分からないときは一番近い地点
+    expect(row({ landPrice: [near, shop] })).toContain("川越-1・住宅地");
+  });
 });

@@ -28,6 +28,7 @@ import { Wait } from "./wait";
 import { failText, rowFailText } from "@/lib/app/load-words";
 import { Sheet } from "./sheet";
 import { LOADING } from "@/lib/app/load-state";
+import { refLandPoint } from "@/lib/app/ratio-hint";
 import { useReadKey, useReadState } from "@/lib/app/reload";
 import { netErrorOf, type NetError } from "@/lib/net";
 
@@ -65,11 +66,13 @@ function changeClass(change?: number) {
 }
 
 /**
- * 一番近い地点の価格・前年比（PC は用途と距離も）の1行。押すとスマホは一覧が下から出る。PC は onOpen（パネルの中の地価のカードまで動かす）を渡す。
+ * 代表の地点（youto を渡したら物件の用途地域に合う用途の地点。lib/app/ratio-hint.ts の refLandPoint）の価格・前年比（PC は用途と距離も）の1行。
+ * 押すとスマホは一覧が下から出る。PC は onOpen（パネルの中の地価のカードまで動かす）を渡す。
  * スマホは行を増やさないよう、災害リスクの行の右に小さく置く（compact：見出しは読み上げだけ）。近くに地点が無ければ出さない
  */
 export function LandPriceLine({
   state,
+  youto,
   onOpen,
   onShowMap,
   compact,
@@ -77,6 +80,8 @@ export function LandPriceLine({
   className,
 }: {
   state: LandPriceState;
+  /** 物件の用途地域の名前。PC の概要は、相場の見出し・スマホ・3D の札と同じ地点を出す（用途地域が読めるまでは一番近い地点） */
+  youto?: string;
   onOpen?: () => void;
   onShowMap?: (point: [number, number]) => void;
   compact?: boolean;
@@ -86,7 +91,7 @@ export function LandPriceLine({
 }) {
   const [open, setOpen] = useState(false);
   if (state.status === "ok" && state.hits.length === 0) return null;
-  const top = state.status === "ok" ? state.hits[0] : undefined;
+  const top = state.status === "ok" ? refLandPoint(state.hits, youto).top : undefined;
   return (
     <>
       {tile ? (

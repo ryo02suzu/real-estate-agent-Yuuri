@@ -8,7 +8,8 @@ import { groundMaps, groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, hazardRo
 import { parcelCreditLine } from "./roadmap/kozu-data";
 import { rosenkaLinks } from "./roadmap/rosenka";
 import { SANKO_NOTE } from "./roadmap/sanko-data";
-import { distanceText, kindText, priceText, type LandPriceHit } from "./roadmap/land-price";
+import { distanceText, landPriceTitle, priceText, type LandPriceHit } from "./roadmap/land-price";
+import { refLandPoint } from "./app/ratio-hint";
 import { LAND_PRICE_CREDIT } from "./roadmap/land-price-data";
 import { chibanLabel, estimatedNote, kuikiLabel, neighborList, parcelMark, PICKED_LOT_NOTE, pointName, type Estimated } from "./roadmap/parcel";
 import { pickedWord, placeSuffix } from "./roadmap/geocode";
@@ -52,6 +53,8 @@ export type DraftInput = {
   hazard?: { report: HazardReport; elevation: Elevation | null; maps: HazardMaps; muniCd: string; mapsUnread?: true };
   building?: BuildingResult;
   landPrice?: LandPriceHit[];
+  /** 画面と同じ代表の地点（lib/app/ratio-hint.ts の refLandPoint。近い5地点の外のこともある）。無ければ landPrice から選ぶ */
+  landRef?: LandPriceHit;
   schools?: Schools;
   stations?: StationWalk[];
   pois?: PoiWalk[];
@@ -84,7 +87,7 @@ export const otherLawsText = (): string => OTHER_LAWS_UNCHECKED.join("・");
 export const OTHER_LAWS_LIST = "宅地建物取引業法施行令3条";
 
 /** 重要事項説明書（法令上の制限・道路・災害）と販売図面（物件概要）の欄の並びの下書き */
-export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, schools, stations, pois, confirmed, failed, pending }: DraftInput = {}): DraftSection[] {
+export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zoning, parcels, roads, hazard, building, landPrice, landRef, schools, stations, pois, confirmed, failed, pending }: DraftInput = {}): DraftSection[] {
   const m = result.municipality;
   const p = result.parcel;
   const found = p && !result.picked ? p : undefined;
@@ -361,8 +364,9 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
     outline.push({ label: g.label, value: `${result.municipality.name}の教育委員会で確認`, note: `データなし（${schoolGapShort(g.why, result.municipality.name)}）`, check: true });
   const hit = building?.hit;
   if (hit) outline.push({ label: "建物（PLATEAU）", value: `${buildingSummary(hit.building)}${hit.building.height ? `・高さ約${hit.building.height.toFixed(1)}m` : ""}`, note: "登記・建築確認の内容とは異なることがある", check: true });
-  const near = (landPrice ?? [])[0];
-  if (near) outline.push({ label: "近くの地価", value: `${kindText(near.kind)} ${near.no}（${near.bearing}へ${distanceText(near.distance)}）：${priceText(near.price)}`, note: "標準地・基準地の価格で、物件の価格ではない" });
+  // 画面（PC の概要・相場、スマホ、3D の札）と同じ地点：物件の用途地域に合う用途の、いちばん近い地点。一番近い地点とは限らないので用途も書く
+  const near = landRef ?? refLandPoint(landPrice ?? [], y?.name).top;
+  if (near) outline.push({ label: "近くの地価", value: `${landPriceTitle(near)}（${near.bearing}へ${distanceText(near.distance)}）：${priceText(near.price)}`, note: "標準地・基準地の価格で、物件の価格ではない" });
   // 路線価（相続税・固定資産税）は全国地価マップを物件の場所で開く URL を添える
   for (const l of rosenkaLinks(result.lat, result.lng))
     outline.push({ label: l.kind === "souzoku" ? "相続税路線価" : "固定資産税路線価", value: `全国地価マップで確認（${l.name.match(/（(.+)）/)?.[1] ?? ""}）`, note: l.url });

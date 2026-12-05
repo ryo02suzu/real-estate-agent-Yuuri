@@ -84,7 +84,7 @@ type Props = {
 
 export function DocsOverlay({ kind, setKind, result, data, records, checklist, title, areaLine, onClose, toast }: Props) {
   const sender = useSender();
-  const loadedData = loaded({ ...data, landPrice: data.landPrice5 });
+  const loadedData = loaded(data);
   const [detail, setDetail] = useState<ReportDetail>("full");
   const [sendOpen, setSendOpen] = useState(false);
   const [templates, setTemplates] = useState(false);

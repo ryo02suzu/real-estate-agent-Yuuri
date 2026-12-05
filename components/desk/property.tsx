@@ -276,7 +276,7 @@ export function DeskProperty(props: Props) {
   const hazPick: HazardPick = "flood";
 
   // 書類・文面
-  const loadedData = loaded({ ...data, landPrice: data.landPrice5 });
+  const loadedData = loaded(data);
   const summaryText = () => docText(buildReport(result, { ...loadedData, triage: data.triage, done: checklist.done }, { detail: "full", date: new Date(), area: lotAreaLine, records }));
   const copyResult = async () => {
     if (await copyText(summaryText())) toast("結果をコピーしました（メール・チャットに貼れます）");

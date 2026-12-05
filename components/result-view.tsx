@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { half } from "@/lib/app/doc";
+import { refLandPoint } from "@/lib/app/ratio-hint";
 import { showHazardOnMap, showLandPriceOnMap } from "@/lib/map-style";
 import type { LookupResult, Municipality, ResolvedLink } from "@/lib/roadmap";
 import { chibanzuFor } from "@/lib/roadmap/chibanzu";
@@ -604,7 +605,10 @@ function RoadHeading({ municipality: m }: { municipality: Municipality }) {
   );
 }
 
-/** 読み込めた結果だけを、共有の文面・重説の下書きに渡す形にする（読み込み中・失敗は渡さない） */
+/**
+ * 読み込めた結果だけを、共有の文面・重説の下書きに渡す形にする（読み込み中・失敗は渡さない）。
+ * 地価は近い5地点（PC の相場のカードと同じ）と、画面と同じ代表の地点（全部の地点から選ぶ。販売図面の「近くの地価」）
+ */
 export function loaded({
   zoning,
   parcels,
@@ -640,7 +644,8 @@ export function loaded({
     roads: roads.status === "ok" ? roads.roads : undefined,
     hazard: hazard.status === "ok" ? hazard : undefined,
     building: building.status === "ok" ? building.result : undefined,
-    landPrice: landPrice.status === "ok" ? landPrice.hits : undefined,
+    landPrice: landPrice.status === "ok" ? landPrice.hits.slice(0, 5) : undefined,
+    landRef: landPrice.status === "ok" ? refLandPoint(landPrice.hits, zoning.status === "ok" ? zoning.zoning.youto[0]?.name : undefined).top : undefined,
     // 学区のデータが無い所（none）は空にして渡す（共有の文・下書きに「データなし・教育委員会で確認」を書く）
     schools: schools.status === "ok" ? schools.schools : schools.status === "none" ? {} : undefined,
     stations: stations?.status === "ok" ? stations.stations : undefined,

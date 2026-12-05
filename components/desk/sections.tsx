@@ -176,7 +176,8 @@ function Basic({ ctx }: { ctx: SectionCtx }) {
         </div>
         {!(data.landPrice.status === "ok" && data.landPrice.hits.length === 0) && (
           <div className="flex gap-1.5">
-            <LandPriceLine state={data.landPrice5} onOpen={() => ctx.go("price")} />
+            {/* 相場の見出しと同じ地点（近い5地点の外のこともあるので、全部の地点から選ぶ） */}
+            <LandPriceLine state={data.landPrice} youto={data.zoning.status === "ok" ? data.zoning.zoning.youto[0]?.name : undefined} onOpen={() => ctx.go("price")} />
           </div>
         )}
         {!(data.stations.status === "ok" && data.stations.stations.length === 0) && (

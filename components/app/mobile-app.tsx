@@ -1939,7 +1939,7 @@ function PropertyView({
   const [photosOpen, setPhotosOpen] = useState(false);
   // 読み込めたデータ（文面・下書き・地番の一覧の入力）。共有の文の先頭に、要注意点と次にやること（済んだ印も）を入れる。
   // レポートで外した項目は抜く（地番の一覧は外した項目に関係なく全部）
-  const loadedData = loaded({ ...data, landPrice: data.landPrice5 });
+  const loadedData = loaded(data);
   const input = pickSections(
     { ...loadedData, triage: data.triage, done: checklist.done },
     off,
