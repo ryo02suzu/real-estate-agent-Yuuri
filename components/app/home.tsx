@@ -10,7 +10,7 @@
 // 写真の上の字は白（読みやすいよう薄い影）。寸法は幅393ptの値で、画面の幅に合わせて拡大・縮小する（components/app/zoom.ts）。
 // 縦は画面の高さに合わせ、検索欄と最近の検索のあいだの空きで伸び縮みする（背の低い画面でもスクロールせずに収まる）
 import { ArrowRight, ChevronRight, LoaderCircle, LocateFixed, MapPinned, Search, TriangleAlert, X } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { monthDay, placeParts } from "@/lib/app/scene";
 import { homePart, type HomePart } from "@/lib/app/sun";
 import { historyKey, type HistoryItem } from "@/lib/history";
@@ -204,6 +204,20 @@ function secondLine(h: HistoryItem): string {
   return `${monthDay(h.at)}に調べました`;
 }
 
+/** 幅 700px 以上でマウスの画面（PC の狭いウィンドウ。スマホ・iPad の縦は当てはまらない）。サーバーでは出さない */
+const WIDE_POINTER = "(min-width: 700px) and (pointer: fine)";
+function useNarrowPcWindow(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = matchMedia(WIDE_POINTER);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => matchMedia(WIDE_POINTER).matches,
+    () => false,
+  );
+}
+
 export function HomeScreen({
   input,
   setInput,
@@ -265,6 +279,7 @@ export function HomeScreen({
   }, [loading]);
   // 入力途中の住所の候補（欄を選んでいて、調べていないとき。components/app/address-suggest.tsx）
   const [focused, setFocused] = useState(false);
+  const narrowPc = useNarrowPcWindow();
   const sugs = useAddressSuggest(input, focused && !loading && !!onPickSuggestion);
   const boxRef = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -365,6 +380,12 @@ export function HomeScreen({
           </button>
         )}
       </form>
+      {/* PC の狭いウィンドウ（幅 700〜1023px・マウス）だけ：広げると PC 用の画面になることを一言（切り替えのボタンは作らない。CMP-04） */}
+      {narrowPc && (
+        <p className="mx-[19px] mt-[10px] rounded-[16px] px-[14px] py-[9px] leading-[1.55]" style={{ ...DARK_GLASS, fontSize: 12.5, color: "rgba(255,255,255,0.88)" }}>
+          ウィンドウを横に広げる（幅 1024px 以上）と、PC 用の画面（地図と 3D の調査デスク）になります
+        </p>
+      )}
 
       {/* 写真の街並みを見せる空き（画面の高さに合わせて伸び縮み） */}
       <div className="min-h-[28px] flex-1" />

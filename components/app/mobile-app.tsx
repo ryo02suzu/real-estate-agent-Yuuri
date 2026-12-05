@@ -1205,7 +1205,9 @@ export function MobileApp(props: MobileAppProps) {
 
   return (
     <BackContext.Provider value={back}>
+    {/* data-phone-shell：PC の幅では、画面が動き出すまでこの画面を出さない（app/globals.css。PC-14） */}
     <div
+      data-phone-shell=""
       className="theme-navy app-touch relative flex min-h-0 w-full flex-1 flex-col overflow-hidden"
       style={{
         fontFeatureSettings: "normal",

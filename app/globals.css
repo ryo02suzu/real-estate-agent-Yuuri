@@ -309,6 +309,28 @@ html[data-early-search] .early-idle {
   display: none;
 }
 
+/*
+ * PC の幅（1024px 以上）では、画面が動き出すまでスマホの画面（最初の HTML）を出さず、真ん中に「読み込み中…」だけ（PC-14）。
+ * 前は PC でも、動き出すまでスマホのホーム（押せない検索欄）が出ていた。動き出すと PC の画面に替わり、スマホの画面は無くなるので
+ * この決まりも外れる。印刷（紙の幅が 1024px を超えることがある）では隠さない（screen だけ）。動き出せないときの案内
+ * （components/app/boot-check.ts）と noscript は、これより上に重なる
+ */
+@media screen and (min-width: 1024px) {
+  [data-phone-shell] {
+    display: none !important;
+  }
+  body:has([data-phone-shell])::after {
+    content: "読み込み中…";
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #8a7a62;
+    font-size: 13px;
+    pointer-events: none;
+  }
+}
+
 html[data-launch="full"] {
   --launch: 1000ms;
 }
