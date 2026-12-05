@@ -6,6 +6,7 @@ import { ExternalLink, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { compareTable, type CompareItem } from "@/lib/app/compare";
 import { googleFailText, TOD_LABEL, TODS, type DeskPrefs, type GoogleFail } from "@/lib/app/desk";
+import { OPENING } from "@/lib/app/opening";
 import { groupByProperty, markOf, matches, sections, stamp } from "@/lib/app/history-view";
 import { placeParts, placeTitle } from "@/lib/app/scene";
 import { favoriteKey, type FavoriteItem } from "@/lib/favorites";
@@ -399,6 +400,8 @@ export function SettingsOverlay({
   google,
   onClose,
   onClearCompare,
+  opening,
+  setOpening,
 }: {
   prefs: DeskPrefs;
   setPrefs: (p: DeskPrefs) => void;
@@ -407,6 +410,9 @@ export function SettingsOverlay({
   google: GoogleFail | "ok" | "idle";
   onClose: () => void;
   onClearCompare: () => void;
+  /** オープニング映像を流す（端末の michilu:opening が "off" でない） */
+  opening: boolean;
+  setOpening: (on: boolean) => void;
 }) {
   const radio = <K extends keyof DeskPrefs>(key: K, value: DeskPrefs[K], label: string) => (
     <label key={String(value)}>
@@ -440,6 +446,22 @@ export function SettingsOverlay({
           <label>
             <input type="radio" name="desk-motion" checked={!motion} onChange={() => setMotion(false)} />
             なし
+          </label>
+        </div>
+      </div>
+      <div className="desk-setrow">
+        <div>
+          <div className="k">オープニング映像</div>
+          <div className="d">PC で開いたときの約 {Math.floor(OPENING.duration / 5) * 5} 秒の映像。キーか画面を押すと、いつでも飛ばせます</div>
+        </div>
+        <div className="desk-opt" role="radiogroup" aria-label="オープニング映像">
+          <label>
+            <input type="radio" name="desk-opening" checked={opening} onChange={() => setOpening(true)} />
+            流す（このタブで初めて開いたとき）
+          </label>
+          <label>
+            <input type="radio" name="desk-opening" checked={!opening} onChange={() => setOpening(false)} />
+            流さない
           </label>
         </div>
       </div>

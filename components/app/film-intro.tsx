@@ -7,6 +7,7 @@
 // 流れない）ときは待たせず、すぐホームを出す。React が動く前は、app/globals.css の紺の幕が覆っている（data-film で外す）
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { arcMask, glintMask, sweepMask, type LogoFrame } from "@/lib/app/opening";
+import { composing } from "@/lib/app/ime";
 import { SP_OPENING, SP_OPENING_CREDIT, spBars, spLogoBox, spLogoFly, spLogoFrame, spPoint, spRise } from "@/lib/app/opening-sp";
 
 const LETTERS = ["l0", "l1", "l2", "l3", "l4", "l5", "l6"] as const;
@@ -216,6 +217,13 @@ function Film() {
     };
   }, [leave]);
 
+  // Esc でも飛ばす（キーボードをつないだ iPad など。日本語の変換をやめる Esc は除く。lib/app/ime.ts）
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !composing(e) && leave("skip");
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [leave]);
+
   if (gone) return null;
   return (
     <div
@@ -253,12 +261,8 @@ function Film() {
           />
         ))}
       </div>
-      <p className="sr-only">MICHILU のオープニング映像です。画面に触れると飛ばせます。</p>
-      <p className="film-credit" onPointerDown={(e) => e.stopPropagation()}>
-        <a href={SP_OPENING_CREDIT.href} target="_blank" rel="noreferrer">
-          {SP_OPENING_CREDIT.text}
-        </a>
-      </p>
+      <p className="sr-only">MICHILU のオープニング映像です。画面に触れるか、「スキップ」・Esc で飛ばせます。</p>
+      {/* 「スキップ」を出典より先に置く（キーボードで最初に止まる。どちらも絶対位置なので見た目は同じ）。Enter・Space でも飛ばせる */}
       <button
         type="button"
         className="film-skip"
@@ -267,9 +271,15 @@ function Film() {
           e.preventDefault();
           leave("skip");
         }}
+        onClick={() => leave("skip")}
       >
         スキップ
       </button>
+      <p className="film-credit" onPointerDown={(e) => e.stopPropagation()}>
+        <a href={SP_OPENING_CREDIT.href} target="_blank" rel="noreferrer">
+          {SP_OPENING_CREDIT.text}
+        </a>
+      </p>
     </div>
   );
 }

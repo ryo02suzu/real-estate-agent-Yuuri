@@ -135,13 +135,17 @@ export function DeskOpening({
     };
   }, [leave]);
 
-  // キーを押すと飛ばす（押したキーは使わない。続けて押せばいつもどおり）
+  // キーを押すと飛ばし、検索欄へフォーカスを移す（キーで飛ばしたときだけ。画面を押して飛ばしたときは動かさない）。
+  // 字のキー（日本語の入力の最初のキーも）は止めずに検索欄へ入れる（前は飛ばすだけで、最初の 1 字が消えていた）。
+  // Tab・Enter・Space・Esc などは、ほかの所で使わないように止める
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      e.preventDefault();
+      const typed = e.key.length === 1 || e.key === "Process" || e.isComposing || e.keyCode === 229;
+      if (!typed || e.key === " ") e.preventDefault();
       e.stopPropagation();
       leave("skip");
+      document.getElementById("address")?.focus({ preventScroll: true });
     };
     addEventListener("keydown", onKey, true);
     return () => removeEventListener("keydown", onKey, true);

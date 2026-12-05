@@ -212,6 +212,26 @@ export function DesktopShell({
   const [toast, showToast, hideToast] = useToast();
   // オープニング映像（このタブで一度だけ。流し始めたら覚える：読み込み直しでは流さない）
   const [opening, setOpening] = useState(openingAtStart);
+  // 設定の「オープニング映像」（端末の michilu:opening が "off" なら流さない。流すときは消す）
+  const [openingOn, setOpeningOn] = useState(() => {
+    try {
+      return localStorage.getItem(OPENING_PREF_KEY) !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const chooseOpening = useCallback(
+    (on: boolean) => {
+      setOpeningOn(on);
+      try {
+        if (on) localStorage.removeItem(OPENING_PREF_KEY);
+        else localStorage.setItem(OPENING_PREF_KEY, "off");
+      } catch {
+        showToast("設定をこの端末に保存できませんでした（開いている間は使えます）");
+      }
+    },
+    [showToast],
+  );
   // 地図の空気の層とのつなぎ：流している間は白い雲で覆って待ち（hold）、最後の白い雲に溶けて終わったら、雲が晴れて日本が
   // 見えてくる（reveal）。飛ばしたとき・流さなかったときは、ふだんどおり（none。lib/app/desk-air.ts）
   const [intro, setIntro] = useState<AirIntro>(() => (opening ? "hold" : "none"));
@@ -644,6 +664,8 @@ export function DesktopShell({
               motion={motion}
               setMotion={setMotionSetting}
               google={gstate}
+              opening={openingOn}
+              setOpening={chooseOpening}
               onClose={() => setOverlay(null)}
               onClearCompare={() => {
                 setCompare(clearCompare());
