@@ -1,6 +1,7 @@
 // 検索したときの「地球から土地までズーム」の、宇宙の背景と先読み（軽い部品だけ。地図の部品は components/app/globe-flight.tsx で、
 // 使うときに読む）。宇宙の背景は components/app/mobile-app.tsx が押した瞬間に出し、その上に地球の地図が重なる
 
+import { slowLink } from "@/lib/app/idle";
 import { flightMood, LOOKS, NASA_DAY, NASA_NIGHT } from "./flight-look";
 
 /** 遠くの地球の絵（NASA GIBS の Blue Marble。地形と海底の陰影つき。ズーム 8 まで） */
@@ -90,7 +91,9 @@ function loadImage(src: string): Promise<boolean> {
  *  残す（遅い・そろわないときは飛ばない）。そろわなかったときは、次に呼ばれたときに読み直す */
 export function prefetchFlight(): void {
   watchLink();
-  if (warmed) return;
+  // 回線が遅い・データを節約する設定では読まない（約 1.5MB。調べるデータの読み込みとぶつかって下調べを遅くする。演出も、
+  // この先読みが WEAK_MS（2.5 秒）で終わらないので、前から出していなかった。PERF-05）。回線が変われば watchLink からまた来る
+  if (warmed || slowLink()) return;
   warmed = true;
   const me = ++round;
   const t0 = performance.now();

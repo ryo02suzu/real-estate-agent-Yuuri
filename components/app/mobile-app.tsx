@@ -137,6 +137,7 @@ import {
   UndoToast,
 } from "./favorites";
 import { flightReady, prefetchFlight, SPACE_BACKGROUND } from "./flight-space";
+import { afterLoadIdle } from "@/lib/app/idle";
 import { PREF_VIEW, prefOfLabel } from "./flight-wait";
 import { isSeen, landAtOnce, seenBefore, shouldFly, type SeenBefore } from "./flight-plan";
 import type { FlightTarget } from "./globe-flight";
@@ -974,16 +975,18 @@ export function MobileApp(props: MobileAppProps) {
     });
   }, [opening, loading, error]);
   // ホームを開いている間に、地球の演出の部品と、はじめに見える地球の絵を先に読んでおく（押してからの待ちを減らす）
-  // （検索欄を押したら、待たずに読み始める）
+  // （検索欄を押したら、待たずに読み始める）。ページを読み終えて手が空いてから（前は 2.5 秒後で、遅い端末ではまだ画面の
+  // 部品を読んでいる間に読み始め、検索欄が使えるようになるのを遅らせていた。lib/app/idle.ts。PERF-05）。
+  // 回線が遅い・データを節約する設定では読まない（prefetchFlight）
   useEffect(() => {
     if (!showHome || !motionOn || reducedMotion()) return;
-    const t = window.setTimeout(prefetchFlight, 2500);
+    const cancel = afterLoadIdle(prefetchFlight);
     const onFocus = (e: FocusEvent) => {
       if (e.target === inputRef.current) prefetchFlight();
     };
     document.addEventListener("focusin", onFocus);
     return () => {
-      clearTimeout(t);
+      cancel();
       document.removeEventListener("focusin", onFocus);
     };
   }, [showHome, motionOn]);
