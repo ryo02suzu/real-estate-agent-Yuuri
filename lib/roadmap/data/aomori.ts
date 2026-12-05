@@ -83,7 +83,8 @@ export const AOMORI: Municipality[] = [
     pref,
     name: "青森市",
     codes: ["02201"],
-    coverage: "full",
+    // 市の「建築基準法の道路種別情報」の表で、1項1号（道路法の道路）は指定道路図に「未公開」なので「一部」（確かめ直し 7 の MEDIUM-2）
+    coverage: "partial",
     maps: [
       {
         kind: "road_type",

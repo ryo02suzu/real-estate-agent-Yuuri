@@ -74,7 +74,9 @@ const prefTown = (
   pref,
   name,
   codes: [code],
-  coverage: "full",
+  // 県の注意事項「閲覧準備が整ったものを公開」「道路の種別が表示されていない道に関しては、所管建設事務所にご確認ください」：
+  // 載っているのは一部の道だけなので「一部」（前は「全種別」で、注意と食い違っていた。確かめ直し 7 の MEDIUM-2）
+  coverage: "partial",
   maps: [prefMap(asOf)],
   contact: desk(office, opt.form === "town" ? FORM_TOWN : opt.form === "none" ? (opt.formNote ?? "") : `${FORM_YES}${opt.formNote ?? ""}`),
   note: `県が扱う市町（建築確認と道路の判定は${SHORT(office)}。県「指定道路図の公開について」）。県の指定道路図（Mie Click Maps）で道路種別を見られる（県のページで注意事項に同意してから開く。${asOf}現在）。閲覧の準備が整った道だけで、種別の出ていない道は建設事務所で確かめる。${opt.partlyOutside ? `${name}の一部は都市計画区域の外で、区域の外に指定道路は無い（国の令和7年都市計画現況調査の都市別一覧・県「指定道路図の公開について」）。` : ""}${opt.extra ?? ""}${name}が出している地図（市町道の地図など）は調べている途中。`,

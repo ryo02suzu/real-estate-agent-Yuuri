@@ -229,7 +229,8 @@ const LIMITED_CITIES: Municipality[] = [
     pref,
     name: "袋井市",
     codes: ["22216"],
-    coverage: "full",
+    // 4号は載っていない（市のページ「公開している道路種別」は1号・2号・3号・5号・2項）ので「一部」（確かめ直し 7 の MEDIUM-2。秋田市と同じ扱い）
+    coverage: "partial",
     maps: [
       {
         // どまんなか袋井navi（wagmap）の道路情報マップ（mid=3）に建築基準法指定道路図（2025年3月17日時点）。路線網図・道路台帳と同じ地図
@@ -253,7 +254,8 @@ const LIMITED_CITIES: Municipality[] = [
     pref,
     name: "掛川市",
     codes: ["22213"],
-    coverage: "full",
+    // 4号は載っていない（凡例は1号・2号・3号・5号・2項）ので「一部」。前は「全種別」で、下の注意と食い違っていた（確かめ直し 7 の MEDIUM-2）
+    coverage: "partial",
     // ｅ－地図かけがわ（wagmap）。建築基準法指定道路マップ（mid=16）・市道認定路線マップ（mid=17）
     maps: [
       { kind: "road_type", label: "建築基準法指定道路マップ（ｅ－地図かけがわ・1号/2号/3号/5号/2項）", build: wagmap("kakegawa", 16), verified: true },

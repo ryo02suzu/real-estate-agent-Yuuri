@@ -195,7 +195,8 @@ export const OKINAWA_CITIES: Municipality[] = [
     pref,
     name: "浦添市",
     codes: ["47208"],
-    coverage: "full",
+    // 土地区画整理事業でつくられ、まだ市道に認定されていない道路は図に載っていない（市のページ）ので「一部」（確かめ直し 7 の MEDIUM-2）
+    coverage: "partial",
     maps: [
       {
         kind: "road_type",

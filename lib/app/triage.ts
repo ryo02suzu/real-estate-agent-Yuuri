@@ -477,7 +477,8 @@ function utilityIssues(result: Ok): Issue[] {
 // 都市計画区域の外：建築基準法の第3章（接道義務＝43条・用途地域の制限など）は都市計画区域・準都市計画区域の中だけにかかる（41条の2）が、区域の外でも、知事が指定した区域では条例で接道などを決められる（68条の9。e-Gov で確認）。「原則かからない」と言い切らない（COPY-13）
 const COVERAGE_ISSUE: Record<Ok["municipality"]["coverage"], Issue | undefined> = {
   full: undefined,
-  partial: { id: "coverage-partial", level: "check", topic: "road", title: "道路種別はネットで一部しか分からない市町村", detail: "位置指定道路など一部の種別だけが地図で分かります。載っていない道路は窓口で確かめます。", confirm: "建築指導の窓口で" },
+  // 「一部」には、一部の種別だけの所（位置指定道路だけ・4号が無い）と、一部の道だけの所（三重県の図など）がある（確かめ直し 7 の MEDIUM-2）
+  partial: { id: "coverage-partial", level: "check", topic: "road", title: "道路種別はネットで一部しか分からない市町村", detail: "地図で分かるのは、一部の種別か一部の道だけです。載っていない道路は窓口で確かめます。", confirm: "建築指導の窓口で" },
   none: { id: "coverage-none", level: "check", topic: "road", title: "道路種別はネット非公開の市町村", detail: "前面道路の建築基準法上の種別は、窓口で確かめるしかありません（再建築の可否・セットバックに直結します）。", confirm: "建築指導の窓口で" },
   outside: { id: "coverage-outside", level: "check", topic: "road", title: "都市計画区域の無い市町村", detail: "接道義務（建築基準法43条）の扱いが都市計画区域の中と違います（準都市計画区域・条例で決めている所もあります）。接道・建築の扱いは市町村で確かめてください。", confirm: "市町村の建築の担当で" },
   unknown: { id: "coverage-unknown", level: "check", topic: "road", title: "道路種別の公開の有無は調査中の市町村", detail: "この市町村の道路図がネットで見られるかは、まだ調べていません。前面道路の建築基準法上の種別は、都道府県または市町村の建築指導課で確かめてください。", confirm: "都道府県または市町村の建築指導課で" },

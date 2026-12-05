@@ -343,7 +343,8 @@ describe("愛知県の道路図", () => {
     const m = findMunicipality("23106")!; // 中区
     expect(m.name).toBe("名古屋市");
     expect(m.codes).toHaveLength(16);
-    expect(m.coverage).toBe("full");
+    // 指定道路図に4号は載っていないので「一部」（確かめ直し 7 の MEDIUM-2）
+    expect(m.coverage).toBe("partial");
     const links = buildLinks(m, 35.1815, 136.9066);
     expect(links[0].url).toBe("https://www.shiteidourozu.city.nagoya.jp/nagoya/#17/35.181500/136.906600");
     expect(links[0].kind).toBe("road_type");
@@ -840,7 +841,8 @@ describe("秋田県の道路図", () => {
 
   it("大仙市は指定道路図（図郭ごとの PDF・96枚）から物件の位置の図を出し、全種別の凡例を出す", () => {
     const daisen = findMunicipality("05212")!;
-    expect(daisen.coverage).toBe("full");
+    // 凡例に4号は無いので「一部」（秋田市と同じ扱い。確かめ直し 7 の MEDIUM-2）
+    expect(daisen.coverage).toBe("partial");
     // 大仙市役所（国土地理院の住所検索の座標）→ 10MD021（図を地理院地図と重ねて確かめた）
     const [link] = buildLinks(daisen, 39.452633, 140.476227);
     expect(link).toMatchObject({ kind: "road_type", verified: true, sheet: { label: "10MD021", url: "https://www.city.daisen.lg.jp/uploads/public/archive_0000000485_01/62_10MD021.pdf" } });
@@ -852,7 +854,8 @@ describe("秋田県の道路図", () => {
   it("都市計画区域は13市4町。区域の無い8町村は区域外で地図なし、残りの県の市町村は道路種別の地図なし（市道の図だけ）", () => {
     expect(akita.filter((m) => m.coverage === "outside").map((m) => m.name).sort()).toEqual(["上小阿仁村", "藤里町", "三種町", "八峰町", "井川町", "大潟村", "羽後町", "東成瀬村"].sort());
     for (const m of akita.filter((x) => x.coverage === "outside")) expect(m.maps).toEqual([]);
-    expect(akita.filter((m) => m.coverage === "full").map((m) => m.name)).toEqual(["大仙市"]);
+    expect(akita.filter((m) => m.coverage === "full").map((m) => m.name)).toEqual([]);
+    expect(akita.filter((m) => m.coverage === "partial").map((m) => m.name).sort()).toEqual(["秋田市", "横手市", "大仙市"].sort());
     const roadOnly = akita.filter((m) => m.coverage === "none" && m.maps.length > 0);
     expect(roadOnly.map((m) => m.name).sort()).toEqual(["北秋田市", "にかほ市", "湯沢市"].sort());
     for (const m of roadOnly) expect(m.maps.every((x) => x.kind === "public_road" && x.build === null)).toBe(true);

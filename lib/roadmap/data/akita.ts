@@ -202,7 +202,8 @@ export const AKITA: Municipality[] = [
     pref,
     name: "大仙市",
     codes: ["05212"],
-    coverage: "full",
+    // 指定道路図の凡例に4号は無いので「一部」（確かめ直し 7 の MEDIUM-2。秋田市と同じ扱い）
+    coverage: "partial",
     maps: [
       {
         kind: "road_type",

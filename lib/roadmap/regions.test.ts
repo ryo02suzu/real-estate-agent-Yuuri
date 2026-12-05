@@ -1271,7 +1271,9 @@ describe("沖縄県の、市が扱う市（登録した市）", () => {
 
   it("浦添市：市のページの指定道路図（1項1号〜5号・2項。索引図の番号ごとの PDF）と、市道のうらそえマップ。電話では答えない", () => {
     const m = OKINAWA_CITIES.find((x) => x.name === "浦添市")!;
-    expect(m.coverage).toBe("full");
+    // 区画整理でつくられ、まだ市道に認定されていない道路は図に載っていない（市のページ）ので「一部」（確かめ直し 7 の MEDIUM-2）
+    expect(m.coverage).toBe("partial");
+    expect(m.maps[0].tip).toContain("まだ市道に認定されていない道路は載っていない");
     expect(m.maps.map((l) => l.kind)).toEqual(["road_type", "public_road"]);
     expect(m.maps[0].url).toBe("https://www.city.urasoe.lg.jp/doc/609e7c273d59ae2434bfead4/");
     expect(m.maps[0].verified).toBe(true);
