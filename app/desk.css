@@ -2312,3 +2312,14 @@
   display: block;
   font-size: 9px;
 }
+
+/*
+ * Windows のハイコントラスト（強制カラー）では、背景の塗りが消えて、選んでいる地図・地図と 3D・時間帯・左の列の札などの
+ * 区別がつかなくなる。そのときだけ、選んでいるものに枠を付ける（ふだんの見た目は変えない。A11Y-12）
+ */
+@media (forced-colors: active) {
+  .desk :is([aria-pressed="true"], [aria-current="true"], [aria-selected="true"], [aria-checked="true"], .is-on) {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}
