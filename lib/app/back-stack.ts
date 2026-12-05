@@ -117,6 +117,8 @@ export function createBackStack(env: BackEnv) {
    * 前は 30 秒で終えていて、調べるのが 30 秒より遅いと、ページの項目を外す「戻る」で検索まで止めていた）
    */
   let holding = false;
+  /** hold を始めたときの項目の深さ（hold の間に開いたものに積んだ項目は、これより深い） */
+  let holdDepth = 0;
   /**
    * 読み込み直した項目に重ねたものがあった（adopting）。物件の URL なら、その物件を調べ直して結果を出すまで（awaiting）待ち、
    * 出してから ADOPT_MS の間に画面が開き直したもの（30 分以内のシート）に、その項目を引き継ぐ。待つのは、結果を書く（write）か、
@@ -180,7 +182,10 @@ export function createBackStack(env: BackEnv) {
       return flush();
     }
     // ページから開いた物件・読み込み直した物件の結果を待っている（write・release で、もう一度ここへ来る）
-    if (holding || awaiting) return flush();
+    if (holding || awaiting) {
+      if (holding && !awaiting) syncHeld();
+      return flush();
+    }
     const st = env.history.state;
     const cur = snapOf(st);
     const under = underOf(st);
@@ -192,6 +197,21 @@ export function createBackStack(env: BackEnv) {
     flush();
   }
 
+  /**
+   * hold の間（画面は先にホーム）に開いたもの（≡ など）は、ページの項目の上に積む（項目の page はそのページのまま）。「戻る」で
+   * それだけを閉じ、検索は止めない（前は積まずにいて、その「戻る」がページの項目を離れたことになり、検索まで止めていた。
+   * 確かめ直し 5・6 の確かめ直しの LOW-2）。✕ などで閉じたら、積んだ項目だけ戻る（次の「戻る」が空振りしないように）。
+   * ほかの書き換えは、待ち終わってから項目に合わせる（今までどおり）
+   */
+  function syncHeld() {
+    const st = env.history.state;
+    const cur = snapOf(st);
+    const n = open().length;
+    if (n > cur.layers && env.now() - lastGesture < GESTURE_MS)
+      env.history.pushState(stateFor(st, depthOf(st) + 1, cur.page ? { page: cur.page, layers: n } : { layers: n }, [...underOf(st), cur]), "");
+    else if (n < cur.layers && depthOf(st) > holdDepth) traverse(-Math.min(cur.layers - n, depthOf(st) - holdDepth));
+  }
+
   function onPop() {
     if (traversing) env.cancel(traversing);
     traversing = null;
@@ -200,10 +220,15 @@ export function createBackStack(env: BackEnv) {
     // ページから開いた物件を調べている間に、そのページの項目を離れた：検索を止める（戻った先の上に、あとから物件を積まない）。
     // 画面を先にホームにして待っている（hold）ときは、ページが同じでも、調べ始めた項目より下へ戻ったら離れた（≡ の「続きから」を
     // 押して閉じている間の「戻る」で、≡ の項目から下の履歴の項目へ戻ったとき。前は止めずに、あとから物件を出していた）。
-    // hold の間は、この仕組みは重ねたものを閉じる「戻る」をしない（待つ）ので、下へ戻ったのは利用者の「戻る」
-    if (leave && ((snap.page ?? "") !== (leave.page ?? "") || (holding && depthOf(st) < leave.depth))) leaveNow("back");
-    // 戻った・進んだ先の項目のページを出す（無ければ検索の画面：ホームか開いている物件）
-    if ((snap.page ?? "") !== (page ?? "")) {
+    // hold の間は、この仕組みは重ねたものを閉じる「戻る」をしない（待つ）ので、下へ戻ったのは利用者の「戻る」。
+    // ただし hold の画面で ≡ などを開いていたら、その「戻る」は開いたものを閉じるだけ（≡ の「続きから」の ≡ の項目が残っていて、
+    // 開き直した ≡ には項目を積まなかったとき。前は検索まで止めていた。確かめ直し 5・6 の確かめ直しの LOW-2）
+    const closes = holding && open().length > 0;
+    if (leave && ((snap.page ?? "") !== (leave.page ?? "") || (holding && !closes && depthOf(st) < leave.depth))) leaveNow("back");
+    else if (leave && closes) leave.depth = Math.min(leave.depth, depthOf(st));
+    // 戻った・進んだ先の項目のページを出す（無ければ検索の画面：ホームか開いている物件）。hold のまま（離れていない）なら、
+    // 画面は調べている間のホームのまま（項目のページはその下にあるページ。結果はその上に積む）
+    if (!holding && (snap.page ?? "") !== (page ?? "")) {
       page = snap.page;
       setPage?.(snap.page);
     }
@@ -276,8 +301,10 @@ export function createBackStack(env: BackEnv) {
       if ((p ?? "") === (page ?? "")) return;
       page = p;
       // ページ（履歴・書類・出力）の行から調べている間に、下のメニューなどで別のページへ移った：その検索を止める（「戻る」で
-      // 離れたときと同じ。前は、移った先のページから、あとで物件の画面へ引き戻していた）。hold（画面は先にホーム）は除く
-      if (leave && !holding && (p ?? "") !== (leave.page ?? "")) leaveNow("page");
+      // 離れたときと同じ。前は、移った先のページから、あとで物件の画面へ引き戻していた）。
+      // hold（画面は先にホーム）は、そのホームからページへ移ったら止める（調べ始めたページへ戻ったときも。ホームへ移るのは hold の
+      // 始まりなので止めない。前は hold の間は止めず、移った先のページから物件の画面へ引き戻していた。確かめ直し 5・6 の確かめ直しの LOW-1）
+      if (leave && (holding ? (p ?? "") !== "" : (p ?? "") !== (leave.page ?? ""))) leaveNow("page");
       schedule();
     },
     /**
@@ -286,6 +313,7 @@ export function createBackStack(env: BackEnv) {
      */
     hold() {
       holding = true;
+      holdDepth = depthOf(env.history.state);
     },
     release() {
       leave = null;

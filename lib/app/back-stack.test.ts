@@ -547,4 +547,148 @@ describe("createBackStack", () => {
     expect(stopped).toBe(2);
     back.release();
   });
+
+  it("hold（画面は先にホーム）の間に、下のメニューでページへ移ったら、検索を止める（調べ始めたページへ戻ったときも。確かめ直し 5・6 の確かめ直しの LOW-1）", async () => {
+    const { h, back, setPage } = setup("/#q=a");
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    expect(h.index).toBe(1);
+    let stopped = 0;
+    const how: string[] = [];
+    back.cancelOnLeave((x) => {
+      stopped++;
+      how.push(x);
+    });
+    back.hold();
+    setPage(undefined);
+    await tick(300);
+    expect(stopped).toBe(0);
+    // 調べている間に、下のメニューで履歴へ：止めて、ページの項目を履歴に書き換える（前は止めず、あとで物件の画面へ引き戻していた）
+    back.gesture();
+    setPage("history");
+    await tick();
+    expect(stopped).toBe(1);
+    expect(how).toEqual(["page"]);
+    expect(h.index).toBe(1);
+    expect(snapOf(h.history.state)).toEqual({ page: "history", layers: 0 });
+    // 調べ始めたページ（お気に入り）へ戻っても止める
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    await tick(300);
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    expect(stopped).toBe(2);
+    expect(snapOf(h.history.state)).toEqual({ page: "favorites", layers: 0 });
+    // ホームの行から（hold なし）：ページへ移ったら止める（≡ の「続きから」をホームで押したとき）
+    setPage(undefined);
+    await tick();
+    back.cancelOnLeave(() => stopped++);
+    back.gesture();
+    setPage("history");
+    await tick();
+    expect(stopped).toBe(3);
+  });
+
+  it("hold の間に開いた ≡ を「戻る」で閉じても、検索は止めず、画面はホームのまま。結果はページの項目の上に積む（確かめ直し 5・6 の確かめ直しの LOW-2）", async () => {
+    // お気に入りから：開いた ≡ に項目を積み、「戻る」でそれだけ閉じる
+    const { h, back, setPage, layer, open, page } = setup("/#q=a");
+    back.gesture();
+    setPage("favorites");
+    await tick();
+    let stopped = 0;
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    await tick(300);
+    back.gesture();
+    layer("menu");
+    await tick();
+    expect(h.index).toBe(2);
+    expect(snapOf(h.history.state)).toEqual({ page: "favorites", layers: 1 });
+    h.back();
+    await tick(300);
+    expect(open).toEqual([]);
+    expect(stopped).toBe(0);
+    expect(page()).toBe(undefined);
+    expect(h.index).toBe(1);
+    // ✕ で閉じたら、積んだ項目だけ戻る（次の「戻る」が空振りしない）
+    back.gesture();
+    const m2 = layer("menu");
+    await tick();
+    expect(h.index).toBe(2);
+    m2.close();
+    await tick(300);
+    expect(h.index).toBe(1);
+    expect(stopped).toBe(0);
+    expect(page()).toBe(undefined);
+    // 結果はお気に入りの項目の上に積み、「戻る」でお気に入りへ（前と同じ）
+    await back.write("push", "/#q=b");
+    await tick(AFTER_WRITE_MS + 50);
+    expect(h.entries.map((e) => e.url)).toEqual(["/#q=a", "/#q=a", "/#q=b"]);
+    h.back();
+    await tick();
+    expect(snapOf(h.history.state)).toEqual({ page: "favorites", layers: 0 });
+    expect(page()).toBe("favorites");
+    expect(stopped).toBe(0);
+  });
+
+  it("≡ の「続きから」のあと、開き直した ≡ を「戻る」で閉じても検索を止めない。何も開いていない「戻る」では止める", async () => {
+    const { h, back, setPage, layer, open, page } = setup("/#q=a");
+    back.gesture();
+    setPage("history");
+    await tick();
+    back.gesture();
+    const menu = layer("menu");
+    await tick();
+    expect(h.index).toBe(2);
+    let stopped = 0;
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    menu.close();
+    await tick(300);
+    // ≡ をもう一度開く（≡ の項目が残っているので積まない）。「戻る」で ≡ だけ閉じる（前は検索を止め、履歴のページを出していた）
+    back.gesture();
+    layer("menu");
+    await tick();
+    expect(h.index).toBe(2);
+    h.back();
+    await tick(300);
+    expect(open).toEqual([]);
+    expect(stopped).toBe(0);
+    expect(page()).toBe(undefined);
+    expect(snapOf(h.history.state)).toEqual({ page: "history", layers: 0 });
+    // 結果は履歴の項目の上に積み、「戻る」で履歴へ（≡ を開き直さなかったときと同じ）
+    await back.write("push", "/#q=b");
+    await tick(AFTER_WRITE_MS + 50);
+    expect(h.url()).toBe("/#q=b");
+    h.back();
+    await tick();
+    expect(snapOf(h.history.state)).toEqual({ page: "history", layers: 0 });
+    expect(page()).toBe("history");
+    expect(stopped).toBe(0);
+    // 何も開いていない hold の画面での「戻る」は、今までどおり止める
+    h.forward();
+    await tick();
+    back.gesture();
+    setPage("history");
+    await tick();
+    back.gesture();
+    const menu3 = layer("menu");
+    await tick();
+    back.cancelOnLeave(() => stopped++);
+    back.hold();
+    setPage(undefined);
+    menu3.close();
+    await tick(300);
+    h.back();
+    await tick(300);
+    expect(stopped).toBe(1);
+  });
 });

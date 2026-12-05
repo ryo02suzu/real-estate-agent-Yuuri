@@ -763,10 +763,10 @@ export function MobileApp(props: MobileAppProps) {
     setReport(false);
     setMenu(false);
     // 続きからは、前に見ていた物件なので地球から降りない（すぐ物件の画面。flight-plan.ts）
-    if (page !== "home") {
-      back.hold();
-      cancelOnLeave();
-    }
+    if (page !== "home") back.hold();
+    // ホームで押したときも、調べている間に下のメニューでページへ移ったら止める（前は、移った先のページから物件の画面へ引き戻していた。
+    // 確かめ直し 5・6 の確かめ直しの LOW-1）
+    cancelOnLeave();
     setPage("home");
     onPickHistory(h);
   };
@@ -774,10 +774,9 @@ export function MobileApp(props: MobileAppProps) {
     forgetBack();
     // 最近の検索・お気に入りなどの行は、前に調べた物件なので地球から降りない（flight-plan.ts）
     // お気に入り・書類・出力などのページから開いた：結果はそのページの項目の上に積む（「戻る」でそのページへ）
-    if (page !== "home") {
-      back.hold();
-      cancelOnLeave();
-    }
+    if (page !== "home") back.hold();
+    // ホームの最近の検索の行からも、調べている間に下のメニューでページへ移ったら止める（≡ の「続きから」と同じ）
+    cancelOnLeave();
     setPage("home");
     onPickHistory(h);
   };
