@@ -2,6 +2,7 @@
 // R2 に置く（.github/workflows/deals.yml。API キーは GitHub の Secrets）。アプリは物件の市区町村のファイルだけを読み、
 // 同じ町の事例を出す。事例には番地が無く、町（地区）までの場所なので、物件との距離は分からない
 import { netJson, SOURCE as FROM } from "../net";
+import { manExact } from "./land-price";
 import SOURCE from "./data/deals-source.json";
 
 /** 市区町村コードを5桁に（API は茨城県・栃木県の「08201」「09201」を、先頭の0の無い「8201」「9201」で返す） */
@@ -185,10 +186,14 @@ function unitMedian(records: DealRecord[]): DealMedian {
   return a.v === b.v ? { v: a.v, exact: a.given || b.given } : { v: Math.round((a.v + b.v) / 2), exact: false };
 }
 
-/** 「6,800万円」「1.25億円」 */
+/**
+ * 取引の総額（公表された値なので丸めない。lib/roadmap/land-price.ts の manExact と同じ書き方）：
+ * 「6,800万円」「7.6万円」「1.25億円」「1.2345億円」、1万未満は「3,000円」
+ * （前は万に丸めていて、76,000 円が「8万円」、1万未満が「0万円」になっていた。確かめ直し 7 の MED-B）
+ */
 export function totalText(yen: number): string {
-  if (yen >= 1e8) return `${(Math.round(yen / 1e6) / 100).toFixed(2).replace(/\.?0+$/, "")}億円`;
-  return `${Math.round(yen / 1e4).toLocaleString("ja-JP")}万円`;
+  const v = Math.round(yen);
+  return `${v >= 1e8 ? manExact(v, 8, "億") : manExact(v)}円`;
 }
 
 /** ブラウザで市区町村のファイルを読む（無ければ null） */

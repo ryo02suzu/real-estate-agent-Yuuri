@@ -68,6 +68,14 @@ describe("取引事例（不動産情報ライブラリ）", () => {
     expect(totalText(68_000_000)).toBe("6,800万円");
     expect(totalText(125_000_000)).toBe("1.25億円");
     expect(totalText(300_000_000)).toBe("3億円");
+    // 公表された総額は丸めない（確かめ直し 7 の MED-B：76,000 円が「8万円」、1万未満が「0万円」になっていた）
+    expect(totalText(76_000)).toBe("7.6万円");
+    expect(totalText(3_000)).toBe("3,000円");
+    expect(totalText(12_345_678)).toBe("1,234.5678万円");
+    expect(totalText(123_450_000)).toBe("1.2345億円");
+    expect(totalText(1_234_500_000)).toBe("12.345億円");
+    expect(totalText(100_000_000)).toBe("1億円");
+    expect(totalText(99_990_000)).toBe("9,999万円");
   });
 });
 

@@ -117,12 +117,15 @@ export function round3(v: number): number {
   return Math.round(v / step) * step;
 }
 
-/** 1万以上を万で（区切り付き）。小数は要るだけ書き、終わりの 0 は書かない（丸めない）：39,600 →「3.96万」、1,235,000 →「123.5万」、3,140,000 →「314万」、8,350 →「8,350」 */
-function manExact(v: number): string {
-  if (v < 10_000) return v.toLocaleString("ja-JP");
+/**
+ * 1万以上を万で（区切り付き）。小数は要るだけ書き、終わりの 0 は書かない（丸めない）：39,600 →「3.96万」、1,235,000 →「123.5万」、3,140,000 →「314万」、8,350 →「8,350」。
+ * 取引の総額の 1億以上は digits = 8・unit =「億」で同じに書く（lib/roadmap/deals.ts の totalText）
+ */
+export function manExact(v: number, digits = 4, unit = "万"): string {
+  if (v < 10 ** digits) return v.toLocaleString("ja-JP");
   const s = String(v);
-  const frac = s.slice(-4).replace(/0+$/, "");
-  return `${Number(s.slice(0, -4)).toLocaleString("ja-JP")}${frac ? `.${frac}` : ""}万`;
+  const frac = s.slice(-digits).replace(/0+$/, "");
+  return `${Number(s.slice(0, -digits)).toLocaleString("ja-JP")}${frac ? `.${frac}` : ""}${unit}`;
 }
 
 /** 計算で出した値の数：上から3けたに丸め、3けたを全部書く（終わりの 0 も書く。「約7.00万」「約70.0万」「約233万」「約2,020万」「約8,350」） */
