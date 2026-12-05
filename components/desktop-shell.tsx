@@ -12,6 +12,7 @@ import { addCompare, clearCompare, loadCompare, removeCompare, type CompareItem 
 import type { AirIntro } from "@/lib/app/desk-air";
 import { OPENING_PREF_KEY, OPENING_READY, OPENING_SESSION_KEY, shouldPlayOpening } from "@/lib/app/opening";
 import { readUrlState } from "@/lib/app/url";
+import { searchFailNow } from "@/lib/app/load-words";
 import { loadPrefs, samePlaces, savePrefs, todOfSun, ZOOM_DIST, type DeskPrefs, type DeskTod, type GoogleFail } from "@/lib/app/desk";
 import { placeLine, placeNumber, placeParts } from "@/lib/app/scene";
 import { BASE, solar } from "@/lib/app/sun";
@@ -674,7 +675,7 @@ export function DesktopShell({
             </>
           )}
 
-          <Banner loading={loading} error={error ?? (offline ? OFFLINE_NOTE : null)} />
+          <Banner loading={loading} error={searchFailNow(error, offline) ?? (offline ? OFFLINE_NOTE : null)} />
           {fixing && mode === "map" && !loading && !error && !overlay && (
             <p className="desk-banner is-fix" role="status">
               <MapPin size={16} className="shrink-0 text-[var(--gold-3)]" aria-hidden />

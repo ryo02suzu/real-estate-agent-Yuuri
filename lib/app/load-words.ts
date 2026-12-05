@@ -54,6 +54,20 @@ export function failText(what: string, e?: NetError): string {
   return `${what}を読み込めませんでした。${cause ? `${cause}。` : ""}`;
 }
 
+/** オフラインで調べられなかったときの一言（searchFailText） */
+export const OFFLINE_SEARCH = "オフラインです。つながってから、もう一度調べてください。";
+/** その一言を出したあと、つながったときの一言（調べ直してはいないので、読めたとは言わない） */
+export const ONLINE_AGAIN_SEARCH = "つながりました。もう一度調べてください。";
+
+/**
+ * 調べられなかった一言（error）を、いまの通信の状態に合わせる（PC・スマホの帯と読み上げ）。オフラインで調べられなかったあと
+ * つながったら、「オフラインです」と言い続けない（前は次に調べるまで残っていた。確かめ 8 の L5）。物件の画面の読めなかったものは
+ * つながると読み直す（lib/app/reload.ts の useAutoRetry）が、調べられなかった住所は自動では調べ直さないので、もう一度調べてと言う
+ */
+export function searchFailNow(error: string | null, offline: boolean): string | null {
+  return error === OFFLINE_SEARCH && !offline ? ONLINE_AGAIN_SEARCH : error;
+}
+
 /**
  * 住所・地番・地図で選んだ地点を調べられなかったときの一言（app/page.tsx。PC・スマホで同じ）。byAddress：住所・地番で調べた
  * （地図で選べば調べられることがあるので勧める。地図で選んだ地点のときは勧めない）。offline：端末がオフライン。
@@ -64,7 +78,7 @@ export function searchFailText(e: unknown, byAddress: boolean, offline: boolean)
   if (e instanceof ReverseGeocoderUnavailable) return "市区町村の判定（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。";
   if (e instanceof GeocoderUnavailable) return "住所検索（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。地図で場所を選んで調べることはできます。";
   const ne = netErrorOf(e);
-  if (ne?.kind === "offline" || offline) return "オフラインです。つながってから、もう一度調べてください。";
+  if (ne?.kind === "offline" || offline) return OFFLINE_SEARCH;
   const what = ne ? (ne.kind === "noanswer" ? `${ne.source}から応答がありません` : (failCause(ne) ?? "調べられませんでした")) : "調べられませんでした";
   return `${what}。少し時間をおいてもう一度調べてください。${byAddress ? "地図で場所を選んで調べることもできます。" : ""}`;
 }

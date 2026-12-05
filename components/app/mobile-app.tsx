@@ -82,7 +82,7 @@ import { docText } from "@/lib/app/doc";
 import { inquiryDeptOf, inquiryInputOf, inquiryLead } from "@/lib/app/inquiry-template";
 import { lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { useAutoRetry } from "@/lib/app/reload";
-import { itemList } from "@/lib/app/load-words";
+import { itemList, searchFailNow } from "@/lib/app/load-words";
 import { RetryAllButton, useReloadNeeded } from "../retry-button";
 import { reloadKeepingSearch } from "@/lib/app/pending-search";
 import { DiagSheet, useDiagOpen } from "../diag-sheet";
@@ -308,9 +308,12 @@ export function MobileApp(props: MobileAppProps) {
   useEffect(() => {
     if (shown) announce(shownMessage(displayAddress(shown.query), shown.query, shown.result, false));
   }, [shown]);
+  // オフラインで調べられなかったあと、つながったら「オフラインです」と言わない（lib/app/load-words.ts の searchFailNow。確かめ 8 の L5）
+  const offline = useOffline();
+  const failNow = searchFailNow(error, offline);
   useEffect(() => {
-    if (error) announce(error);
-  }, [error]);
+    if (failNow) announce(failNow);
+  }, [failNow]);
   const [picker, setPicker] = useState<{
     /** zoom・name：見つからなかった住所の市区町村・都道府県を出して開く（物件の場所ではない） */
     start?: { lat: number; lng: number; zoom?: number; name?: string };
@@ -424,7 +427,6 @@ export function MobileApp(props: MobileAppProps) {
     if (!loading) back.release();
   }, [back, loading]);
   const unread = useUnreadNews();
-  const offline = useOffline();
   const standalone = useStandalone();
   // 中身が画面に収まっていても、スワイプで画面全体が動かないようにする
   useFixedScreen();
@@ -985,7 +987,7 @@ export function MobileApp(props: MobileAppProps) {
       document.removeEventListener("focusin", onFocus);
     };
   }, [showHome, motionOn]);
-  const failure = error ?? (offline ? OFFLINE : null);
+  const failure = failNow ?? (offline ? OFFLINE : null);
   const homeMessage: HomeMessage = failure
     ? { text: failure }
     : notice
@@ -2928,7 +2930,7 @@ function PropertyView({
         <Banner
           dark
           loading={loading && !offline}
-          error={error ?? (offline ? OFFLINE : null)}
+          error={searchFailNow(error, offline) ?? (offline ? OFFLINE : null)}
           // オフラインの間も、読めなかったデータを数えて読み直せる（つながるまで待ち、つながると読む）
           action={offline && data.triage.failed.length > 0 ? <RetryAllButton count={data.triage.failed.length} tone="glass" /> : undefined}
           notice={

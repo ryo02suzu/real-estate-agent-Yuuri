@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NetError, SOURCE } from "../net";
 import { LOADING, SLOW } from "./load-state";
 import { GeocoderUnavailable, ReverseGeocoderUnavailable } from "../roadmap/geocode";
-import { failCause, failText, OFFLINE_WAIT, searchFailText, unreadLines, waitText } from "./load-words";
+import { failCause, failText, OFFLINE_SEARCH, OFFLINE_WAIT, ONLINE_AGAIN_SEARCH, searchFailNow, searchFailText, unreadLines, waitText } from "./load-words";
 
 describe("読み込み中の言い方（lib/app/load-words.ts）", () => {
   it("機械が読んでいる間は「読み込み中…」。8 秒たっても届かなければ「（通信が遅いようです）」を添える", () => {
@@ -30,6 +30,18 @@ describe("調べられなかったときの一言（住所検索・地図で選�
   it("端末がオフラインのときだけ、つながってからと言う", () => {
     expect(searchFailText(new NetError("offline", SOURCE.gsi), true, false)).toBe("オフラインです。つながってから、もう一度調べてください。");
     expect(searchFailText(new NetError("noanswer", SOURCE.gsi), true, true)).toBe("オフラインです。つながってから、もう一度調べてください。");
+  });
+  it("オフラインで調べられなかったあと、つながったら「オフラインです」と言わない（読めたとも言わない。確かめ 8 の L5）", () => {
+    expect(searchFailNow(OFFLINE_SEARCH, true)).toBe(OFFLINE_SEARCH);
+    expect(searchFailNow(OFFLINE_SEARCH, false)).toBe(ONLINE_AGAIN_SEARCH);
+    expect(ONLINE_AGAIN_SEARCH).toBe("つながりました。もう一度調べてください。");
+    expect(ONLINE_AGAIN_SEARCH).not.toMatch(/オフライン|読み込みました|読めました|出しました/);
+    // ほかの失敗・失敗なしはそのまま
+    const other = searchFailText(new NetError("noanswer", SOURCE.gsi), true, false);
+    expect(searchFailNow(other, false)).toBe(other);
+    expect(searchFailNow(other, true)).toBe(other);
+    expect(searchFailNow(null, false)).toBeNull();
+    expect(searchFailNow(null, true)).toBeNull();
   });
   it("国土地理院が失敗を返したとき・ほかの失敗", () => {
     expect(searchFailText(new GeocoderUnavailable("x"), true, false)).toContain("住所検索（国土地理院）が今つながりにくくなっています");
