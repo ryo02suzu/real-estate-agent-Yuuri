@@ -17,6 +17,7 @@ import { setPendingSearch } from "@/lib/app/pending-search";
 import { retryFailed } from "@/lib/app/reload";
 import { backStack } from "@/lib/app/back-stack";
 import { clearLotOk } from "@/lib/app/lot-ok";
+import { warmSearchHosts } from "@/lib/app/warm-hosts";
 import { clearPlaces, forgetPlace, keepablePoint, pickFix, placeKey, placeOf, recallOrSeed, recallPlace, rememberPlace, type PickedPlace } from "@/lib/app/picked-places";
 
 /**
@@ -265,6 +266,21 @@ export default function Home() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [search, run, cancelRun]);
+
+  // 検索欄に触れた・打ったら、検索で読みに行く所（住所の検索・市区町村の判定・地図・データの置き場所）へつないでおく
+  // （打っている間につながり、「検索」を押したらすぐ読める。lib/app/warm-hosts.ts。PERF-06）
+  useEffect(() => {
+    const warm = (e: Event) => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement && (t.type === "search" || t.id === "address")) warmSearchHosts();
+    };
+    document.addEventListener("focusin", warm);
+    document.addEventListener("input", warm);
+    return () => {
+      document.removeEventListener("focusin", warm);
+      document.removeEventListener("input", warm);
+    };
+  }, []);
 
   // 動き出す前に「検索」を押したときの「調べています」（最初の HTML のもの。components/app/early-search.ts）は、いつもの「調べています」を
   // 描いたあとで外す（調べ始めた所で外すと、React が描くまでの間（約 0.1 秒）どちらも出ていなかった）

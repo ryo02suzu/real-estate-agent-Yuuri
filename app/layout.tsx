@@ -8,6 +8,7 @@ import { LAUNCH_CITY_SCRIPT } from "@/components/app/launch-city-script";
 import { LAUNCH_SCRIPT } from "@/components/app/launch-script";
 import { APP_ZOOM_SCRIPT } from "@/components/app/zoom";
 import { EARLY_SEARCH_SCRIPT } from "@/components/app/early-search";
+import { ResourceHints } from "@/components/app/resource-hints";
 import { SKY_HEAD_SCRIPT } from "@/lib/app/sky-vars";
 
 // 本文は Noto Sans JP を同梱し、どの端末でも同じ見た目にする。ロゴ文字（MICHILU）は Jost
@@ -59,6 +60,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: EARLY_SEARCH_SCRIPT }} />
       </head>
       <body className="flex h-dvh flex-col overflow-hidden">
+        {/* 検索で最初に読みに行く所へ先につないでおく（<head> に preconnect を出す。components/app/resource-hints.tsx） */}
+        <ResourceHints />
         {children}
         {/* JavaScript が切られているとき（components/app/boot-check.ts） */}
         <noscript>
