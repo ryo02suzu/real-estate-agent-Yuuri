@@ -652,11 +652,24 @@ export function sheetFeatures(sheet?: SheetHit): FeatureCollection {
   };
 }
 
-/** WebGL が使えるか（使えなければ動く地図の代わりに静的なプレビューを出す） */
+/** 一度「使える」と分かったら覚えておく（ページを開いている間） */
+let webglOk = false;
+
+/**
+ * WebGL が使えるか（使えなければ動く地図の代わりに静的なプレビューを出す）。
+ * 確かめるための描く場所（コンテキスト）は一度だけ作り、すぐ手放す。前は呼ぶたびに作って手放さず、スマホでは 1 回の検索で
+ * 2 つずつ増えていた（iPhone は数が多いと古いものから消すので、見えている地図・模型が消えることがある。PERF-07・CMP-05）。
+ * 使えないと分かったときは覚えない（数が多すぎて一時的に作れなかっただけのことがあるので、次に呼んだときにもう一度確かめる）
+ */
 export function webglAvailable(): boolean {
+  if (webglOk) return true;
   try {
     const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    if (!gl) return false;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    webglOk = true;
+    return true;
   } catch {
     return false;
   }
