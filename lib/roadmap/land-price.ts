@@ -231,7 +231,7 @@ export function landPriceSummary(p: Pick<LandPricePoint, "kind" | "no" | "usage"
 
 export type LandPriceRow = { label: string; value: string };
 
-/** 最寄り駅と距離の書き方。「半蔵門（約500m）」「京橋（近接）」。short は一覧の1行用（「最寄り：半蔵門・500m」「最寄り：京橋・近接」。
+/** 最寄り駅と距離の書き方。「半蔵門（約500m）」「京橋（近接）」。short は一覧の1行用（「最寄り：半蔵門・約500m」「最寄り：京橋・近接」。
  *  前は「半蔵門 500m」で何の距離か分からず（COPY-21）、次の「川越市まで540m」は、駅の名前が市・町・村で終わる所（川越市駅など）で
  *  市までの距離に読めた。確かめ直し 7）。
  *  国のデータでは、すぐ近くの地点は距離ではなく区分（近接・接面・駅前広場接面）で入っているので、その言い方のまま出す。
@@ -239,7 +239,7 @@ export type LandPriceRow = { label: string; value: string };
 export function stationText(p: Pick<LandPricePoint, "station" | "stationM" | "stationNear">, short = false): string {
   if (!p.station) return "";
   if (p.stationNear) return short ? `最寄り：${p.station}・${p.stationNear === "駅前広場接面" ? "駅前広場に接面" : p.stationNear}` : `${p.station}（${p.stationNear}）`;
-  if (p.stationM) return short ? `最寄り：${p.station}・${p.stationM.toLocaleString("ja-JP")}m` : `${p.station}（約${p.stationM.toLocaleString("ja-JP")}m）`;
+  if (p.stationM) return short ? `最寄り：${p.station}・約${p.stationM.toLocaleString("ja-JP")}m` : `${p.station}（約${p.stationM.toLocaleString("ja-JP")}m）`;
   // 区分の入っていない前の版のタイルで、距離が 0 の地価公示の地点（近接か駅前広場接面のどちらか）
   return short ? `最寄り：${p.station}・すぐ近く` : `${p.station}（すぐ近く）`;
 }

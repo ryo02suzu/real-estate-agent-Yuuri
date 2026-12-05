@@ -124,6 +124,8 @@ function Msg({ children }: { children: React.ReactNode }) {
 /** 地価公示・地価調査の1行 */
 function DealRow({ hit, onClick }: { hit: LandPriceHit; onClick: () => void }) {
   const sale = hit.kind === "公示";
+  // 「最寄り：川越市・約540m」（最後の「・」の後が距離か区分。駅の名前に「・」があっても分けられる）
+  const sta = hit.station ? stationText(hit, true) : "";
   return (
     <button onClick={onClick} className="flex w-full items-center gap-[10px] border-t border-white/10 px-[12px] py-[9px] text-left first:border-t-0 active:bg-white/5" style={{ minHeight: 64 }}>
       <span className="flex shrink-0 items-center justify-center rounded-[10px] font-bold leading-none" style={{ width: 40, height: 40, fontSize: 12, background: sale ? "rgba(255,201,74,0.16)" : "rgba(116,187,255,0.16)", color: sale ? "#ffe2a3" : "#cfe5ff" }}>
@@ -138,9 +140,11 @@ function DealRow({ hit, onClick }: { hit: LandPriceHit; onClick: () => void }) {
           {hit.usage}・{hit.bearing}へ{distanceText(hit.distance)}
         </span>
         {/* 年は右の価格の下へ（前は「明治神宮前まで400m・2026年」の1行で、幅 375〜390px では年が切れた。確かめ直し 7） */}
-        {hit.station && (
-          <span className="block truncate leading-[1.3]" style={{ fontSize: 12, color: G.faint }}>
-            {stationText(hit, true)}
+        {/* 距離（「・約540m」）は切らず、長い駅の名前の方を「…」にする（前は 1 つの字の列で、長い名前では距離が切れていた） */}
+        {sta && (
+          <span className="flex leading-[1.3]" style={{ fontSize: 12, color: G.faint }}>
+            <span className="min-w-0 truncate">{sta.slice(0, sta.lastIndexOf("・"))}</span>
+            <span className="shrink-0 whitespace-nowrap">{sta.slice(sta.lastIndexOf("・"))}</span>
           </span>
         )}
       </span>

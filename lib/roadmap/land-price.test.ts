@@ -168,15 +168,16 @@ describe("駅のすぐ近くの地点・地価調査の番号（国と府の公�
     expect(stationText({ station: "半蔵門", stationM: 500 })).toBe("半蔵門（約500m）");
     expect(stationText({ station: "半蔵門", stationM: 1500 })).toBe("半蔵門（約1,500m）");
     // 一覧の1行
-    // 一覧の1行は何の距離か分かるように（前は「京橋 近接」「半蔵門 500m」。COPY-21）。駅ではない所もあるので「駅」は足さない
+    // 一覧の1行は何の距離か分かるように（前は「京橋 近接」「半蔵門 500m」。COPY-21）。駅ではない所もあるので「駅」は足さない。
+    // 距離は計算の値なので、詳しい行と同じく「約」を付ける（確かめ直し 7）
     // 「川越市まで540m」は市までの距離に読めた（駅の名前が市・町・村で終わる所がある。確かめ直し 7）ので、「最寄り：」を前に付ける
     expect(stationText({ station: "京橋", stationNear: "近接" }, true)).toBe("最寄り：京橋・近接");
     expect(stationText({ station: "高円寺", stationNear: "接面" }, true)).toBe("最寄り：高円寺・接面");
     expect(stationText({ station: "東京", stationNear: "駅前広場接面" }, true)).toBe("最寄り：東京・駅前広場に接面");
     expect(stationText({ station: "国道13号", stationNear: "接面" }, true)).toBe("最寄り：国道13号・接面");
-    expect(stationText({ station: "半蔵門", stationM: 500 }, true)).toBe("最寄り：半蔵門・500m");
-    expect(stationText({ station: "半蔵門", stationM: 1500 }, true)).toBe("最寄り：半蔵門・1,500m");
-    expect(stationText({ station: "川越市", stationM: 540 }, true)).toBe("最寄り：川越市・540m");
+    expect(stationText({ station: "半蔵門", stationM: 500 }, true)).toBe("最寄り：半蔵門・約500m");
+    expect(stationText({ station: "半蔵門", stationM: 1500 }, true)).toBe("最寄り：半蔵門・約1,500m");
+    expect(stationText({ station: "川越市", stationM: 540 }, true)).toBe("最寄り：川越市・約540m");
     // 区分の入っていない前の版のタイルの、距離 0 の地価公示
     expect(stationText({ station: "東京", stationM: 0 })).toBe("東京（すぐ近く）");
     expect(stationText({ station: "東京", stationM: 0 }, true)).toBe("最寄り：東京・すぐ近く");
