@@ -1041,6 +1041,12 @@
   /* 余白（左 8px・右 28px）と外の空き 10px の分も引く */
   max-width: calc(100vw - var(--desk-left, 16px) - var(--desk-right, 16px) - 52px);
 }
+/* ホーム（物件を出していない間）は出典の枠を 4 行まで（ほかは 3 行。globals.css の PC-08）。夕・夜の「夜の街の明かり」の出典は
+   幅 1024〜1300px くらいで 4 行になり、最後の「…人口を加工して作成」（CC BY 4.0 の、加工したことの表示）がスクロールしないと
+   見えなかった。字は削らない。確かめ 8 の L3 */
+.desk[data-home="1"] .desk-stage .maplibregl-ctrl-attrib-inner {
+  max-height: 80px;
+}
 .desk .desk-stage .maplibregl-ctrl-bottom-left {
   left: var(--desk-left, 16px);
 }
