@@ -1,7 +1,7 @@
 import { followLot, type LotFollow } from "./lot-follow";
 import { correctAddress, describeMatch, missChoices, missIsElsewhere, numbersOnly, onlyArea, placeNotFound, type AddressFix, type AddressMiss } from "./address-fix";
 import { geocodeCandidates, geocoderAlive, GeocoderUnavailable, isApproximate, kyotoChoices, kyotoStreet, kyotoTown, matchedNumbers, needsChoice, numbersAgree, pastedAddress, spokenNumbers, reverseGeocode, streetSide, subAreaDropped, subAreaRequery, withoutNumbers, type GeocodeResult, type ReverseResult } from "./geocode";
-import { MUNI_CODES } from "./muni-codes";
+import { MUNI_CODES, muniName } from "./muni-codes";
 import { PREF_NAME_RE } from "./regions";
 import { buildLinks, findMunicipality, resolveContact, type Contact, type Municipality, type ResolvedLink } from "./municipalities";
 import { indexHasTown, indexHasTownless, kuikiAllows, kuikiHasSub, kuikiSubLabel, lotHead, normalizeChiban, parcelAt, searchParcel, splitChiban, splitLotHead, townFromAddress, townKey, type Parcel, type ParcelSource } from "./parcel";
@@ -522,13 +522,8 @@ export function muniCity(muniCd: string): string | undefined {
   return undefined;
 }
 
-/** 逆ジオコーダの市区町村コード → 「埼玉県さいたま市西区」。対応エリアの外は undefined */
-export function muniName(muniCd: string): string | undefined {
-  for (const [pref, codes] of Object.entries(MUNI_CODES)) {
-    if (codes[muniCd]) return `${pref}${codes[muniCd].replace(/\s/g, "")}`;
-  }
-  return undefined;
-}
+// 逆ジオコーダの市区町村コード → 「埼玉県さいたま市西区」（muni-codes.ts。地図で選ぶ画面が、この大きな部品を読まずに使えるように）
+export { muniName } from "./muni-codes";
 
 /**
  * 地図で選んだ地点（緯度経度）の道路図と問い合わせ先。住所の代わりに、逆ジオコーダの市区町村と町名を使う。

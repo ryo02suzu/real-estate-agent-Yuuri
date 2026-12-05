@@ -16,7 +16,7 @@ import { deptLabel } from "../roadmap/dept";
 import { ASK, ASK_LEDGER, BRING } from "../inquiry";
 import type { LookupResult } from "../roadmap";
 import type { BuildingResult } from "../roadmap/building";
-import { roadDataOwner, roadMapOwners } from "../roadmap/municipalities";
+import { roadDataOwner, roadMapOwners } from "../roadmap/muni-owner";
 import { CHIBANZU_NOTE, chibanzuFor } from "../roadmap/chibanzu";
 import { failedHazardNames, groupHazardMaps, hazardNames, HAZARD_MAP_LABELS, HAZARDS, wagamachiUrl, type HazardKind, type HazardMaps, type HazardReport, type LayerHit } from "../roadmap/hazard";
 import { HOUREI_LAWS, houreiGroups, houreiOffice, houreiOfficeAll, PREF_NAMES, type Hourei, type HoureiKind } from "../roadmap/hourei";

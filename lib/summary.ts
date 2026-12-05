@@ -1,6 +1,7 @@
 // 調べた結果を、メモや報告にそのまま貼れる文章にする
 import { deptLabel } from "./roadmap/dept";
-import { roadDataOwner, type LookupResult } from "./roadmap";
+import type { LookupResult } from "./roadmap";
+import { roadDataOwner } from "./roadmap/muni-owner";
 import { buildingSummary, type BuildingResult } from "./roadmap/building";
 import { BUILDING_CREDIT } from "./roadmap/building-data";
 import { GROUND_NOTE, groundMaps, groupHazardMaps, HAZARD_CREDIT, HAZARD_MAP_LABELS, hazardRows, wagamachiUrl, type Elevation, type HazardMaps, type HazardReport } from "./roadmap/hazard";

@@ -6,7 +6,7 @@
 // 場所の注意（番地まで一致しないなど）。押せる所は iPhone と同じ 36〜44pt
 import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Info, Share2, SpellCheck, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode, type RefObject } from "react";
-import { changedMarks } from "@/lib/roadmap";
+import { changedMarks } from "@/lib/roadmap/address-fix";
 import { HIT, LIGHT_GLASS, SHADOW } from "./home";
 import { FavStar } from "./star";
 

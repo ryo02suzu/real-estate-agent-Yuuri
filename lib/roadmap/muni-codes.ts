@@ -10,3 +10,11 @@ const OPEN = new Set(Object.values(PREF_NAMES));
 export const MUNI_CODES: Record<string, Record<string, string>> = Object.fromEntries(
   Object.entries(GSI_CODES as Record<string, Record<string, string>>).filter(([pref]) => OPEN.has(pref)),
 );
+
+/** 逆ジオコーダの市区町村コード → 「埼玉県さいたま市西区」。対応エリアの外は undefined */
+export function muniName(muniCd: string): string | undefined {
+  for (const [pref, codes] of Object.entries(MUNI_CODES)) {
+    if (codes[muniCd]) return `${pref}${codes[muniCd].replace(/\s/g, "")}`;
+  }
+  return undefined;
+}

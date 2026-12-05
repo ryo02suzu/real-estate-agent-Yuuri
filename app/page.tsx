@@ -1,17 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { DesktopShell } from "@/components/desktop-shell";
-import { useDesktop } from "@/lib/use-desktop";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { DESKTOP_QUERY, useDesktop } from "@/lib/use-desktop";
 import { MobileApp } from "@/components/app/mobile-app";
 import { clearEarlySearch, EARLY_ATTR } from "@/components/app/early-search";
 import { markBooted } from "@/components/app/boot-check";
 import { loadFavorites, type FavoriteItem } from "@/lib/favorites";
 import { addHistory, clearHistory, dropHistoryPlace, loadHistory, removeHistory, restoreHistory, type HistoryItem } from "@/lib/history";
 import { propertyIdOf } from "@/lib/property-id";
-import { lookup, lookupPoint, pastedAddress, type AddressFix, type LookupResult } from "@/lib/roadmap";
-import { isOffline } from "@/lib/net";
-import { searchFailText } from "@/lib/app/load-words";
+import type { AddressFix, LookupResult } from "@/lib/roadmap";
+import { pastedAddress } from "@/lib/roadmap/geocode";
+import { importRetry, isOffline } from "@/lib/net";
+import { PART_FAIL_SEARCH, searchFailText } from "@/lib/app/load-words";
+import { afterLoadIdle } from "@/lib/app/idle";
 import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
 import { retryFailed } from "@/lib/app/reload";
@@ -32,10 +33,64 @@ type Shown = { query: string; result: LookupResult; literal?: AddressFix; place?
 /** 開いた行（履歴・お気に入り・比較）が持っている直した場所と、その行の日時 */
 type SeedPlace = NonNullable<HistoryItem["place"]>;
 
+/*
+ * 画面の部品は、使う分だけ読む（PERF-01）。前は PC の画面とスマホの画面の両方と、調べる部品（住所の検索・市区町村の表・地番の索引。
+ * 約 1MB）を、検索欄が使えるようになる前に全部読んでいた（遅い回線のスマホで約 3.5MB）。
+ * - PC の画面：PC の幅のときだけ読む（このファイルが読まれたらすぐ読み始める。React が描き始めるのを待たない）。読み終えるまでは
+ *   「読み込み中…」（PC-14 と同じ所・同じ字。app/globals.css の .boot-wait）。スマホは読まない。
+ *   スマホの画面は、最初の HTML がこの画面なので今までどおり一緒に読む（分けると、React 19 は大きな部分を「読み込み中…」の後ろに隠した
+ *   形で HTML に書き、あとから見せるので、スマホの最初の表示が変わる）。
+ * - 調べる部品：検索欄に触れた・打った・手が空いた（読み終えて落ち着いた）・調べるときに読む（読み終えていれば待たない）。
+ * 読めなかったときは、今までどおり「画面の一部を読み込めませんでした」（app/error.tsx）か、検索の失敗の一言（調べ直すと読み直す）
+ */
+/** 一度だけ読む（同時に頼まれても 1 回。読めなかったら、次に頼まれたときに読み直す）。now() は読み終えた中身（まだなら undefined） */
+function once<T>(load: () => Promise<T>): (() => Promise<T>) & { now: () => T | undefined } {
+  let p: Promise<T> | undefined;
+  let value: T | undefined;
+  const get = () =>
+    (p ??= load().then(
+      (v) => (value = v),
+      (e: unknown) => {
+        p = undefined;
+        throw e;
+      },
+    ));
+  return Object.assign(get, { now: () => value });
+}
+/** 読み終えた部品を、待たずに描かせる（React.lazy は、then がその場で呼ばれると待たない）。PC の画面が、動き出す前に届いていたとき */
+function lazyNow<M, P extends object>(loaded: () => M | undefined, load: () => Promise<M>, pick: (m: M) => ComponentType<P>) {
+  return lazy(() => {
+    const m = loaded();
+    if (m === undefined) return load().then((v) => ({ default: pick(v) }));
+    const done: PromiseLike<{ default: ComponentType<P> }> = {
+      then(ok) {
+        ok?.({ default: pick(m) });
+        return done as never;
+      },
+    };
+    return done as Promise<{ default: ComponentType<P> }>;
+  });
+}
+const loadDesk = once(() => importRetry(() => import("@/components/desktop-shell"), 3, "PC の画面"));
+const loadLookup = once(() => importRetry(() => import("@/lib/roadmap"), 3, "調べる部品"));
+
+const DesktopShell = lazyNow(loadDesk.now, loadDesk, (m) => m.DesktopShell);
+// PC の幅で開いたら、PC の画面をすぐ読み始める
+if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) void loadDesk().catch(() => {});
+
+/** 画面を描いた（PC の画面を読んでいる間は呼ばれない）：<head> の見張りに「動き出した」と伝える（components/app/boot-check.ts） */
+function Booted() {
+  useEffect(markBooted, []);
+  return null;
+}
+
+/** PC の画面の部品を読んでいる間（PC の幅で開いた直後の「読み込み中…」と同じ。app/globals.css） */
+function BootWait() {
+  return <div className="boot-wait">読み込み中…</div>;
+}
+
 export default function Home() {
   const [input, setInput] = useState("");
-  // 画面が動き出した（<head> の見張りが「部品を読めませんでした」を出さない。components/app/boot-check.ts）
-  useEffect(markBooted, []);
   // 検索欄のいまの字（調べている間に打ち直した字を、前の検索の結果で書き換えないため）
   const inputRef = useRef(input);
   useEffect(() => {
@@ -87,6 +142,11 @@ export default function Home() {
     setLoading(true);
     setError(null);
     try {
+      // 調べる部品（ふつうは、検索欄に触れたとき・手が空いたときに読み終えている）
+      const { lookup, lookupPoint } = await loadLookup().catch((e: unknown) => {
+        throw new PartLoadError(e);
+      });
+      if (stale()) return;
       const literal = "q" in target ? target.literal : undefined;
       // 選んだときに出していた結果（調べている間に画面が変わっても、選んだときのもので決める）
       const cur = shownRef.current;
@@ -162,7 +222,7 @@ export default function Home() {
       // 新しい検索に置き換わった検索の失敗（止めた）は出さない
       if (stale()) return;
       // 国土地理院が失敗を返した・応答しないときは、利用者の通信のせいにしない（lib/app/load-words.ts）
-      setError(searchFailText(e, "q" in target, isOffline()));
+      setError(e instanceof PartLoadError ? PART_FAIL_SEARCH : searchFailText(e, "q" in target, isOffline()));
     } finally {
       if (!stale()) {
         setLoading(false);
@@ -267,12 +327,18 @@ export default function Home() {
     return () => window.removeEventListener("popstate", onPop);
   }, [search, run, cancelRun]);
 
+  // 調べる部品を、手が空いたら読んでおく（読み終えて落ち着いてから。遅い回線でも読む。最初の検索で待たないように）
+  useEffect(() => afterLoadIdle(() => void loadLookup().catch(() => {}), 1500), []);
+
   // 検索欄に触れた・打ったら、検索で読みに行く所（住所の検索・市区町村の判定・地図・データの置き場所）へつないでおく
   // （打っている間につながり、「検索」を押したらすぐ読める。lib/app/warm-hosts.ts。PERF-06）
   useEffect(() => {
     const warm = (e: Event) => {
       const t = e.target;
-      if (t instanceof HTMLInputElement && (t.type === "search" || t.id === "address")) warmSearchHosts();
+      if (!(t instanceof HTMLInputElement && (t.type === "search" || t.id === "address"))) return;
+      warmSearchHosts();
+      // 調べる部品も読み始める（打っている間に読み終える。PERF-01）
+      void loadLookup().catch(() => {});
     };
     document.addEventListener("focusin", warm);
     document.addEventListener("input", warm);
@@ -313,6 +379,7 @@ export default function Home() {
   if (desktop) {
     // PC：調査デスク（components/desktop-shell.tsx）。お気に入り・履歴・書類・比較・使い方・対応エリア・設定は、画面の真ん中に重ねて開く
     return (
+      <Suspense fallback={<BootWait />}>
       <DesktopShell
         shown={shown}
         focus={focus}
@@ -345,11 +412,14 @@ export default function Home() {
         }}
         onHome={shown ? () => void backHome() : undefined}
       />
+      <Booted />
+      </Suspense>
     );
   }
 
   // スマホ：紺の新しい見た目（components/app/mobile-app.tsx）。検索する前のホーム・物件の6つのタブ・検索履歴・お気に入り・マイページ
   return (
+    <>
     <MobileApp
       shown={shown}
       input={input}
@@ -385,5 +455,14 @@ export default function Home() {
       }}
       onHome={() => void backHome()}
     />
+    <Booted />
+    </>
   );
+}
+
+/** 調べる部品を読めなかった（検索の失敗の一言を、通信先の失敗と分ける） */
+class PartLoadError extends Error {
+  constructor(cause: unknown) {
+    super("調べる部品を読み込めませんでした", { cause });
+  }
 }

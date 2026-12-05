@@ -74,6 +74,9 @@ export function searchFailNow(error: string | null, offline: boolean): string | 
  * 国土地理院が失敗を返した・応答しないときは、利用者の通信のせいにしない（前は応答が無いと「通信できませんでした。接続を確かめて」と
  * 言っていた。国土地理院の住所検索は、障害・混雑で応答しないことがある）。オフラインのときだけ、つながってからと言う
  */
+/** 調べる部品（大きいので、検索欄に触れたとき・手が空いたときに読む。app/page.tsx）を、読み直しても読めなかったとき */
+export const PART_FAIL_SEARCH = "調べるための画面の部品を読み込めませんでした。通信を確かめて、もう一度調べてください。";
+
 export function searchFailText(e: unknown, byAddress: boolean, offline: boolean): string {
   if (e instanceof ReverseGeocoderUnavailable) return "市区町村の判定（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。";
   if (e instanceof GeocoderUnavailable) return "住所検索（国土地理院）が今つながりにくくなっています。少し時間をおいてもう一度お試しください。地図で場所を選んで調べることはできます。";

@@ -7,7 +7,7 @@
 // 行の名前15.5pt中太字、説明12.5pt、押せる所は44pt以上。寸法は幅393ptの値で、画面の幅に合わせて拡大・縮小する（components/app/zoom.ts）
 import { Bell, Building2, ChevronRight, CircleHelp, Database, Download, Info, LoaderCircle, LogIn, MapPin, Smartphone, Star, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { MUNICIPALITIES } from "@/lib/roadmap";
+import { useMunicipalities } from "@/lib/app/muni-list";
 import { AREA_LABEL } from "@/lib/roadmap/regions";
 import { hasSender, senderShort, useSender } from "@/lib/sender";
 import { AURORA, DARK_GLASS, GLOW, PAGE } from "./home";
@@ -141,6 +141,8 @@ export function AccountPage({
   favoriteCount: number;
   banner?: ReactNode;
 }) {
+  // 対応している市区町村の数（一覧は大きいので、使うときに読む。読めるまでは「—」。lib/app/muni-list.ts）
+  const munis = useMunicipalities().list;
   const icon = (Icon: LucideIcon) => <Icon size={17} strokeWidth={1.8} absoluteStrokeWidth color={NAVY} />;
   const stat = (label: string, count: number, ic: ReactNode, onClick: () => void) => (
     <button onClick={onClick} className="press-soft flex min-w-0 flex-1 items-center gap-[10px] rounded-[14px] bg-white px-[12px] text-left shadow-[0_2px_8px_rgba(20,45,85,0.06)] active:bg-[#f5f8fc]" style={{ height: 58 }}>
@@ -196,7 +198,7 @@ export function AccountPage({
         <Head title="使い方・データ・アプリ" className="mt-[10px]" />
         <div className={`overflow-hidden ${CARD}`}>
           <Row icon={icon(CircleHelp)} title="使い方" sub="住所・地番・地図で調べて、市の地図を開くまで" minH={52} onClick={onHelp} />
-          <Row icon={icon(MapPin)} title="対応している市区町村" right={`${MUNICIPALITIES.length}`} rightColor={LIGHT} sub={AREA_LABEL} minH={52} onClick={onCities} />
+          <Row icon={icon(MapPin)} title="対応している市区町村" right={munis ? `${munis.length}` : "—"} rightColor={LIGHT} sub={AREA_LABEL} minH={52} onClick={onCities} />
           <Row icon={icon(Database)} title="データの出典と時点" sub="国・自治体の公開データ" minH={52} onClick={onSources} />
           <Row
             icon={

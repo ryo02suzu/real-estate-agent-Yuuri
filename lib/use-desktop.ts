@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-// 横幅 1024px 以上（PC・横向きのタブレット）なら PC 用の画面にする
-const QUERY = "(min-width: 1024px)";
+// 横幅 1024px 以上（PC・横向きのタブレット）なら PC 用の画面にする（app/page.tsx も、この幅で読む画面の部品を決める）
+export const DESKTOP_QUERY = "(min-width: 1024px)";
+const QUERY = DESKTOP_QUERY;
 
 // 印刷のあいだは紙の幅で判定が変わり、画面が組み替わって（都市計画などを読み直して）読み込み中の表示が印刷されてしまう。
 // 印刷の前後（beforeprint〜afterprint）は判定を変えない

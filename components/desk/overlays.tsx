@@ -11,7 +11,8 @@ import { groupByProperty, markOf, matches, sections, stamp } from "@/lib/app/his
 import { placeLine, placeParts, placeTitle } from "@/lib/app/scene";
 import { favoriteKey, type FavoriteItem } from "@/lib/favorites";
 import { historyKey, type HistoryItem } from "@/lib/history";
-import { MUNICIPALITIES, type Municipality } from "@/lib/roadmap";
+import type { Municipality } from "@/lib/roadmap";
+import { useMunicipalities } from "@/lib/app/muni-list";
 import { AREA_LABEL, REGIONS, REGION_ORDER } from "@/lib/roadmap/regions";
 import { CoverageBadge } from "../coverage";
 import { SenderFields } from "../app/sender-editor";
@@ -358,11 +359,23 @@ export function GuideOverlay({ onClose, mac }: { onClose: () => void; mac: boole
 const ORDER: Municipality["coverage"][] = ["full", "partial", "none", "outside", "unknown"];
 
 export function AreaOverlay({ onClose }: { onClose: () => void }) {
-  const prefs = REGION_ORDER.flatMap((r) => Object.values(REGIONS[r].prefs).map((name) => ({ region: REGIONS[r].name, name, list: MUNICIPALITIES.filter((m) => m.pref === name) })));
+  // 一覧は大きいので、開いたときに読む（ふつうは手が空いたときに読み終えている。lib/app/muni-list.ts）
+  const { list: all, failed } = useMunicipalities();
+  if (!all)
+    return (
+      <Overlay title="対応エリア" hint={AREA_LABEL} narrow onClose={onClose}>
+        <p className="py-6 text-center text-[12.5px] leading-[1.7] text-muted">{failed ? "市区町村の一覧を読み込めませんでした。通信を確かめて、開き直してください。" : "読み込み中…"}</p>
+      </Overlay>
+    );
+  return <AreaList all={all} onClose={onClose} />;
+}
+
+function AreaList({ all, onClose }: { all: Municipality[]; onClose: () => void }) {
+  const prefs = REGION_ORDER.flatMap((r) => Object.values(REGIONS[r].prefs).map((name) => ({ region: REGIONS[r].name, name, list: all.filter((m) => m.pref === name) })));
   const [pref, setPref] = useState<string | null>(null);
   const shown = prefs.find((p) => p.name === pref);
   return (
-    <Overlay title="対応エリア" hint={`${AREA_LABEL}・${MUNICIPALITIES.length}市区町村`} narrow onClose={onClose}>
+    <Overlay title="対応エリア" hint={`${AREA_LABEL}・${all.length}市区町村`} narrow onClose={onClose}>
       {REGION_ORDER.map((r) => (
         <section key={r} aria-label={REGIONS[r].name} className="mb-3">
           <h3 className="desk-datehead">{REGIONS[r].name}</h3>

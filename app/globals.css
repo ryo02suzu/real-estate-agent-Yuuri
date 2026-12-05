@@ -331,6 +331,16 @@ html[data-early-search] .early-idle {
     pointer-events: none;
   }
 }
+/* 開いた幅の画面の部品を読んでいる間（app/page.tsx の BootWait。PERF-01）。PC の幅で開いたときは、上の「読み込み中…」から続けて同じ所・
+   同じ字で出る（スマホの画面を出さずに PC の画面の部品を読む間）。幅を変えて別の画面の部品を読む間も、これを出す */
+.boot-wait {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #625849;
+  font-size: 13px;
+}
 
 html[data-launch="full"] {
   --launch: 1000ms;

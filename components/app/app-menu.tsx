@@ -27,7 +27,7 @@ import type { HistoryItem } from "@/lib/history";
 import { useInquirySettings } from "@/lib/inquiry-store";
 import { allRecords } from "@/lib/records";
 import { latestResume } from "@/lib/resume";
-import { MUNICIPALITIES } from "@/lib/roadmap";
+import { useMunicipalities } from "@/lib/app/muni-list";
 import { AREA_SHORT } from "@/lib/roadmap/regions";
 import { useSender } from "@/lib/sender";
 import { ART_W, PhoneImg, ZOOM, type NavKey } from "./frame";
@@ -511,7 +511,9 @@ function MenuBody({
   const exported = useLastExported();
   const sn = senderNote(sender);
   const backup = backupNote(exported, now, historyCount + favoriteCount + records);
-  const cities = useCountUp(MUNICIPALITIES.length, true);
+  // 対応している市区町村の数（一覧は大きいので、使うときに読む。読めるまでは「—」。lib/app/muni-list.ts）
+  const munis = useMunicipalities().list;
+  const cities = useCountUp(munis?.length ?? 0, true);
 
   // 上から順に浮き上がる順番（お知らせ・続きからが無いときは、その分詰める）
   const top = (unread ? 1 : 0) + (current || resume ? 1 : 0);
@@ -623,9 +625,9 @@ function MenuBody({
       <section className="menu-rise" style={rise(top + 3)}>
         <Head title="データと案内" />
         <div className="mx-[19px] grid grid-cols-2 gap-[8px]">
-          <InfoTile Icon={MapPin} title="対応エリア" label={`対応している市区町村 ${MUNICIPALITIES.length.toLocaleString("ja-JP")}（${AREA_SHORT}）`} onClick={onCities}>
+          <InfoTile Icon={MapPin} title="対応エリア" label={`対応している市区町村 ${munis ? munis.length.toLocaleString("ja-JP") : "—"}（${AREA_SHORT}）`} onClick={onCities}>
             <span className="mt-[7px] flex items-baseline leading-none">
-              <span style={{ fontFamily: LATIN, fontSize: 21, fontVariantNumeric: "tabular-nums", letterSpacing: "0.02em" }}>{cities.toLocaleString("ja-JP")}</span>
+              <span style={{ fontFamily: LATIN, fontSize: 21, fontVariantNumeric: "tabular-nums", letterSpacing: "0.02em" }}>{munis ? cities.toLocaleString("ja-JP") : "—"}</span>
               <span className="ml-[3px]" style={{ fontSize: 11, color: SUBTLE }}>
                 市区町村
               </span>

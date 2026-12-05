@@ -10,7 +10,7 @@ import { failedHazardNames } from "@/lib/roadmap/hazard";
 import { RECORD_ITEMS, topicProgress, type PropertyRecords, type RecordTopic } from "@/lib/records";
 import { chibanLabel, isLotChiban } from "@/lib/roadmap/parcel";
 import { roadShort } from "@/lib/roadmap/road-read";
-import { noCityPlanning, roadDataOwner } from "@/lib/roadmap/municipalities";
+import { noCityPlanning, roadDataOwner } from "@/lib/roadmap/muni-owner";
 import { noneLabel, zoningArea } from "@/lib/roadmap/zoning";
 import { pointOffLot, registryNeighbors, type ParcelInfo } from "../parcel-card";
 import type { StatusKey } from "./tokens";

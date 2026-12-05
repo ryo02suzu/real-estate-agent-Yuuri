@@ -6,7 +6,8 @@ import { Download, Upload } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { deskStorageKind } from "@/lib/app/menu";
 import { bundleFileName, bundleSummary, EXPORTED_EVENT, importBundle, lastExported, makeBundle, noteExported, type BundleSummary } from "@/lib/backup";
-import { MUNICIPALITIES, type Municipality } from "@/lib/roadmap";
+import type { Municipality } from "@/lib/roadmap";
+import { useMunicipalities } from "@/lib/app/muni-list";
 import { BUILDING_DATA } from "@/lib/roadmap/building-data";
 import { DEALS_DATA, DEALS_NOTE } from "@/lib/roadmap/deals";
 import { HOSPITAL_SOURCE } from "@/lib/roadmap/facilities";
@@ -94,11 +95,22 @@ const PREF_ORDER: string[] = [
 const prefRank = (p: string) => (PREF_ORDER.includes(p) ? PREF_ORDER.indexOf(p) : 99);
 
 export function AppCitiesSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const prefs = [...new Set(MUNICIPALITIES.map((m) => m.pref))].sort((a, b) => prefRank(a) - prefRank(b));
+  // 一覧は大きいので、開いたときに読む（ふつうは手が空いたときに読み終えている。lib/app/muni-list.ts）
+  const { list, failed } = useMunicipalities(open);
+  return (
+    <Sheet title={list ? `対応している市区町村（全${list.length}）` : "対応している市区町村"} open={open} onClose={onClose}>
+      {list ? <CitiesBody all={list} /> : <p className="py-6 text-center text-[12.5px] leading-[1.7] text-muted">{failed ? "市区町村の一覧を読み込めませんでした。通信を確かめて、開き直してください。" : "読み込み中…"}</p>}
+      <p className="mt-3 text-[11px] text-muted">一覧にない市区町村は「未対応」と表示されます。</p>
+    </Sheet>
+  );
+}
+
+function CitiesBody({ all }: { all: Municipality[] }) {
+  const prefs = [...new Set(all.map((m) => m.pref))].sort((a, b) => prefRank(a) - prefRank(b));
   // スクロールさせないよう、都県ごとのタブで1つずつ見せる
   const [pref, setPref] = useState(prefs[0]);
   return (
-    <Sheet title={`対応している市区町村（全${MUNICIPALITIES.length}）`} open={open} onClose={onClose}>
+    <>
       <div className="-mx-1 mb-3 flex flex-wrap gap-1.5">
         {prefs.map((p) => (
           <button
@@ -118,7 +130,7 @@ export function AppCitiesSheet({ open, onClose }: { open: boolean; onClose: () =
         {prefs.map((p) => (
           <div key={p} className={`col-start-1 row-start-1 space-y-2.5 ${p === pref ? "" : "invisible"}`} aria-hidden={p !== pref}>
             {ORDER.map((cov) => {
-              const list = MUNICIPALITIES.filter((m) => m.pref === p && m.coverage === cov);
+              const list = all.filter((m) => m.pref === p && m.coverage === cov);
               if (list.length === 0) return null;
               return (
                 <div key={cov}>
@@ -133,8 +145,7 @@ export function AppCitiesSheet({ open, onClose }: { open: boolean; onClose: () =
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[11px] text-muted">一覧にない市区町村は「未対応」と表示されます。</p>
-    </Sheet>
+    </>
   );
 }
 

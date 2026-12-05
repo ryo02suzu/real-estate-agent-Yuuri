@@ -15,7 +15,7 @@ import { usageShort } from "@/lib/roadmap/building";
 import { bySide, sideText } from "@/lib/app/neighbor-plan";
 import { chibanLabel, isLotChiban, kuikiLabelFrom, parcelHint, pickedChibanText, type Neighbor } from "@/lib/roadmap/parcel";
 import { schoolGaps, schoolGapShort, schoolLabel } from "@/lib/roadmap/school";
-import { noCityPlanning } from "@/lib/roadmap/municipalities";
+import { noCityPlanning } from "@/lib/roadmap/muni-owner";
 import { noneLabel, YOUTO_COLORS, youtoShort, zoningArea } from "@/lib/roadmap/zoning";
 import { pointOffLot, pickKey, registryNeighbors, ROAD_LIKE_MARK, roadLikeNote } from "../parcel-card";
 import { useCopy } from "../use-copy";

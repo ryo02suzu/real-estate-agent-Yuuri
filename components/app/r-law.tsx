@@ -11,7 +11,7 @@ import { parsePhones } from "@/lib/phone";
 import { houreiGroups } from "@/lib/roadmap/hourei";
 import { moridoValue } from "@/lib/roadmap/morido";
 import { tochiLine } from "@/lib/roadmap/tochi";
-import { noCityPlanning } from "@/lib/roadmap/municipalities";
+import { noCityPlanning } from "@/lib/roadmap/muni-owner";
 import { noneLabel, YOUTO_COLORS, zoningArea } from "@/lib/roadmap/zoning";
 import { G, GCard, GCell, GFaint, GNote, GRow, NUM, TILE } from "./g-ui";
 import { AlertFill } from "./icons";
