@@ -1033,19 +1033,17 @@ export function MobileApp(props: MobileAppProps) {
   /** いま開いている物件（履歴・お気に入りと同じ形） */
   const current = ok ? itemOf(shown!.query, ok) : undefined;
   /**
-   * その物件のレポートの画面を開く（開いている物件ならそのまま、ほかの物件なら調べ直してから）。書類・出力のページでほかの物件を
-   * 押したときは、調べ終わるまで書類・出力のまま、押した行に「調べています」を出し、調べ終わったらその物件のレポート（前はすぐ
-   * 物件の画面に移り、調べている間、前に開いていた物件のレポートを出していた）。調べられなかったらページのまま（下の札にわけが出る）
+   * その物件のレポートの画面を開く（開いている物件ならそのまま、ほかの物件なら調べ直してから）。書類・出力・お気に入り・履歴の
+   * ページでほかの物件を押したときは、調べ終わるまでそのページのまま、押した行に「調べています」を出し、調べ終わったらその物件の
+   * レポート（前はすぐ物件の画面に移り、調べている間、前に開いていた物件のレポートを出していた。お気に入り・履歴の書類は、
+   * 確かめ直し 5・6 の 3 で書類・出力と同じにした）。調べられなかったらページのまま（下の札にわけが出る）
    */
   const openDocsFor = (h: HistoryItem) => {
+    // ほかの行を調べている途中は開かない（行の「調べています」と同じ。終わってから、その物件のレポートへ）
+    if (docsOpening || opening) return;
     if (current && favoriteKey(current) === favoriteKey(h)) {
       setReport(true);
       setPage("home");
-      return;
-    }
-    if (page !== "docs") {
-      setReport(true);
-      pickRecent(h);
       return;
     }
     forgetBack();
@@ -1083,7 +1081,7 @@ export function MobileApp(props: MobileAppProps) {
         isFavorite={isFav}
         onToggleFavorite={toggleFav}
         onPick={openFromHistory}
-        opening={opening}
+        opening={opening ?? docsOpening}
         restore={histRestore}
         onDocs={openDocsFor}
         onRemove={(items) => {
@@ -1109,6 +1107,7 @@ export function MobileApp(props: MobileAppProps) {
         favorites={favorites}
         onPick={pickRecent}
         onDocs={openDocsFor}
+        opening={docsOpening}
         onRemove={(f) => {
           const index = favorites.findIndex(
             (x) => favoriteKey(x) === favoriteKey(f),

@@ -392,11 +392,17 @@ export function FavoritesPage({
   banner,
   all,
   onAll,
+  opening = null,
 }: {
   favorites: FavoriteItem[];
   onPick: (f: FavoriteItem) => void;
   /** その物件の書類を作る（レポートの画面） */
   onDocs: (f: FavoriteItem) => void;
+  /**
+   * 書類を作るを押して、その物件を調べている行（favoriteKey）。調べ終わるまでお気に入りのまま、その行に「調べています」を出す
+   * （終わったらその物件のレポート。mobile-app.tsx の openDocsFor）。その間は、ほかの行を押しても開かない
+   */
+  opening?: string | null;
   /** お気に入りから外す（行がたたまれてから呼ぶ。「元に戻す」は mobile-app.tsx が出す） */
   onRemove: (f: FavoriteItem) => void;
   onHome: () => void;
@@ -499,8 +505,9 @@ export function FavoritesPage({
         leaving={leaving.includes(key)}
         vt={rowVt(f)}
         style={delay(q ? 0 : stagger + Math.min(i, 9) * 45)}
-        onPick={() => onPick(f)}
-        onDocs={() => onDocs(f)}
+        busy={opening === key}
+        onPick={() => !opening && onPick(f)}
+        onDocs={() => !opening && onDocs(f)}
         onRelease={() => release(f)}
       />
     );
@@ -730,6 +737,7 @@ function FavRow({
   onPick,
   onDocs,
   onRelease,
+  busy = false,
 }: {
   item: FavoriteItem;
   time: string;
@@ -739,22 +747,31 @@ function FavRow({
   onPick: () => void;
   onDocs: () => void;
   onRelease: () => void;
+  /** 書類を作るを押して、この物件を調べている（履歴・書類・出力の行と同じ形で「調べています…」と回る印） */
+  busy?: boolean;
 }) {
   const { city, town, full } = placeParts(item);
   return (
     <li className={`fav-row border-t border-white/[0.12] first:border-t-0 ${leaving ? "fav-leaving" : ""}`} style={{ ...style, viewTransitionName: vt }}>
-      <div className="fav-row-in flex items-center">
-        <button onClick={onPick} aria-label={`${full}を開く`} className="flex min-h-[62px] min-w-0 flex-1 flex-col justify-center py-[9px] pl-[18px] pr-[4px] text-left transition-colors active:bg-white/10">
+      <div className="fav-row-in flex items-center" style={busy ? { backgroundColor: "rgba(255,255,255,0.08)" } : undefined}>
+        <button onClick={onPick} aria-label={`${full}を開く`} aria-busy={busy || undefined} className="flex min-h-[62px] min-w-0 flex-1 flex-col justify-center py-[9px] pl-[18px] pr-[4px] text-left transition-colors active:bg-white/10">
           <span className="block truncate font-medium leading-[1.3]" style={{ fontSize: 16, color: "rgba(255,255,255,0.95)" }}>
             {city && town ? `${city}${town}` : full}
           </span>
-          <span className="mt-[3px] block truncate leading-[1.3]" style={{ fontSize: 13, color: "rgba(255,255,255,0.6)" }}>
-            {placeSubLine(item, time)}
+          <span className="mt-[3px] block truncate leading-[1.3]" style={{ fontSize: 13, color: busy ? "rgba(190,224,255,0.95)" : "rgba(255,255,255,0.6)" }}>
+            {busy ? "調べています…" : placeSubLine(item, time)}
           </span>
         </button>
-        <button onClick={onDocs} aria-label="この物件の書類を作る" className="press flex shrink-0 items-center justify-center rounded-full active:bg-white/10" style={{ width: HIT, height: HIT }}>
-          <FileText size={20} strokeWidth={1.8} absoluteStrokeWidth color="rgba(255,255,255,0.72)" />
-        </button>
+        {busy ? (
+          // 調べている途中は、書類の印の所に回る印（押せない）
+          <span role="status" aria-label="調べています" className="flex shrink-0 items-center justify-center" style={{ width: HIT, height: HIT }}>
+            <span className="size-[20px] animate-spin rounded-full border-2 border-white/25 border-t-white" />
+          </span>
+        ) : (
+          <button onClick={onDocs} aria-label="この物件の書類を作る" className="press flex shrink-0 items-center justify-center rounded-full active:bg-white/10" style={{ width: HIT, height: HIT }}>
+            <FileText size={20} strokeWidth={1.8} absoluteStrokeWidth color="rgba(255,255,255,0.72)" />
+          </button>
+        )}
         <button onClick={onRelease} aria-label="お気に入りから外す" className="mr-[6px] flex shrink-0 items-center justify-center rounded-full active:bg-white/10" style={{ width: HIT, height: HIT }}>
           <Star size={21} strokeWidth={1.7} absoluteStrokeWidth color="#ffc94a" fill="#ffc94a" className={leaving ? "fav-star-off" : ""} style={{ filter: "drop-shadow(0 0 6px rgba(255,196,74,0.55))" }} />
         </button>
