@@ -43,7 +43,8 @@ export function parcelDoc(result: Ok, parcels: ParcelListInput | undefined, date
       // 道路など細長い土地の可能性がある筆（30 筆以上の筆に接する筆）は分けて出す（D14）
       const road = new Set(parcels.roadLike ?? []);
       const lots = parcels.neighbors.filter((n) => !road.has(n));
-      if (lots.length) sections.push({ title: `隣の筆（境界が接している筆・${lots.length}筆）`, items: lots.map((n) => ({ box: "todo" as const, text: half(n) })) });
+      // 分けたときは、残りを「隣地（境界の確認・承諾の相手）」と呼ぶ（「境界が接している筆」は、地番のカードと同じく全部の数。確かめ直し 5・6 の 8）
+      if (lots.length) sections.push({ title: road.size ? `隣地（境界の確認・承諾の相手・${lots.length}筆）` : `隣の筆（境界が接している筆・${lots.length}筆）`, items: lots.map((n) => ({ box: "todo" as const, text: half(n) })) });
       if (road.size)
         sections.push({
           title: `道路などの可能性がある隣の筆（${road.size}筆）`,

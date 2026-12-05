@@ -278,7 +278,8 @@ export function buildReport(result: Ok, input: ReportInput, opts: ReportOptions)
       // 道路などの可能性がある筆（細長い筆）は、謄本・公図用の地番・次にやること・下書きと同じく分ける（確かめ直し 6 の 7）
       const road = new Set(parcels.roadLike ?? []);
       const lots = parcels.neighbors.filter((n) => !road.has(n));
-      if (lots.length) items.push({ label: `隣の筆（${lots.length}筆）`, text: compactParcels(lots).join("／") });
+      // 分けたときは、残りを「隣地（境界の確認・承諾の相手）」と呼ぶ（地番のカードの「境界が接している筆」は全部の数。確かめ直し 5・6 の 8）
+      if (lots.length) items.push({ label: road.size ? `隣地（境界の確認・承諾の相手・${lots.length}筆）` : `隣の筆（${lots.length}筆）`, text: compactParcels(lots).join("／") });
       if (road.size) items.push({ label: `道路などの可能性がある隣の筆（${road.size}筆）`, text: compactParcels([...road]).join("／") });
     }
     const chibanzu = chibanzuFor(m, result.lat, result.lng);

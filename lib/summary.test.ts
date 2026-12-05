@@ -17,7 +17,11 @@ describe("共有の文面（lib/summary.ts）", () => {
     const kz = findMunicipality("15205")!;
     const result = { status: "ok" as const, lat: 37.3719, lng: 138.5589, matchedAddress: "新潟県柏崎市中央町５－５０", town: "中央町", approximate: false, municipality: kz, links: buildLinks(kz, 37.3719, 138.5589) };
     const text = buildSummary(result, { parcels: { target: "柏崎市中央町 5-1", neighbors: ["柏崎市中央町 5-2", "柏崎市中央町 9", "柏崎市中央町 5-3"], roadLike: ["柏崎市中央町 9"], reference: false } });
-    expect(text).toContain("・隣地：柏崎市中央町 5-2、柏崎市中央町 5-3");
+    // 分けた残りは境界の確認・承諾の相手と書く（地番のカードの「境界が接している筆」は全部の数。確かめ直し 5・6 の 8）
+    expect(text).toContain("・隣地（境界の確認・承諾の相手）：柏崎市中央町 5-2、柏崎市中央町 5-3");
     expect(text).toContain("・道路などの可能性がある隣の筆（前の道路が私道か調べるとき）：柏崎市中央町 9");
+    // 分けないときは今までどおり
+    const plain = buildSummary(result, { parcels: { target: "柏崎市中央町 5-1", neighbors: ["柏崎市中央町 5-2", "柏崎市中央町 5-3"], reference: false } });
+    expect(plain).toContain("・隣地：柏崎市中央町 5-2、柏崎市中央町 5-3");
   });
 });

@@ -416,8 +416,10 @@ function Memo({
               </p>
               <p className="font-semibold">{lines.target ?? `${kuikiLabel(parcels.parcel.kuiki)} ${chibanLabel(parcels.parcel.chibanRaw)}`}</p>
               {/* 道路などの可能性がある筆（細長い筆。D14）は、謄本・公図用の地番・次にやること・下書きと同じく分けて書く（確かめ直し 6 の 7。
-                  前はここだけ「境界が接している筆（4）」に混ぜていた） */}
-              <p className="mt-1 text-[10px] text-[#7a6a55]">境界が接している筆（{pointOffLot(parcels) ? lines.neighbors.length : lots.length}）</p>
+                  前はここだけ「境界が接している筆（4）」に混ぜていた）。分けたときは、残りを「隣地（境界の確認・承諾の相手）」と呼ぶ
+                  （「境界が接している筆（N）」は、地番のカードと同じく全部の数。確かめ直し 5・6 の 8。前は分けた残りの数を同じ名前で出し、
+                  地番のカードの（4）とこの（2）が食い違って見えた） */}
+              <p className="mt-1 text-[10px] text-[#7a6a55]">{!pointOffLot(parcels) && lines.roadLike.length ? `隣地（境界の確認・承諾の相手）（${lots.length}）` : `境界が接している筆（${lines.neighbors.length}）`}</p>
               {/* 地点の筆が道路などの可能性があるときは、その筆の隣地（道沿いの筆）を物件の隣地として並べない */}
               <p className="text-[10.5px]">
                 {pointOffLot(parcels) && lines.neighbors.length

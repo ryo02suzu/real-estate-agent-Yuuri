@@ -173,7 +173,8 @@ export function buildSummary(
       // 道路などの可能性がある筆（細長い筆）は分けて書く（謄本・公図用の地番・次にやること・下書きと同じ。確かめ直し 6 の 7）
       const road = new Set(parcels.roadLike ?? []);
       const lots = parcels.neighbors.filter((n) => !road.has(n));
-      if (lots.length) lines.push(`・隣地：${neighborList(lots)}`);
+      // 分けたときは、残りを境界の確認・承諾の相手と書く（地番のカード・調査メモと同じ。確かめ直し 5・6 の 8）
+      if (lots.length) lines.push(`・隣地${road.size ? "（境界の確認・承諾の相手）" : ""}：${neighborList(lots)}`);
       if (road.size) lines.push(`・道路などの可能性がある隣の筆（前の道路が私道か調べるとき）：${neighborList([...road])}`);
     }
   }

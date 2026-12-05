@@ -156,7 +156,10 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
     place.push({
       label: "隣地の地番",
       value: lots.length ? neighborList(lots) : "（道路などの可能性がある筆だけ）",
-      note: `境界が接している筆（地図データから）${road.size ? `。道路などの可能性がある筆（前の道路が私道か調べるとき）：${neighborList([...road])}` : ""}`,
+      // 分けたときは、残りを境界の確認・承諾の相手と書く（「境界が接している筆」は、地番のカードと同じく全部。確かめ直し 5・6 の 8）
+      note: road.size
+        ? `境界の確認・承諾の相手（境界が接している筆のうち、道路などの可能性がある筆を除く。地図データから）。道路などの可能性がある筆（前の道路が私道か調べるとき）：${neighborList([...road])}`
+        : "境界が接している筆（地図データから）",
     });
   }
   const chibanzu = chibanzuFor(m, result.lat, result.lng);
