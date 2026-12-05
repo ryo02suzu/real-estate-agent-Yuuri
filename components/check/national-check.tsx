@@ -10,6 +10,7 @@ import { useStations } from "@/components/station-card";
 import { lookup, lookupPoint, type LookupResult } from "@/lib/roadmap";
 import { APPRAISAL_CAUTION, APPRAISAL_CREDIT, methodRows, yenPerM2, type AppraisalPoint } from "@/lib/roadmap/appraisal";
 import { FACILITY_CAUTION, FACILITY_CREDIT, FACILITY_KINDS, facilityCounts } from "@/lib/roadmap/facilities";
+import { priceNum } from "@/lib/roadmap/land-price";
 import { LIQ_CAUTIONS, LIQ_CREDIT, liquefactionText } from "@/lib/roadmap/liquefaction";
 import { agingText, POP_AREA, POP_CAUTIONS, POP_CREDIT, populationText } from "@/lib/roadmap/population";
 import { asOfText, REINFOLIB_NOTE, type NationalKey } from "@/lib/roadmap/reinfolib";
@@ -299,7 +300,8 @@ function Appraisal({ a }: { a: AppraisalPoint }) {
           {r.cases?.length ? <p>評価員{i + 1}の取引事例（査定価格）：{r.cases.map((c) => (c.val ? yenPerM2(c.val) : "—")).join("、")}</p> : null}
           {r.incomeDetail?.rate ? (
             <p>
-              評価員{i + 1}の収益還元法：還元利回り {r.incomeDetail.rate}%{r.incomeDetail.gross ? `・総収益 ${Math.round(r.incomeDetail.gross / 10000).toLocaleString("ja-JP")}万円` : ""}
+              {/* 総収益は鑑定評価書に載った値なので丸めない（「1,234.5678万円」。前は整数の万に丸めていた。確かめ直し 2026-12-05・2回目） */}
+              評価員{i + 1}の収益還元法：還元利回り {r.incomeDetail.rate}%{r.incomeDetail.gross ? `・総収益 ${priceNum(r.incomeDetail.gross)}円` : ""}
             </p>
           ) : null}
         </div>
