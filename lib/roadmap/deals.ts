@@ -164,9 +164,25 @@ export function dealKind(t: string): DealKind {
 export const DEAL_KIND_LABEL: Record<DealKind, string> = { land: "土地", house: "土地と建物", mansion: "マンション", other: "そのほか" };
 
 /** 件数と、土地・マンションの m² 単価の中央値 */
-export function dealSummary(records: DealRecord[]): { count: number; land?: number; mansion?: number } {
-  const of = (k: DealKind) => median(records.filter((r) => dealKind(r.t) === k).map(unitPrice).filter((v): v is number => v !== undefined));
-  return { count: records.length, land: of("land"), mansion: of("mansion") };
+export function dealSummary(records: DealRecord[]): { count: number; land: DealMedian; mansion: DealMedian } {
+  return { count: records.length, land: unitMedian(records.filter((r) => dealKind(r.t) === "land")), mansion: unitMedian(records.filter((r) => dealKind(r.t) === "mansion")) };
+}
+
+/** m² 単価の中央値と、それが1件の事例の単価の欄の値そのものか（exact。総額÷面積・2件の間の値なら false：画面では「約」と上から3けた） */
+export type DealMedian = { v?: number; exact: boolean };
+
+function unitMedian(records: DealRecord[]): DealMedian {
+  const s = records.flatMap((r) => {
+    const v = unitPrice(r);
+    return v === undefined ? [] : [{ v, given: !!r.u }];
+  });
+  if (!s.length) return { exact: false };
+  s.sort((a, b) => a.v - b.v);
+  const m = Math.floor(s.length / 2);
+  if (s.length % 2) return { v: s[m].v, exact: s[m].given };
+  // 件数が偶数なら真ん中の2件の間。2件が同じ値で、どちらかが単価の欄の値なら、その値そのもの
+  const [a, b] = [s[m - 1], s[m]];
+  return a.v === b.v ? { v: a.v, exact: a.given || b.given } : { v: Math.round((a.v + b.v) / 2), exact: false };
 }
 
 /** 「6,800万円」「1.25億円」 */

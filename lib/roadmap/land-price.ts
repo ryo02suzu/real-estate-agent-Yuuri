@@ -117,31 +117,57 @@ export function round3(v: number): number {
   return Math.round(v / step) * step;
 }
 
-/**
- * ㎡あたりの価格の数の部分（PC・スマホ・書類で同じ書き方。単位は付けない）：「441万」「45.5万」「1,234万」「8,350」。
- * approx（計算で出した値）は上から3けたに丸める（前の「約」は priceText が付ける）
- */
-export function priceNum(yen: number, approx = false): string {
-  const v = Math.round(yen);
-  if (v < 10_000) return (approx ? round3(v) : v).toLocaleString("ja-JP");
-  const man = v / 10_000;
-  // 100万未満は小数1桁の万（3けたまで。2回丸めない）
-  if (man < 100) return `${(Math.round(man * 10) / 10).toFixed(1).replace(/\.0$/, "")}万`;
-  return `${Math.round(approx ? round3(v) / 10_000 : man).toLocaleString("ja-JP")}万`;
+/** 1万以上を万で（区切り付き）。小数は要るだけ書き、終わりの 0 は書かない（丸めない）：39,600 →「3.96万」、1,235,000 →「123.5万」、3,140,000 →「314万」、8,350 →「8,350」 */
+function manExact(v: number): string {
+  if (v < 10_000) return v.toLocaleString("ja-JP");
+  const s = String(v);
+  const frac = s.slice(-4).replace(/0+$/, "");
+  return `${Number(s.slice(0, -4)).toLocaleString("ja-JP")}${frac ? `.${frac}` : ""}万`;
 }
 
-/** 「441万円/㎡」「45.5万円/㎡」「8,350円/㎡」。approx（取引の総額÷面積など計算で出した値）は「約233万円/㎡」 */
+/** 計算で出した値の数：上から3けたに丸め、3けたを全部書く（終わりの 0 も書く。「約7.00万」「約70.0万」「約233万」「約2,020万」「約8,350」） */
+function manApprox(yen: number): string {
+  const v = round3(Math.round(yen));
+  if (v < 10_000) return v.toLocaleString("ja-JP");
+  const man = v / 10_000;
+  const d = man < 10 ? 2 : man < 100 ? 1 : 0;
+  return `${man.toLocaleString("ja-JP", { minimumFractionDigits: d, maximumFractionDigits: d })}万`;
+}
+
+/**
+ * ㎡あたりの価格の数の部分（PC・スマホ・書類で同じ書き方。単位は付けない）。
+ * 公表された値（地価公示・地価調査の価格、取引の単価の欄）は丸めない：「314万」「33.1万」「3.96万」「123.5万」「8,350」
+ * （前は 1万〜100万 を小数1桁の万に丸め、39,600 円が「4万」になっていた。確かめ直し 7 の HIGH-1）。
+ * approx（MICHILU が計算で出した値：総額÷面積・平均・中央値）は上から3けた（前の「約」は priceText か呼ぶ側が付ける）
+ */
+export function priceNum(yen: number, approx = false): string {
+  return approx ? manApprox(yen) : manExact(Math.round(yen));
+}
+
+/** 計算で出した値を画面に出す数（上から3けた）。坪の目安は、この数から出す（横に並ぶ数と食い違わないように） */
+export function approxYen(yen: number): number {
+  return round3(Math.round(yen));
+}
+
+/** 「441万円/㎡」「45.5万円/㎡」「3.96万円/㎡」「8,350円/㎡」。approx（取引の総額÷面積など計算で出した値）は「約233万円/㎡」 */
 export function priceText(yen: number, approx = false): string {
   return `${approx ? "約" : ""}${priceNum(yen, approx)}円/㎡`;
 }
 
-/** 坪あたり（1坪 = 400/121 ㎡）。㎡の価格から計算した目安なので「約」を付ける：「坪 約1,038万円」「坪 約1.7億円」「坪 約9.9万円」「坪 約6,610円」 */
+/**
+ * 坪あたり（1坪 = 400/121 ㎡）。㎡の価格から計算した目安なので「約」を付け、どの桁でも上から3けた以上を書く：
+ * 「坪 約62.8万円」「坪 約9.92万円」「坪 約1,038万円」「坪 約2.22億円」「坪 約6,610円」
+ * （前は 10万〜100万 を整数の万、1億以上を小数1桁の億にしていて、2けたになっていた。確かめ直し 7 の HIGH-2）
+ */
 export function tsuboText(yen: number): string {
   const v = (yen * 400) / 121;
-  if (v >= 1e8) return `坪 約${(Math.round(v / 1e7) / 10).toFixed(1)}億円`;
-  if (v >= 1e5) return `坪 約${Math.round(v / 1e4).toLocaleString("ja-JP")}万円`;
-  if (v >= 1e4) return `坪 約${(v / 1e4).toFixed(1)}万円`;
-  return `坪 約${round3(v).toLocaleString("ja-JP")}円`;
+  const man = Math.round(v / 1e4);
+  if (man >= 100 && man < 10_000) return `坪 約${man.toLocaleString("ja-JP")}万円`;
+  if (man < 100) return `坪 約${manApprox(v)}円`;
+  // 1億以上：上から3けたの億（「2.22億」「12.3億」）
+  const oku = approxYen(v) / 1e8;
+  const d = oku < 10 ? 2 : oku < 100 ? 1 : 0;
+  return `坪 約${oku.toLocaleString("ja-JP", { minimumFractionDigits: d, maximumFractionDigits: d })}億円`;
 }
 
 /** 「+3.2%」「-1.0%」「±0%」。前年の価格が無い地点は「新規」 */

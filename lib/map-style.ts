@@ -197,13 +197,12 @@ const landUsageColor = [
   LAND_USAGE_COLORS.宅地見込地,
   LAND_USAGE_COLORS.住宅地,
 ] as unknown as ExpressionSpecification;
-/** 価格の短い文字（「441万」「45.5万」「8350円」） */
+/** 価格の短い文字（「441万」「45.5万」「3.96万」「123.5万」「8350円」）。公表された値なので丸めない（画面・書類の priceNum と同じ値。
+ *  前は 100万以上を整数の万、1万〜100万を小数1桁の万に丸め、39,600 円が「4万」になっていた。確かめ直し 7 の HIGH-1） */
 const landPriceText = [
   "case",
-  [">=", ["get", "p"], 1000000],
-  ["concat", ["to-string", ["round", ["/", ["get", "p"], 10000]]], "万"],
   [">=", ["get", "p"], 10000],
-  ["concat", ["to-string", ["/", ["round", ["/", ["get", "p"], 1000]], 10]], "万"],
+  ["concat", ["to-string", ["/", ["get", "p"], 10000]], "万"],
   ["concat", ["to-string", ["get", "p"]], "円"],
 ] as unknown as ExpressionSpecification;
 

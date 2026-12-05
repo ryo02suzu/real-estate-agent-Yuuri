@@ -1,10 +1,11 @@
 import { ALL_PREF_NAMES, PREF_NAMES } from "./regions";
 import { open, stat } from "node:fs/promises";
-import type { Source } from "pmtiles";
+import { PMTiles, tileIdToZxy, type Source } from "pmtiles";
 import { describe, expect, it } from "vitest";
 import SRC from "./data/land-price-source.json";
 import {
   LAND_PRICE_ZOOM,
+  approxYen,
   asOfText,
   changeText,
   distanceText,
@@ -33,22 +34,41 @@ const pt = (lng: number, lat: number, props: Partial<LandPricePoint> = {}): Land
   ...props,
 });
 
+/** 画面の価格の書き方（「3.96万円/㎡」「1,234.5万円/㎡」「8,350円/㎡」）から円の値に読み戻す（小数を浮動小数で掛けずに、けたを並べて読む） */
+function readBack(text: string): number {
+  const m = text.match(/^([\d,]+)(?:\.(\d{1,4}))?(万)?円\/㎡$/);
+  if (!m) return NaN;
+  const int = Number(m[1].replace(/,/g, ""));
+  return m[3] ? int * 10_000 + Number((m[2] ?? "").padEnd(4, "0")) : m[2] ? NaN : int;
+}
+
 describe("地価の文字", () => {
   it("価格・坪単価・前年比・距離・時点", () => {
-    // ㎡あたり：PC・スマホ・書類で同じ書き方（COPY-07。100万以上は整数の万・区切り、それ未満は小数1桁、1万未満は円）
+    // ㎡あたり：PC・スマホ・書類で同じ書き方（COPY-07）。公表された値は丸めない：万で、小数は要るだけ・終わりの 0 は書かない。1万未満は円（確かめ直し 7 の HIGH-1）
     expect(priceText(4_410_000)).toBe("441万円/㎡");
     expect(priceText(3_140_000)).toBe("314万円/㎡");
     expect(priceText(455_000)).toBe("45.5万円/㎡");
     expect(priceText(450_000)).toBe("45万円/㎡");
     expect(priceText(331_000)).toBe("33.1万円/㎡");
+    expect(priceText(39_600)).toBe("3.96万円/㎡");
+    expect(priceText(23_600)).toBe("2.36万円/㎡");
+    expect(priceText(10_700)).toBe("1.07万円/㎡");
+    expect(priceText(1_235_000)).toBe("123.5万円/㎡");
     expect(priceText(12_340_000)).toBe("1,234万円/㎡");
+    expect(priceText(12_345_000)).toBe("1,234.5万円/㎡");
     expect(priceText(8_350)).toBe("8,350円/㎡");
     expect(priceText(10_000)).toBe("1万円/㎡");
-    expect(priceText(999_999)).toBe("100万円/㎡");
-    // 計算で出した値（取引の総額÷面積）：上から3けた・「約」付き。値そのものは変えない（丸めるだけ）
+    expect(priceText(999_999)).toBe("99.9999万円/㎡");
+    // 計算で出した値（取引の総額÷面積・平均・中央値）：上から3けた・「約」付き。どの桁でも3けたを全部書く（終わりの 0 も）
     expect(priceText(140_000_000 / 60, true)).toBe("約233万円/㎡");
     expect(priceText(17_712_345, true)).toBe("約1,770万円/㎡");
-    expect(priceText(83_456, true)).toBe("約8.3万円/㎡");
+    expect(priceText(20_150_000, true)).toBe("約2,020万円/㎡");
+    expect(priceText(83_456, true)).toBe("約8.35万円/㎡");
+    expect(priceText(79_123, true)).toBe("約7.91万円/㎡");
+    expect(priceText(70_012, true)).toBe("約7.00万円/㎡");
+    expect(priceText(455_555, true)).toBe("約45.6万円/㎡");
+    expect(priceText(700_400, true)).toBe("約70.0万円/㎡");
+    expect(priceText(99_960, true)).toBe("約10.0万円/㎡");
     expect(priceText(8_346, true)).toBe("約8,350円/㎡");
     expect(priceNum(3_140_000)).toBe("314万");
     expect(priceNum(17_710_000)).toBe("1,771万");
@@ -56,12 +76,20 @@ describe("地価の文字", () => {
     expect(round3(2_333_333)).toBe(2_330_000);
     expect(round3(999)).toBe(999);
     expect(round3(0)).toBe(0);
-    // 1坪 = 400/121 ㎡。㎡の価格から計算した目安なので「約」
-    expect(tsuboText(300_000)).toBe("坪 約99万円");
-    expect(tsuboText(25_000)).toBe("坪 約8.3万円");
+    expect(approxYen(20_150_000)).toBe(20_200_000);
+    // 1坪 = 400/121 ㎡。㎡の価格から計算した目安なので「約」。どの桁でも上から3けた以上（確かめ直し 7 の HIGH-2）
+    expect(tsuboText(190_000)).toBe("坪 約62.8万円");
+    expect(tsuboText(53_100)).toBe("坪 約17.6万円");
+    expect(tsuboText(300_000)).toBe("坪 約99.2万円");
+    expect(tsuboText(25_000)).toBe("坪 約8.26万円");
     expect(tsuboText(3_140_000)).toBe("坪 約1,038万円");
     expect(tsuboText(331_000)).toBe("坪 約109万円");
-    expect(tsuboText(50_000_000)).toBe("坪 約1.7億円");
+    expect(tsuboText(67_100_000)).toBe("坪 約2.22億円");
+    expect(tsuboText(50_000_000)).toBe("坪 約1.65億円");
+    expect(tsuboText(51_425_000)).toBe("坪 約1.70億円");
+    expect(tsuboText(400_000_000)).toBe("坪 約13.2億円");
+    expect(tsuboText(30_240_000)).toBe("坪 約9,997万円");
+    expect(tsuboText(30_250_000)).toBe("坪 約1.00億円");
     expect(tsuboText(2_000)).toBe("坪 約6,610円");
     expect(changeText(11.4)).toBe("+11.4%");
     expect(changeText(-1)).toBe("-1.0%");
@@ -72,6 +100,20 @@ describe("地価の文字", () => {
     expect(distanceText(1249)).toBe("約1.2km");
     expect(asOfText({ kind: "公示", year: 2026 })).toBe("2026年1月1日時点");
     expect(asOfText({ kind: "調査", year: 2026 })).toBe("2026年7月1日時点");
+  });
+
+  it("公表された値はどんな整数でも丸めない（取引の単価の欄のような端数のある値も）。計算で出した値は上から3けたで「約」", () => {
+    // 1 円から 3 億円までの、端数の出方が違う値（1けたずつ違う値・ばらばらの値）
+    const values = [1, 9, 10, 99, 9_999, 10_000, 10_001, 12_345, 99_999, 100_001, 1_060_000, 1_234_567, 9_999_999, 10_000_001, 123_456_789, 300_000_000];
+    for (let v = 1; v < 3e8; v = Math.floor(v * 1.37) + 7) values.push(v);
+    for (const v of values) {
+      expect(readBack(priceText(v)), `${v}`).toBe(v);
+      const a = priceText(v, true);
+      expect(a.startsWith("約"), a).toBe(true);
+      // 上から3けた：「約」と区切り・小数点を除いた数字が、1万以上なら少なくとも3けた
+      if (v >= 10_000) expect(a.replace(/[^\d]/g, "").replace(/^0+/, "").length, a).toBeGreaterThanOrEqual(3);
+      expect(readBack(a.slice(1)), a).toBe(approxYen(v));
+    }
   });
 
   it("要約と詳しい行", () => {
@@ -209,6 +251,41 @@ const fileSource = (path: string): Source => ({
 
 describe("アプリに入っている地価のタイル", () => {
   const src = landPriceTileSource(fileSource(PATH));
+
+  it("全部の地点の価格（推移も）：画面の書き方から読み戻すと、元の円の値とぴったり同じ（丸めない。確かめ直し 7 の HIGH-1）", async () => {
+    const file = fileSource(PATH);
+    const pm = new PMTiles(file);
+    const header = await pm.getHeader();
+    // 目次をたどって、地点を全部持つズーム（z13）のタイルを全部挙げる
+    const tiles: [number, number][] = [];
+    const walk = async (offset: number, length: number): Promise<void> => {
+      for (const e of await pm.cache.getDirectory(file, offset, length, header)) {
+        if (e.runLength === 0) await walk(header.leafDirectoryOffset + e.offset, e.length);
+        else
+          for (let i = 0; i < e.runLength; i++) {
+            const [z, x, y] = tileIdToZxy(e.tileId + i);
+            if (z === LAND_PRICE_ZOOM) tiles.push([x, y]);
+          }
+      }
+    };
+    await walk(header.rootDirectoryOffset, header.rootDirectoryLength);
+    const seen = new Set<string>();
+    let values = 0;
+    const bad: string[] = [];
+    for (const [x, y] of tiles)
+      for (const p of (await src.tile(x, y)) ?? []) {
+        if (seen.has(`${p.kind}|${p.no}`)) continue;
+        seen.add(`${p.kind}|${p.no}`);
+        for (const yen of [p.price, ...p.history.map((h) => h.price)]) {
+          values++;
+          const text = priceText(yen);
+          if (readBack(text) !== yen || text.includes("約")) bad.push(`${p.no} ${yen} → ${text}`);
+        }
+      }
+    expect(seen.size).toBeGreaterThan(40_000);
+    expect(values).toBeGreaterThan(200_000);
+    expect(bad.slice(0, 5)).toEqual([]);
+  }, 120_000);
 
   it("land-price-source.json のファイルがあり、関東1都6県の地点が入っている（中部9県・東北6県も入る）", async () => {
     expect(SRC.url).toMatch(/^\/data\/land-price-\d{4}-\d{4}\.pmtiles$/);

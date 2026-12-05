@@ -53,7 +53,13 @@ describe("取引事例（不動産情報ライブラリ）", () => {
 
   it("件数と単価の中央値", () => {
     const rs = [rec({ a: 100 }), rec({ a: 50 }), rec({ t: "中古マンション等", p: 60_000_000, a: 60 }), rec({ t: "宅地(土地と建物)" })];
-    expect(dealSummary(rs)).toEqual({ count: 4, land: Math.round((850_000 + 1_700_000) / 2), mansion: 1_000_000 });
+    expect(dealSummary(rs)).toEqual({ count: 4, land: { v: Math.round((850_000 + 1_700_000) / 2), exact: false }, mansion: { v: 1_000_000, exact: false } });
+    // 中央値が1件の事例の単価の欄の値そのものなら exact（画面では丸めずに出す）。総額÷面積・2件の間の値は exact ではない（「約」と上から3けた）
+    expect(dealSummary([rec({ u: 1_060_000 }), rec({ u: 900_000 }), rec({ u: 2_015_000 })]).land).toEqual({ v: 1_060_000, exact: true });
+    expect(dealSummary([rec({ u: 1_060_000 }), rec({ a: 80 }), rec({ u: 2_015_000 })]).land).toEqual({ v: 1_062_500, exact: false });
+    expect(dealSummary([rec({ u: 1_000_000 }), rec({ u: 3_000_000 })]).land).toEqual({ v: 2_000_000, exact: false });
+    expect(dealSummary([rec({ u: 1_000_000 }), rec({ u: 1_000_000 })]).land).toEqual({ v: 1_000_000, exact: true });
+    expect(dealSummary([rec({ t: "宅地(土地と建物)" })])).toEqual({ count: 1, land: { exact: false }, mansion: { exact: false } });
     expect(median([])).toBeUndefined();
     expect(dealKind("宅地(土地と建物)")).toBe("house");
   });

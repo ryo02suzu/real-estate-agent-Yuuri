@@ -183,15 +183,17 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
             近くの地価（{top ? `${kindText(top.kind)}・${top.usage}` : "地価公示"}）
           </span>
           {top ? (
-            <span className="mt-[6px] block truncate leading-none" style={{ fontSize: 17, color: G.text, ...NUM }}>
-              <b className="font-semibold">{priceNum(top.price)}</b>
-              <span className="ml-[2px]" style={{ fontSize: 12, color: G.sub }}>
-                円/㎡
+            // 距離を先に。坪の目安が入りきらない幅では、坪の目安を途中で切らずに丸ごと次の行へ送って隠す（行の高さで切る。
+            // 「（坪 約13.…」のように数の途中で切れないように。坪の目安は相場のタブと地点のシートにある。確かめ直し 7）
+            <span className="mt-[6px] flex flex-wrap items-baseline overflow-hidden whitespace-nowrap leading-none" style={{ fontSize: 17, color: G.text, height: 17, ...NUM }}>
+              <span className="truncate">
+                <b className="font-semibold">{priceNum(top.price)}</b>
+                <span className="ml-[2px]" style={{ fontSize: 12, color: G.sub }}>
+                  円/㎡
+                </span>
+                <span style={{ fontSize: 12, color: G.faint }}>・{metersText(top.distance)}先</span>
               </span>
-              {/* 距離を先に（幅の狭いスマホで切れるのは坪の目安のほう） */}
-              <span style={{ fontSize: 12, color: G.faint }}>
-                ・{metersText(top.distance)}先（{tsuboText(top.price)}）
-              </span>
+              <span style={{ fontSize: 12, color: G.faint }}>（{tsuboText(top.price)}）</span>
             </span>
           ) : (
             <span className="mt-[6px] block leading-none" style={{ fontSize: 14, color: G.faint }}>

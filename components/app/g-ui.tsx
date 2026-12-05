@@ -248,7 +248,23 @@ export function GBadge({ tone, children, size = 12 }: { tone: Tone; children: Re
 }
 
 /** 3つ並べる小さな数字の札 */
-export function GStat({ label, value, value2, unit, note, small = false }: { label: string; value: string; /** 2 行目の数（幅「314万〜」「3,530万円/㎡」。単位は 2 行目に付く） */ value2?: string; unit?: string; note?: string; small?: boolean }) {
+export function GStat({
+  label,
+  value,
+  value2,
+  unit,
+  note,
+  small = false,
+  unitBelow = false,
+}: {
+  label: string;
+  value: string;
+  /** 2 行目の数（幅「314万〜」「3,530万円/㎡」。単位は 2 行目に付く） */ value2?: string;
+  unit?: string;
+  note?: string;
+  small?: boolean;
+  /** 単位を 2 行目に（「約3,220万」のように長い数で、幅 375px の 3 つ並びに単位まで入らないとき。確かめ直し 7） */ unitBelow?: boolean;
+}) {
   const unitEl = unit && (
     <span className="ml-[2px] font-medium" style={{ fontSize: 10.5, color: G.sub }}>
       {unit}
@@ -261,9 +277,9 @@ export function GStat({ label, value, value2, unit, note, small = false }: { lab
       </p>
       <p className="mt-[7px] flex items-baseline truncate font-semibold leading-none" style={{ fontSize: small ? 15 : 17.5, color: G.text, height: 18, ...NUM }}>
         {value}
-        {!value2 && unitEl}
+        {!value2 && !unitBelow && unitEl}
       </p>
-      {value2 && (
+      {(value2 || (unitBelow && unitEl)) && (
         <p className="mt-[3px] flex items-baseline truncate font-semibold leading-none" style={{ fontSize: small ? 15 : 17.5, color: G.text, height: 18, ...NUM }}>
           {value2}
           {unitEl}

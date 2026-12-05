@@ -11,7 +11,7 @@ import { parcelAreaM2 } from "@/lib/app/area";
 import { refLandPoint, usageForZone } from "@/lib/app/ratio-hint";
 import { asOfText, changeText, distanceText, kindText, priceNum, tsuboText, type LandPriceHit } from "@/lib/roadmap/land-price";
 import { G, GBadge, GNote, GPill, GStat, NUM, TILE, TILE_GOLD } from "./g-ui";
-import { DealsSection } from "./r-deals";
+import { DealsSection, priceStat } from "./r-deals";
 import type { TabProps } from "./types";
 import { RetryButton } from "../retry-button";
 import { Wait } from "../wait";
@@ -85,8 +85,8 @@ export function PriceTab(props: TabProps) {
 
           {/* 周辺の平均・幅・土地の概算 */}
           <div className="grid grid-cols-3 gap-[8px]">
-            {/* 「1,771万」のような長い数は小さい字（幅 375px の 3 つ並びで単位が切れないように） */}
-            <GStat label="周辺の平均" value={avg ? priceNum(avg) : "―"} unit={avg ? "円/㎡" : undefined} note={`半径2km・${top.usage}${sameAll.length}地点`} small={!!avg && priceNum(avg).length > 5} />
+            {/* 平均は計算で出した値なので「約」と上から3けた（確かめ直し 7 の MEDIUM-1）。長い数は小さい字・単位を 2 行目に（幅 375px の 3 つ並びで切れないように） */}
+            <GStat label="周辺の平均" {...priceStat(avg, true)} note={`半径2km・${top.usage}${sameAll.length}地点`} />
             {/* 幅は 2 行（前は「314〜3530万」で単位が無く、幅 375px では切れていた。COPY-21） */}
             <GStat
               label="周辺の幅"
