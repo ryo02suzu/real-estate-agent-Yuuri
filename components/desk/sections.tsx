@@ -28,7 +28,7 @@ import { COVERAGE, CoveragePill } from "../coverage";
 import { HazardCard, HazardLine } from "../hazard-card";
 import { LandPriceCard, LandPriceLine } from "../land-price-card";
 import { NearbyRoadsBlock } from "../nearby-roads";
-import { lotNeighbors, ParcelButton, ParcelCard, ParcelDetail, type ParcelPick } from "../parcel-card";
+import { lotNeighbors, ParcelButton, ParcelCard, ParcelDetail, pointOffLot, type ParcelPick } from "../parcel-card";
 import { PoiCard } from "../poi-card";
 import { MapButton } from "../result-view";
 import { RetryButton } from "../retry-button";
@@ -43,6 +43,7 @@ import type { TopicStatus } from "../app/status";
 import type { FrontRoad } from "../app/types";
 import type { Ok, PropertyData } from "../app/use-property";
 import { walkMinText } from "@/lib/roadmap/walk";
+import { isLotChiban, pointName } from "@/lib/roadmap/parcel";
 
 export type SectionKey = "basic" | "road" | "law" | "hazard" | "around" | "price" | "parcel";
 
@@ -129,6 +130,9 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
       const p = data.parcels;
       if (p.status === "loading") return WAIT;
       if (p.status !== "ok") return p.status === "error" ? "読み込めず" : "筆のデータなし";
+      // 地点の筆が道路・水路・隣地のとても多い筆（物件の土地ではなさそう）なら、隣地は数えない（見出し・比較・スマホのレポート・
+      // 書類と同じ。前はここだけ「隣地 166筆」のように数えていた）。字はスマホのレポート・書類と同じ
+      if (pointOffLot(p) !== undefined) return isLotChiban(p.parcel.chibanRaw) ? `${pointName(result.picked)}の筆（参考）` : "地番なし（道路・水路など）";
       // 道路などの可能性がある筆を除いた隣地（見出しの「隣地 N筆」・書類と同じ数）
       return `隣地 ${lotNeighbors(p).length}筆`;
     }

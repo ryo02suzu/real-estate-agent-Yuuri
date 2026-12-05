@@ -1239,18 +1239,87 @@ export default function LiveMap({
     ),
   ];
 
+  // PC：出典の枠と、左下の凡例・右の注意書きが重ならないようにする（確かめ直し D5。出典の枠は消さず・縮めず、いちばん上に出す。
+  // app/desk.css）。凡例の列が出典の枠に重なるときだけ、列を枠の上（8px あける）まで上げ、上の「地図・3D・大きく見る」の下から
+  // はみ出すぶんは、列の中で縦に送れるようにする（下の凡例が見えるところから）。右の注意書き（「建物：この辺りは…」など）が右下の
+  // 拡大・縮小・縮尺・出典に重なるときだけ、左の列のいちばん下に移す。重ならない画面（ふだんの画面）は前のまま
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const notesRef = useRef<HTMLDivElement>(null);
+  const legendsRef = useRef<HTMLDivElement>(null);
+  const legendsInner = useRef<HTMLDivElement>(null);
+  // 縦に送れるときに、いちばん下を見ているか（凡例・注意書きが増えたり変わったりしても、いちばん下を見せ続ける。上へ送ったらそのまま）
+  const legendsAtEnd = useRef(true);
+  const [fit, setFit] = useState({ lift: 0, max: 0, notesLeft: false });
+  const fitRef = useRef(fit);
+  const fitOn = skin === "desk" && !compact && !legendTarget;
+  const padTop = pad.top;
+  // 左の列の位置（「大きく見る」で変わる）が変わったときも測り直す（大きさの変わらない動きは ResizeObserver では分からない）
+  const padLeft = pad.left;
+  useEffect(() => {
+    const root = rootRef.current;
+    const br = root?.querySelector<HTMLElement>(".maplibregl-ctrl-bottom-right");
+    const attrib = br?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    if (!fitOn || !loaded || !root || !br || !attrib) return;
+    const lg = legendsRef.current;
+    const measure = () => {
+      const inner = legendsInner.current;
+      const tools = toolsRef.current;
+      const notes = notesRef.current;
+      if (!lg || !inner || !tools) return;
+      const R = root.getBoundingClientRect();
+      const A = attrib.getBoundingClientRect();
+      const L = lg.getBoundingClientRect();
+      // 右の注意書き：道具のボタンの下に出すと、右下の拡大・縮小などの上（8px あける）を越えるか。注意書きの高さはどちらの列でも同じ。
+      // 行ったり来たりしないよう、右へ戻すのは 16px の余裕ができてから
+      const notesH = notes && notes.childElementCount > 0 ? notes.getBoundingClientRect().height : 0;
+      const last = Math.max(0, ...Array.from(tools.children, (c) => (c === notes ? 0 : c.getBoundingClientRect().bottom)));
+      const notesLeft = notesH > 0 && last + 8 + notesH > br.getBoundingClientRect().top - 8 - (fitRef.current.notesLeft ? 16 : 0);
+      // 凡例の列（ふだんは下から 44px）が出典の枠に重なるときだけ上げる
+      const lift = L.width > 0 && A.left < L.right && A.right > L.left && R.bottom - A.top > 44 ? Math.ceil(R.bottom - A.top + 8) : 0;
+      const avail = Math.floor(R.bottom - (lift || 44) - (R.top + padTop + 32));
+      const max = (lift > 0 || notesLeft) && inner.getBoundingClientRect().height > avail ? Math.max(avail, 0) : 0;
+      const f = fitRef.current;
+      if (f.lift !== lift || f.max !== max || f.notesLeft !== notesLeft) setFit((fitRef.current = { lift, max, notesLeft }));
+      else if (max && legendsAtEnd.current) lg.scrollTop = lg.scrollHeight;
+    };
+    const onScroll = () => {
+      if (lg) legendsAtEnd.current = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 4;
+    };
+    const ro = new ResizeObserver(measure);
+    for (const el of [root, br, attrib, lg, legendsInner.current, toolsRef.current, notesRef.current]) if (el) ro.observe(el);
+    lg?.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      ro.disconnect();
+      lg?.removeEventListener("scroll", onScroll);
+    };
+    // 注意書きの箱は、移すと作り直しになるので見直す（fit.notesLeft）
+  }, [fitOn, loaded, padTop, padLeft, fit.notesLeft]);
+  const fitted = fitOn ? fit : { lift: 0, max: 0, notesLeft: false };
+  // 縦に送れるようになったとき・注意書きを移したときは、いちばん下（前に見えていた所）から見せる
+  const clamped = fitted.max > 0;
+  useEffect(() => {
+    legendsAtEnd.current = true;
+    if (clamped && legendsRef.current) legendsRef.current.scrollTop = legendsRef.current.scrollHeight;
+  }, [clamped, fitted.notesLeft]);
+  const notesBox = (side: "left" | "right") => (
+    <div ref={notesRef} role="status" className={`pointer-events-none flex flex-col ${side === "left" ? "items-start" : "items-end"} gap-2`}>
+      {overlayNotes}
+    </div>
+  );
+
   const desk = skin === "desk";
   const toolBase = desk ? "desk-tool is-on" : "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] shadow-soft";
   const tool = desk ? "desk-tool" : `${toolBase} bg-white/95 text-ink hover:bg-mint`;
   return (
-    <div className="absolute inset-0">
+    <div ref={rootRef} className="absolute inset-0">
       {/* MapLibre の CSS が地図の箱を position: relative にするので、絶対配置ではなく大きさで広げる */}
       <div ref={container} className="h-full w-full" />
       {mode === "crosshair" && (
         // 地図の中央が選ぶ地点（ピンの先が中央）
         <PinIcon className="pointer-events-none absolute left-1/2 top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-full text-brand drop-shadow-md" />
       )}
-      <div className={`absolute flex flex-col items-end gap-2 ${toolsClassName}`}>
+      <div ref={toolsRef} className={`absolute flex flex-col items-end gap-2 ${toolsClassName}`}>
         <div className={desk ? "desk-seg" : "flex rounded-full bg-white/95 p-0.5 shadow-soft"} role="group" aria-label="背景の地図">
           {(Object.keys(BASEMAPS) as Basemap[]).map((k) => (
             <button
@@ -1361,17 +1430,26 @@ export default function LiveMap({
             現在地
           </button>
         )}
-        {/* 何も出ていないときの理由（ボタンの並びが動かないよう、いちばん下に出す） */}
-        {!compact && (
-          <div role="status" className="pointer-events-none flex flex-col items-end gap-2">
-            {overlayNotes}
-          </div>
-        )}
+        {/* 何も出ていないときの理由（ボタンの並びが動かないよう、いちばん下に出す。右下に重なるときは左の列へ。上の D5） */}
+        {!compact && !fitted.notesLeft && notesBox("right")}
       </div>
       {!compact && !legendTarget && (
-        // PC の凡例は地図の左下（パネルの右隣）。右上の道具や右下の拡大・縮小、下の出典の帯と重ならない
-        <div className="absolute bottom-11 flex flex-col items-start gap-2" style={{ left: pad.left + 12 }}>
-          {legends}
+        // PC の凡例は地図の左下（パネルの右隣）。右上の道具や右下の拡大・縮小、下の出典の帯と重ならない（出典の枠が伸びたときは上の D5）
+        <div
+          ref={legendsRef}
+          className="absolute bottom-11"
+          style={{
+            left: pad.left + 12,
+            ...(fitted.lift ? { bottom: fitted.lift } : {}),
+            // 縦に送るときは、凡例の影が左右で切れないよう内側に余白を足し、同じだけ外へ出す（凡例の位置は変えない）
+            ...(clamped ? { maxHeight: fitted.max, overflowY: "auto" as const, overscrollBehavior: "contain" as const, scrollbarWidth: "thin" as const, paddingInline: 12, marginInline: -12 } : {}),
+          }}
+          {...(clamped ? { tabIndex: 0, role: "group", "aria-label": "地図の凡例（縦に送れます）" } : {})}
+        >
+          <div ref={legendsInner} className="flex flex-col items-start gap-2">
+            {legends}
+            {fitted.notesLeft && notesBox("left")}
+          </div>
         </div>
       )}
       {compact && (

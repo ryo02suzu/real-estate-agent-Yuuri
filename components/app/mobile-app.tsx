@@ -851,9 +851,15 @@ export function MobileApp(props: MobileAppProps) {
   const showHome = page === "home" && !shown;
   // 出した物件のデータを読み終えた（その物件の resultKey。PropertyView が知らせる。読み込み中の項目が無くなったとき）
   const [settledFor, setSettledFor] = useState("");
-  // 手が空いた：調べていない・ホームにいる（まだ調べていない・戻った）か、出した物件のデータを読み終えた。急がない先読み
-  // （地球の演出・ほかのページの写真）は、この間だけ読む（調べ始めたら止める。lib/app/idle.ts）
-  const quiet = !loading && (showHome || (!!resultKey && settledFor === resultKey));
+  // 出している結果が落ち着いた：物件の画面ならデータを読み終えた。物件の画面にならない結果（住所が見つからない・対応していない
+  // 市区町村など）は、読むものが無いので出したときから（前はこの画面の間ずっと「調べている」のままで、先読みが止まったままだった）
+  const shownSettled = !!shown && (shown.result.status !== "ok" || (!!resultKey && settledFor === resultKey));
+  // 手が空いた：調べていない、かつ、出している結果が無いか落ち着いた（どのページにいても）。lib/app/idle.ts の searchBusy を下ろす
+  // （調べている途中に「戻る」・下のメニューで止めたときも、ここで下ろす）
+  const idle = !loading && (!shown || shownSettled);
+  // 急がない先読み（地球の演出・ほかのページの写真）を読む間：調べていない、かつ、ホームにいる（まだ調べていない・戻った）か、
+  // 出している結果が落ち着いた（調べ始めたら止める。lib/app/idle.ts）
+  const quiet = !loading && (showHome || shownSettled);
   // 下のメニューのページ（履歴・お気に入り・書類・出力・その他）は、大きな見出しのページにする
   const tabPage = page !== "home";
   // ホームの「続きから」：直近7日に見ていた物件（最近の検索のその行に印を付ける）
@@ -968,11 +974,11 @@ export function MobileApp(props: MobileAppProps) {
       scroller.current?.scrollTo(0, 0);
     });
   }, [opening, loading, error]);
-  // 手が空いた（ホームに戻った・調べられなかった・出した物件のデータを読み終えた）：急がない先読みを、また読めるように
+  // 手が空いた（ホームに戻った・調べられなかった・止めた・出した結果が落ち着いた）：急がない先読みを、また読めるように
   // （lib/app/idle.ts の searchBusy。下の先読みより先に）
   useEffect(() => {
-    if (quiet) setSearchBusy(false);
-  }, [quiet]);
+    if (idle) setSearchBusy(false);
+  }, [idle]);
   // ホームを開いている間に、地球の演出の部品と、はじめに見える地球の絵を先に読んでおく（押してからの待ちを減らす）
   // （検索欄を押したら、待たずに読み始める）。ページを読み終えて手が空いてから（前は 2.5 秒後で、遅い端末ではまだ画面の
   // 部品を読んでいる間に読み始め、検索欄が使えるようになるのを遅らせていた。lib/app/idle.ts。PERF-05）。

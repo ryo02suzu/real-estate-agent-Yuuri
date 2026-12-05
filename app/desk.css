@@ -1035,6 +1035,23 @@
 .desk .desk-stage .maplibregl-ctrl-bottom-right {
   right: var(--desk-right, 16px);
   bottom: 12px;
+  /* 中の拡大・縮小・縮尺と出典の枠を、右上の地図の道具と同じ重なりの順で並べる（下の 3 つ）。この箱の z-index はやめ、中の 1 つずつに付ける */
+  z-index: auto;
+}
+/* 出典の枠が伸びると（ホームから物件へ飛ぶ間の 1024〜1100px の夕・夜など）、拡大・縮小と縮尺が上へ押され、右上の地図の道具の
+   「物件の場所へ」「ハザード」に重なって、押しても縮尺に当たって何も起きなかった。重なったときは道具のボタンを上に出す
+   （拡大・縮小・縮尺 2 → 道具 3 → 出典の枠 4。出典の字は、いつもいちばん上で全部見える）。重ならない画面は前と同じ（確かめ直し D4） */
+.desk .desk-stage .maplibregl-ctrl-bottom-right > .maplibregl-ctrl {
+  position: relative;
+  z-index: 2;
+}
+.desk .desk-map-tools > button,
+.desk .desk-map-tools > [role="group"] {
+  position: relative;
+  z-index: 3;
+}
+.desk .desk-stage .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib {
+  z-index: 4;
 }
 /* 地図の出典は、左の列やカルテの下にもぐらないよう、見えている所の幅に収める（消したり隠したりはしない） */
 .desk .desk-stage .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
