@@ -28,7 +28,7 @@ import { COVERAGE, CoveragePill } from "../coverage";
 import { HazardCard, HazardLine } from "../hazard-card";
 import { LandPriceCard, LandPriceLine } from "../land-price-card";
 import { NearbyRoadsBlock } from "../nearby-roads";
-import { ParcelButton, ParcelCard, ParcelDetail, registryNeighbors, type ParcelPick } from "../parcel-card";
+import { lotNeighbors, ParcelButton, ParcelCard, ParcelDetail, type ParcelPick } from "../parcel-card";
 import { PoiCard } from "../poi-card";
 import { MapButton } from "../result-view";
 import { RetryButton } from "../retry-button";
@@ -129,7 +129,8 @@ export function sectionSummary(k: SectionKey, c: Pick<SectionCtx, "result" | "da
       const p = data.parcels;
       if (p.status === "loading") return WAIT;
       if (p.status !== "ok") return p.status === "error" ? "読み込めず" : "筆のデータなし";
-      return `隣地 ${registryNeighbors(p).length}筆`;
+      // 道路などの可能性がある筆を除いた隣地（見出しの「隣地 N筆」・書類と同じ数）
+      return `隣地 ${lotNeighbors(p).length}筆`;
     }
   }
 }

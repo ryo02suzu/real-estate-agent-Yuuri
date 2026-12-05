@@ -107,6 +107,15 @@ export function registryNeighbors(info: Extract<ParcelInfo, { status: "ok" }>): 
 }
 
 /**
+ * 隣地（境界の確認・承諾の相手）：境界が接している地番のある筆から、道路などの可能性がある筆（roadLike）を除いたもの。
+ * 書類の「隣地（境界の確認・承諾の相手・N筆）」・スマホのレポートの札と同じ数で、PC の見出し・項目の要約・比較の行に使う
+ * （前の PC は道路などの筆も数え、同じ物件の書類の数と合わなかった。確かめ直し 2026-12-05・2回目）
+ */
+export function lotNeighbors(info: Extract<ParcelInfo, { status: "ok" }>): Neighbor[] {
+  return registryNeighbors(info).filter((n) => !info.roadLike?.has(pickKey(n)));
+}
+
+/**
  * 地点から決めた筆（住所の地点の筆・地図で選んだ地点の筆）が、物件の土地ではなさそうか：道路・水路（地番なし）か、
  * 隣地がとても多い筆（地番の付いた公道など）。決まりは lib/roadmap/parcel.ts の roadLikeLot（要注意点・書類と同じ）
  */

@@ -31,7 +31,7 @@ import { PARCEL_DATA } from "@/lib/roadmap/parcel-data";
 import { altsNote, awayLabel, awayNote, elsewhereNote } from "@/lib/roadmap/parcel-sub";
 import { roadShort } from "@/lib/roadmap/road-read";
 import { youtoShort } from "@/lib/roadmap/zoning";
-import { pointOffLot, pickKey, registryNeighbors, type ParcelPick } from "../parcel-card";
+import { lotNeighbors, pointOffLot, pickKey, registryNeighbors, type ParcelPick } from "../parcel-card";
 import { PrintSheet } from "../print-sheet";
 import { copyHasLot, copyText as addressCopyText, loaded } from "../result-view";
 import { useChecklist } from "../triage-sheet";
@@ -209,7 +209,8 @@ export function DeskProperty(props: Props) {
   const lotArea = lotParcel && lotIsProperty ? parcelAreaM2(lotParcel) : undefined;
   const rough = !!(lotParcel?.estimated || lotParcel?.sanko);
   const corners = lotParcel && lotIsProperty ? lotCorners(lotParcel) : undefined;
-  const neighbors = data.parcels.status === "ok" && pointOffLot(data.parcels) === undefined ? registryNeighbors(data.parcels).length : undefined;
+  // 隣地の数は道路などの可能性がある筆を除く（書類の「隣地（境界の確認・承諾の相手）」・スマホと同じ。筆の項目の「境界が接している筆」は全部）
+  const neighbors = data.parcels.status === "ok" && pointOffLot(data.parcels) === undefined ? lotNeighbors(data.parcels).length : undefined;
   const where = displayAddress(result.matchedAddress);
   const town = result.town || where;
   const areaText = lotArea ? (rough ? `約${Math.round(lotArea / 10) * 10}` : `約${lotArea.toFixed(0)}`) : undefined;
