@@ -6,8 +6,10 @@ import KOZU_UNPUBLISHED from "../../scripts/kozu-tiles/accuracy-unpublished.json
 import { lookup, registryStyle } from "./index";
 import { lotFollow } from "./lot-follow";
 import { KOZU_SETS, kozuMisplaced, kozuSetOf, shareText, type KozuAccuracy, type KozuSet } from "./kozu-data";
-import { loadParcelIndex } from "./parcel-index";
+import { loadParcelIndex, type ParcelIndex } from "./parcel-index";
 import { mergeParcelSources, withoutCities } from "./parcel-tiles";
+import { NetError, SOURCE } from "../net";
+import { lotUnread } from "../app/lot-reread";
 import { coversCity, sankoCovers } from "./sanko-data";
 import { addressSub } from "./parcel-sub";
 import {
@@ -49,6 +51,7 @@ import {
   townKey,
   townMatches,
   indexHasTownless,
+  unreadOf,
   type ParcelFeature,
   type ParcelSource,
   type Polygon,
@@ -655,6 +658,53 @@ describe("地点の筆", () => {
     expect(chibanLabel("無地番-1")).toBe("無地番の土地");
   });
 
+  it("参考図・推定の筆のデータを読めなかったら、筆が無いとは言わず読めなかった失敗にする（E1。読めないデータは同じ探しの中で読み直さない）", async () => {
+    const [w, s, e, n] = tileBounds(SX, SY);
+    const at = (fx: number, fy: number) => ({ lat: s + (n - s) * fy, lng: w + (e - w) * fx });
+    const pub = fakeSource({ [`${SX},${SY}`]: [{ kuiki: "市川市_国府台_１丁目__", chiban: "1-1", polygon: box(SX, SY, 0.1, 0.1, 0.3, 0.3) }] });
+    const down = new Error("参考図を読めない");
+    let sankoReads = 0;
+    const sanko: ParcelSource = {
+      tile: async () => {
+        sankoReads++;
+        throw down;
+      },
+    };
+    const src = mergeParcelSources(pub, sanko);
+    // 読めた分は出し、読めなかったデータの番号とわけの印を付ける
+    const t = await src.tile(SX, SY);
+    expect(t).toHaveLength(1);
+    expect(unreadOf(t)).toEqual({ rest: [0], error: down });
+    // どのデータにもタイルが無くても、読めなかったデータがあれば null（地図データの無い地域）にしない
+    const empty = await src.tile(SX + 5, SY + 5);
+    expect(empty).toEqual([]);
+    expect(unreadOf(empty)?.rest).toEqual([0]);
+    // skip のデータは読みに行かず、読めなかったものにする
+    sankoReads = 0;
+    expect(unreadOf(await src.tile(SX, SY, new Set([0])))?.rest).toEqual([0]);
+    expect(sankoReads).toBe(0);
+    // 読めたタイルには印が無い
+    const ok = mergeParcelSources(pub, { tile: async () => null });
+    expect(unreadOf(await ok.tile(SX, SY))).toBeUndefined();
+    // 地点の筆：筆があればそのまま出し、無ければ「無い」（null）ではなく失敗
+    expect((await parcelAt(at(0.2, 0.2).lat, at(0.2, 0.2).lng, src))?.chibanRaw).toBe("1-1");
+    await expect(parcelAt(at(0.7, 0.7).lat, at(0.7, 0.7).lng, src)).rejects.toBe(down);
+    expect(await parcelAt(at(0.7, 0.7).lat, at(0.7, 0.7).lng, ok)).toBeNull();
+    // 地番で探す：読めた分で見つかれば、見つかった筆
+    expect(await searchParcel({ city: "市川市", town: "国府台1丁目", chiban: "1-1" }, START, src)).toMatchObject({ status: "found" });
+    // 見つからなければ「見つからない」ではなく失敗。読めないデータは最初に読んだタイルの分だけ読み、あとは読みに行かない
+    sankoReads = 0;
+    pub.reads.length = 0;
+    await expect(searchParcel({ city: "市川市", town: "国府台1丁目", chiban: "2-1" }, START, src)).rejects.toBe(down);
+    expect(sankoReads).toBeLessThanOrEqual(4);
+    expect(pub.reads.length).toBeGreaterThan(4);
+    // 町の筆がどこにも無いとき（前は 1 分ほどたってから「この地域は地番の地図データがありません」）も失敗
+    await expect(searchParcel({ city: "松戸市", town: "根本", chiban: "5" }, START, src)).rejects.toBe(down);
+    // 読めていれば、今までどおり「見つからない」「地図データが無い」
+    expect((await searchParcel({ city: "市川市", town: "国府台1丁目", chiban: "2-1" }, START, ok)).status).toBe("not_found");
+    expect((await searchParcel({ city: "松戸市", town: "根本", chiban: "5" }, START, ok)).status).toBe("no_map");
+  });
+
   it("地点から決めた筆が、道路など物件の外の土地らしいか（住所の地点の筆・地図で選んだ地点の筆。2026-11-28）", () => {
     const lot = (kind: "chiban" | "picked" | "address", chibanRaw: string, neighbors: number, accepted?: boolean) => roadLikeLot({ kind, chibanRaw, neighbors, accepted });
     // 道路・水路（地番なし）
@@ -855,6 +905,21 @@ describe("lookup で地番を探す", () => {
     // 索引に大字の無い地番区域が無ければ、今までどおり（地図データが無い）
     const none = await lookup("高知県安芸郡奈半利町字広岡乙3884番", { parcels: src, loadIndex: async () => ({ v: 1, z: 16, k: { "安芸郡奈半利町_甲___": [[SX, SY, 1, 99]] } }) });
     expect(none.status === "ok" && [none.parcel, none.parcelMiss?.reason]).toEqual([undefined, "no_map"]);
+  });
+
+  it("地番の地図データの一部（参考図・推定の筆）を読めずに筆が見つからなければ、「地図データが無い」ではなく読めなかった（E1）", async () => {
+    stubTitles(["高知県安芸郡奈半利町"], { muniCd: "39302", lv01Nm: "乙" });
+    const N = "安芸郡奈半利町____";
+    const down = new NetError("noanswer", SOURCE.store);
+    const kozu: ParcelSource = { tile: async () => Promise.reject(down) };
+    const index = async (): Promise<ParcelIndex> => ({ v: 1, z: 16, h: 1, k: { [N]: [[SX, SY, 3800, 3900, "乙"]] } });
+    const r = await lookup("高知県安芸郡奈半利町字広岡乙3884番", { parcels: mergeParcelSources(fakeSource({}), kozu), loadIndex: index });
+    expect(r.status === "ok" && r.parcelMiss).toEqual({ chiban: "乙3884", reason: "error", similar: [], error: down });
+    expect(lotUnread(r)).toBe(true);
+    // 読めた分のデータで見つかれば、その筆
+    const found = await lookup("高知県安芸郡奈半利町字広岡乙3884番", { parcels: mergeParcelSources(fakeSource({ [`${SX},${SY}`]: [{ kuiki: N, chiban: "乙3884" }] }), kozu), loadIndex: index });
+    expect(found.status === "ok" && found.parcel?.chiban).toBe("乙3884");
+    expect(lotUnread(found)).toBe(false);
   });
 
   it("入力に書いた町を書き間違いとして別の町に直しても（田野町 → 田野町あけぼの）、入力の町の地番区域にその地番があれば、その筆を出す", async () => {

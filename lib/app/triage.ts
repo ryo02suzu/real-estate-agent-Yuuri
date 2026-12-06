@@ -35,6 +35,7 @@ import { chikuNoData, PLAN_ROAD_RULE, planRoadNoData, youtoBorder, type Zoning, 
 import type { Zousei } from "../roadmap/zousei";
 import { roadNarrowerThan4 } from "./legal";
 import { LAW_PARTS, unreadLines } from "./load-words";
+import { lotUnread } from "./lot-reread";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -389,13 +390,16 @@ function placeIssues(input: TriageInput): Issue[] {
   const { result, parcels } = input;
   const out: Issue[] = [];
   const m = result.municipality;
-  if (result.parcelMiss) {
+  // 地番で探したが地番の地図データを読めずに町の中心を出している：筆が無いのではなく読めなかった。「見つからない」「番地が見つからず」とは
+  // 言わず、下の「地番の地図データを読めなかった」に町の中心のことも書く（lib/app/lot-reread.ts。確かめ直し E1）
+  const unreadLot = lotUnread(result);
+  if (result.parcelMiss && !unreadLot) {
     const r = result.parcelMiss;
     out.push({
       id: "parcel-miss",
       level: "check",
       topic: "place",
-      title: r.away ? `地番 ${r.chiban} が離れた町で見つかった（場所は出していない）` : `地番 ${r.chiban} が見つからない`,
+      title: r.away ? `地番 ${r.chiban} が離れた町で見つかった（場所は出していない）` : r.reason === "error" ? `地番 ${r.chiban} を探せなかった（地図データを読めなかった）` : `地番 ${r.chiban} が見つからない`,
       detail: r.away ? awayNote(r.chiban, r.away) : r.reason === "not_found" ? `${PARCEL_DATA.edition}の地図に見つかりません。${elsewhereNote(r.elsewhere) || "分筆・合筆で地番が変わったか、小字が違う可能性があります。"}${r.similar.length ? `近い地番：${r.similar.slice(0, 4).join("・")}。` : ""}` : r.reason === "no_map" ? "この地域は登記所の地図データがありません。" : "地図データを読み込めませんでした。",
       confirm: "法務局の公図・登記で地番と位置を",
     });
@@ -409,7 +413,7 @@ function placeIssues(input: TriageInput): Issue[] {
       detail: `入れた町名は国土地理院の住所にありませんでした。${tm.kind === "city" ? "市区町村の中心" : "名前の近い別の町"}のデータ（用途地域・ハザードなど）を出しているので、物件の場所のものではありません。町名を確かめて入れ直すか、地図で物件の場所を選んでください。`,
       confirm: "町名を確かめて入れ直す・「場所を直す」",
     });
-  } else if (result.approximate) out.push({ id: "approximate", level: "check", topic: "place", title: "番地が見つからず、町の中心を表示", detail: "この地点のデータ（用途地域・ハザードなど）は物件の場所のものではないことがあります。地図で物件の場所を選び直してください。", confirm: "「場所を直す」で物件の位置を" });
+  } else if (result.approximate && !unreadLot) out.push({ id: "approximate", level: "check", topic: "place", title: "番地が見つからず、町の中心を表示", detail: "この地点のデータ（用途地域・ハザードなど）は物件の場所のものではないことがあります。地図で物件の場所を選び直してください。", confirm: "「場所を直す」で物件の位置を" });
   if (parcels.status === "ok") {
     const p = parcels.parcel;
     // 地点から決めた筆（住所の地点の筆・地図で選んだ地点の筆）が、道路など物件の外の土地らしいとき（地図で選ぶときも、数mずれると前の道路の筆に乗る）
@@ -438,7 +442,16 @@ function placeIssues(input: TriageInput): Issue[] {
   } else if (parcels.status === "none" && !parcels.approximate && !result.parcelMiss) {
     const chibanzu = chibanzuFor(m, result.lat, result.lng);
     out.push({ id: "no-parcel", level: "check", topic: "place", title: "この地点の筆が地図データに無い", detail: `登記所の地図データにこの地点の筆がありません（データの無い地域か、道路・河川など）。${chibanzu ? `${chibanzu.name}で地番を確かめられます。` : ""}`, confirm: "法務局の公図で" });
-  } else if (parcels.status === "error") out.push({ id: "parcel-error", level: "check", topic: "place", title: "地番の地図データを読めなかった", detail: "地番の地図データを読み込めませんでした（筆が無いという意味ではありません）。読み直すか、法務局の公図で確かめてください。" });
+  } else if (parcels.status === "error")
+    out.push({
+      id: "parcel-error",
+      level: "check",
+      topic: "place",
+      title: "地番の地図データを読めなかった",
+      detail: unreadLot
+        ? "地番の地図データを読み込めなかったので、地番の土地（筆）を探せず、町の中心を表示しています（筆が無いという意味ではありません）。この地点のデータ（用途地域・ハザードなど）は物件の場所のものではないことがあります。読み直すか、法務局の公図で確かめてください。"
+        : "地番の地図データを読み込めませんでした（筆が無いという意味ではありません）。読み直すか、法務局の公図で確かめてください。",
+    });
   return out;
 }
 

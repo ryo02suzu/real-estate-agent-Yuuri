@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SANKO_ATTRIBUTION, SANKO_ATTRIBUTION_UNKNOWN, SANKO_CITIES, sankoAttributionFor } from "./sanko-data";
+import { SANKO_ATTRIBUTION_UNKNOWN, SANKO_CITIES, sankoAttributionFor } from "./sanko-data";
 
 describe("地図の出典：描いている市町村の地番参考図だけ（PC-08）", () => {
   const kawagoe = SANKO_CITIES["11201"];
@@ -25,7 +25,8 @@ describe("地図の出典：描いている市町村の地番参考図だけ（P
     expect(sankoAttributionFor(["11201", ""])).toBe(`地番参考図：${kawagoe.credit}（市町村のオープンデータ）を加工して作成 | ${SANKO_ATTRIBUTION_UNKNOWN}`);
   });
 
-  it("初めの文（描いた市町村が分かるまで）は、全部の市町村を含む", () => {
-    for (const c of Object.values(SANKO_CITIES)) expect(SANKO_ATTRIBUTION).toContain(c.credit);
+  it("どの市町村の筆も、読んだらその市町村の名前の付いた出典になる（地図の初めの文は、全部の市町村を並べず名前の分からない一言。E2）", () => {
+    for (const [code, c] of Object.entries(SANKO_CITIES)) expect(sankoAttributionFor([code])).toBe(`地番参考図：${c.credit}（市町村のオープンデータ）を加工して作成`);
+    expect(SANKO_ATTRIBUTION_UNKNOWN).toContain("地番参考図");
   });
 });

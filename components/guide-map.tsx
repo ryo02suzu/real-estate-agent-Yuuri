@@ -18,6 +18,7 @@ import { TILE, tilesAround, toWorldPixel } from "@/lib/tiles";
 import { senderShort, type Sender } from "@/lib/sender";
 import { PrintIcon } from "./icons";
 import { Sheet } from "./sheet";
+import { lotUnread } from "@/lib/app/lot-reread";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -139,7 +140,7 @@ function GuideMapPage({ result, sender }: { result: Ok; sender?: Sender }) {
       <footer className="mt-2 space-y-0.5 text-[9px] leading-[1.55] text-[#5d5143]">
         <p>
           ※ 赤い丸が物件の位置です（{found ? "地番で探した筆の中の点" : result.picked ? "地図で選んだ地点" : "住所から求めた位置"}）。
-          {result.approximate ? "番地まで見つからず、町の中心の位置です。" : "位置はずれることがあります。"}現地でお確かめください。
+          {result.approximate ? (lotUnread(result) ? "地番の地図データを読めず、町の中心の位置です。" : "番地まで見つからず、町の中心の位置です。") : "位置はずれることがあります。"}現地でお確かめください。
         </p>
         <p>
           ※ この案内図は、国土地理院の地理院タイル（標準地図）に物件の位置{p ? "と筆の形" : ""}

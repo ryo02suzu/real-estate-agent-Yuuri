@@ -258,6 +258,24 @@ describe("要注意点（問題になりそうな所）", () => {
     expect(town.issues.map((i) => i.id)).not.toContain("no-parcel");
   });
 
+  it("地番で探したが地番の地図データを読めずに町の中心を出しているときは、「見つからない」「番地が見つからず」と言わず、読めなかったと言う（E1）", () => {
+    const miss = { chiban: "34-1", reason: "error" as const, similar: [] };
+    const t = triageOf(loaded({ result: { ...base, approximate: true, parcelMiss: miss }, parcels: { status: "error" } }));
+    const ids = t.issues.map((i) => i.id);
+    expect(ids).toContain("parcel-error");
+    expect(ids).not.toContain("parcel-miss");
+    expect(ids).not.toContain("approximate");
+    expect(t.issues.find((i) => i.id === "parcel-error")?.detail).toContain("町の中心を表示しています（筆が無いという意味ではありません）");
+    expect(t.issues.map((i) => i.title).join()).not.toMatch(/見つから/);
+    expect(t.failed).toContain("地番");
+    // 番地まで見つかった住所で地番を探して読めなかったとき（筆の行は住所の地点の筆）は、探せなかったと言う
+    const exact = triageOf(loaded({ result: { ...base, parcelMiss: miss } }));
+    expect(exact.issues.find((i) => i.id === "parcel-miss")?.title).toBe("地番 34-1 を探せなかった（地図データを読めなかった）");
+    // 本当に見つからないときは今までどおり
+    const nf = triageOf(loaded({ result: { ...base, approximate: true, parcelMiss: { ...miss, reason: "not_found" } }, parcels: { status: "none", approximate: true } }));
+    expect(nf.issues.find((i) => i.id === "parcel-miss")?.title).toBe("地番 34-1 が見つからない");
+  });
+
   it("筆が無い地点で市の地番図があれば、その名前で案内する（市の名前を重ねない）", () => {
     const kumagaya = findMunicipality("11202")!; // 熊谷市
     const r = { ...base, municipality: kumagaya, links: buildLinks(kumagaya, 36.153221, 139.392611), contact: resolveContact(kumagaya, "11202") };

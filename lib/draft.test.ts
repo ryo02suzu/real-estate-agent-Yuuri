@@ -167,6 +167,9 @@ describe("重説・物件概要の下書き", () => {
     const text = draftText(buildDraft({ ...base, approximate: true }));
     expect(text).toContain("所在（住所）：東京都千代田区三番町（番地まで見つからず、町の中心の位置）【要確認】");
     expect(text).toContain("所在（地番）：要確認（登記・公図で確認）");
+    // 地番で探したが地番の地図データを読めなかったときは、見つからなかったとは書かない（E1）
+    const unread = draftText(buildDraft({ ...base, approximate: true, parcelMiss: { chiban: "6-1", reason: "error", similar: [] } }));
+    expect(unread).toContain("所在（住所）：東京都千代田区三番町（地番の地図データを読めず、町の中心の位置）【要確認】");
     expect(text).toContain("用途地域など：要確認");
     expect(text).toContain("宅地造成及び特定盛土等規制法：要確認（区域を指定した都道府県・市（盛土規制法の担当課）で確認）");
     expect(text).toContain("急傾斜地法（急傾斜地崩壊危険区域）：要確認（区域を指定した都道府県・市で確認）");

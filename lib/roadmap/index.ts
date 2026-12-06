@@ -8,6 +8,7 @@ import { indexHasTown, indexHasTownless, kuikiAllows, kuikiHasSub, kuikiSubLabel
 import { addressSub, elsewhereLabel, sameTownName, typedChome, type AddressSub, type Elsewhere } from "./parcel-sub";
 import { loadParcelIndex, type ParcelIndex } from "./parcel-index";
 import { pmtilesParcelSource } from "./parcel-tiles";
+import { netErrorOf, type NetError } from "../net";
 
 export * from "./municipalities";
 export { geocode, geocodeCandidates, GeocoderUnavailable, isApproximate, ReverseGeocoderUnavailable, needsChoice, pastedAddress, reverseGeocode, type GeocodeResult } from "./geocode";
@@ -81,6 +82,8 @@ export type LookupResult =
         chiban: string;
         reason: "not_found" | "no_map" | "error";
         similar: string[];
+        /** reason が error のとき、読めなかったわけ（画面の「読み込めませんでした。〈わけ〉」。components/parcel-card.tsx） */
+        error?: NetError;
         /** 同じ地番が、入れた小字・地割・丁目とは別の所にあった（その区分の画面での言い方と、その地番を探し直す住所）。別の土地なので当てていない */
         elsewhere?: Elsewhere[];
         /** 同じ地番の筆は見つかったが、入れた町から遠く（3km 超）離れた別の町にあった（地図データの置き間違いのおそれ。場所としては出していない） */
@@ -346,7 +349,8 @@ export async function lookup(
         return { miss, status: r.status === "found" ? "not_found" : r.status };
       } catch (e) {
         if (signal?.aborted) throw e;
-        return { status: "error", ...(chiban.explicit || approximate ? { miss: { chiban: lot, reason: "error" as const, similar: [] } } : {}) };
+        const error = netErrorOf(e);
+        return { status: "error", ...(chiban.explicit || approximate ? { miss: { chiban: lot, reason: "error" as const, similar: [], ...(error ? { error } : {}) } } : {}) };
       }
     };
     // 番地まで見つかった住所で、ついでに筆を探すとき（地番と書いていない・町の代表点でない）は、住所の地点が分かってから

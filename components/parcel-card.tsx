@@ -25,6 +25,7 @@ import { Tabs } from "./tabs";
 import { useCopy } from "./use-copy";
 import type { NeighborPlan } from "./app/neighbor-plan";
 import { LOADING } from "@/lib/app/load-state";
+import { lotUnread, useLotRereading } from "@/lib/app/lot-reread";
 import { useReadKey, useReadState } from "@/lib/app/reload";
 import { netErrorOf, type NetError } from "@/lib/net";
 
@@ -82,8 +83,15 @@ export function useParcelInfo(result: Ok): ParcelInfo {
   // 「この筆で進める」を押した筆（端末に覚えている）。押した・取り消したら、すぐ出し直す
   const lotOk = useSyncExternalStore(subscribeLotOk, lotOkSnapshot, () => "[]");
   const value = state?.key === key ? state.value : LOADING;
-  const read = useReadState("parcels", key, townCenter ? TOWN_CENTER : value);
+  // 地番で探したが地番の地図データを読めずに町の中心を出しているときは、筆が無いのではなく読めなかった（「読み込めず」と「読み直す」。
+  // 読み直すと画面が筆を探し直し、その間は読み込み中。lib/app/lot-reread.ts）
+  const unreadLot = lotUnread(result);
+  const rereading = useLotRereading();
+  const missError = result.parcelMiss?.error;
+  const unread = useMemo((): ParcelInfo | null => (!unreadLot ? null : rereading ? LOADING : { status: "error", ...(missError ? { error: missError } : {}) }), [unreadLot, rereading, missError]);
+  const read = useReadState("parcels", key, unread ?? (townCenter ? TOWN_CENTER : value));
   const info = useMemo(() => (read.status === "ok" && read.kind === "picked" && lotOkIn(lotOk, lotOkKey(read.parcel)) ? { ...read, accepted: true } : read), [read, lotOk]);
+  if (unread) return read;
   if (townCenter) return TOWN_CENTER;
   return info;
 }

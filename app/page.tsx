@@ -15,7 +15,8 @@ import { PART_FAIL_SEARCH, searchFailText } from "@/lib/app/load-words";
 import { loadFirst, setSearchBusy } from "@/lib/app/idle";
 import { buildHash, historyStep, pageUrl, readUrlState } from "@/lib/app/url";
 import { setPendingSearch } from "@/lib/app/pending-search";
-import { retryFailed } from "@/lib/app/reload";
+import { retryFailed, useReadKey } from "@/lib/app/reload";
+import { lotUnread, setLotRereading } from "@/lib/app/lot-reread";
 import { backStack } from "@/lib/app/back-stack";
 import { clearLotOk } from "@/lib/app/lot-ok";
 import { warmSearchHosts } from "@/lib/app/warm-hosts";
@@ -179,7 +180,9 @@ export default function Home() {
     shownRef.current = shown;
   }, [shown]);
   // いま調べている検索（新しい検索を始めたら、前の検索の読み込みを止め、前の結果・失敗で画面を書き換えない）
-  const runRef = useRef<{ id: number; abort?: AbortController }>({ id: 0 });
+  const runRef = useRef<{ id: number; abort?: AbortController; busy?: boolean }>({ id: 0 });
+  // 地番の地図データを読めなかった結果の、筆の探し直し（lib/app/lot-reread.ts。新しい検索を始めたら止める）
+  const rereadRef = useRef<AbortController | null>(null);
   // いまの画面が表している URL（同じ URL の「戻る」は、スマホで重ねて開いたものを閉じただけ。lib/app/back-stack.ts）
   const atUrl = useRef("");
 
@@ -196,6 +199,8 @@ export default function Home() {
     runRef.current.abort?.abort();
     const ac = new AbortController();
     runRef.current.abort = ac;
+    runRef.current.busy = true;
+    rereadRef.current?.abort();
     const { signal } = ac;
     /** 新しい検索に置き換わった */
     const stale = () => id !== runRef.current.id;
@@ -295,6 +300,7 @@ export default function Home() {
       setError(e instanceof PartLoadError ? PART_FAIL_SEARCH : searchFailText(e, "q" in target, isOffline()));
     } finally {
       if (!stale()) {
+        runRef.current.busy = false;
         setLoading(false);
         setSearching(null);
         setPendingSearch(null);
@@ -352,6 +358,35 @@ export default function Home() {
     const row = loadHistory().find((h) => !h.ll && h.address === cur.query);
     setHistory(addHistory({ ...(row ?? {}), address: cur.query, city: found.municipality.name, coverage: found.municipality.coverage, at: row?.at ?? Date.now(), pid: propertyIdOf(cur.query, found) }));
   }, []);
+  // 地番で探したが地番の地図データを読めずに町の中心を出している結果（lib/app/lot-reread.ts）は、地番の「読み直す」（一括の読み直し・
+  // つながったとき・タブに戻ったときも）で、同じ住所・地番で筆を探し直し、同じ画面のまま出し直す（「筆で表示する」と同じく、同じ URL・
+  // 戻るの項目も増やさない。見つかれば筆の場所へ。また読めなければ「読み込めず」のまま）。探している間は筆の行が読み込み中になる
+  const parcelTry = useReadKey("parcels", "");
+  useEffect(() => {
+    const cur = shownRef.current;
+    // 調べている途中（表示中の住所でもう一度「調べる」を押したときなど）は、その検索に任せる
+    if (!parcelTry || !cur || !lotUnread(cur.result) || runRef.current.busy) return;
+    rereadRef.current?.abort();
+    const ac = new AbortController();
+    rereadRef.current = ac;
+    const id = runRef.current.id;
+    setLotRereading(true);
+    void (async () => {
+      const { lookup } = await loadLookup();
+      const looked = await lookup(cur.query, { exact: !!cur.literal, signal: ac.signal });
+      if (ac.signal.aborted || id !== runRef.current.id || shownRef.current !== cur || looked.status !== "ok") return;
+      setShown({ ...cur, result: looked });
+      if (cur.literal) return;
+      const row = loadHistory().find((h) => !h.ll && h.address === cur.query);
+      setHistory(addHistory({ ...(row ?? {}), address: cur.query, city: looked.municipality.name, coverage: looked.municipality.coverage, at: row?.at ?? Date.now(), pid: propertyIdOf(cur.query, looked) }));
+    })()
+      .catch(() => {})
+      .finally(() => {
+        if (rereadRef.current !== ac) return;
+        rereadRef.current = null;
+        setLotRereading(false);
+      });
+  }, [parcelTry]);
   // 履歴・お気に入りの地点は、地図で選び直したのではないので、いま出している住所の場所として覚えない（plain）。
   // 直した場所を持っている行は、入れた住所・地番で開く（覚えた場所が無ければ、行の場所で出す）
   const pickHistory = (h: HistoryItem) => (h.ll ? run({ ll: h.ll, plain: true }, true) : search(h.address, true, h.place));
@@ -360,6 +395,8 @@ export default function Home() {
   const cancelRun = useCallback(() => {
     runRef.current.id++;
     runRef.current.abort?.abort();
+    runRef.current.busy = false;
+    rereadRef.current?.abort();
     setLoading(false);
     setSearching(null);
     setPendingSearch(null);

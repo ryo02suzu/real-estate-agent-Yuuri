@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { clearLotOk, lotOkKey, setLotOk } from "@/lib/app/lot-ok";
 import { ROADLIKE_NEIGHBORS, tileBounds, tileOf, type Parcel, type ParcelFeature, type ParcelSource, type Polygon } from "@/lib/roadmap/parcel";
+import { mergeParcelSources } from "@/lib/roadmap/parcel-tiles";
 import { lotUnderAt, lotUnderText, type LotUnder } from "./lot-under";
 
 // ---- タイルの作り物（lib/roadmap/parcel.test.ts と同じ形） ----
@@ -113,6 +114,16 @@ describe("地図で選ぶ前の、印の下の筆", () => {
     expect(texts[1]).toBe("この辺りは筆のデータなし（このまま調べられます）");
     expect(texts[2]).toBe("筆のデータを読み込めませんでした（このまま調べられます）");
     expect(texts[3]).toBe("この地点の筆：読み込み中…");
+  });
+
+  it("あとのデータ（参考図・推定の筆）を読めずに筆が無ければ「筆のデータなし」と言わず、読めなかったと言う（確かめ直し E1）", async () => {
+    const down: ParcelSource = { tile: () => Promise.reject(new Error("offline")) };
+    const merged = mergeParcelSources(fakeSource(TOWN), down);
+    expect(await lotUnderAt(...at(0.9, 0.9), merged)).toEqual({ status: "error" });
+    // 読めた分に筆があれば、その筆を出す
+    expect(lotUnderText(await lotUnderAt(...at(0.415, 0.415), merged), AIM)).toMatch(/^この地点の筆：/);
+    // 読めれば、筆の無い地点は前と同じ「筆のデータなし」
+    expect(await lotUnderAt(...at(0.9, 0.9), mergeParcelSources(fakeSource(TOWN), fakeSource([])))).toEqual({ status: "none" });
   });
 
   it("公図から推定した筆・地番参考図の筆は印を付け、面積は 10㎡ 単位の目安", () => {

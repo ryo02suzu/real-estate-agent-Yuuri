@@ -38,9 +38,25 @@ export type ParcelFeature = {
 };
 
 export type ParcelSource = {
-  /** z16 のタイル（x, y）の筆。タイルが無ければ null（地図データの無い地域） */
-  tile(x: number, y: number): Promise<ParcelFeature[] | null>;
+  /**
+   * z16 のタイル（x, y）の筆。タイルが無ければ null（地図データの無い地域）。skip は、合わせたタイル（lib/roadmap/parcel-tiles.ts の
+   * mergeParcelSources）で、同じ探しの中で前に読めなかった、あとのデータ（参考図・推定の筆）の番号（読みに行かず、読めなかったものにする）
+   */
+  tile(x: number, y: number, skip?: ReadonlySet<number>): Promise<ParcelFeature[] | null>;
 };
+
+/** 合わせたタイルで、読めなかった、あとのデータ（参考図・推定の筆）の番号と、読めなかったわけ（読めた分で続けたタイルの印） */
+export type ParcelUnread = { rest: readonly number[]; error?: unknown };
+const unreadTiles = new WeakMap<object, ParcelUnread>();
+
+/** タイルに「一部読めなかった」の印を付ける（mergeParcelSources） */
+export function markUnread<T extends object>(tile: T, unread: ParcelUnread): T {
+  unreadTiles.set(tile, unread);
+  return tile;
+}
+
+/** タイルの「一部読めなかった」の印（無ければ undefined） */
+export const unreadOf = (tile: unknown): ParcelUnread | undefined => (tile && typeof tile === "object" ? unreadTiles.get(tile) : undefined);
 
 /** 筆の一部（タイルごとに切り分けられている。表示するときはタイルの範囲で切り抜く） */
 export type ParcelPiece = { polygons: Polygon[]; tile: [number, number] };
@@ -523,7 +539,8 @@ export function tileBounds(x: number, y: number, z = PARCEL_ZOOM): [number, numb
 /**
  * 地番の筆を探す。町の代表点のタイルから始め、同じ町で地番の数字が近い筆の方へ広げていく（最大 maxTiles 枚）。
  * 代表点から3タイル（約1.5km）以内を読んでも同じ町の筆が1つも無ければ、地図データの無い地域とみなす。
- * 広い大字では、代表点のまわりに地図が無く、少し離れた所にだけ地図があることがある（熊谷市三ケ尻など）
+ * 広い大字では、代表点のまわりに地図が無く、少し離れた所にだけ地図があることがある（熊谷市三ケ尻など）。
+ * 地図データの一部（参考図・推定の筆）を読めずに筆が見つからなければ、「無い」とは言わず、読めなかったわけで失敗にする
  */
 export async function searchParcel(
   q: {
@@ -624,8 +641,23 @@ export async function searchParcel(
     return first;
   };
 
+  // この探しの中で読めなかった、あとのデータ（参考図・推定の筆。合わせたタイルの番号）と、そのわけ。次のタイルからは読みに行かない
+  // （前は読めないデータをタイルごとに読み直し、1 分ほど待たせてから「地図データがありません」と言っていた）。
+  // 筆が見つからなければ、「無い」ではなく読めなかった失敗にする（見つかった筆は、読めた分のデータのもの）
+  const skip = new Set<number>();
+  let unreadError: unknown;
+  const unread = (): never => {
+    throw unreadError ?? new Error("地番の地図データの一部を読めませんでした");
+  };
+
   const visit = async (tiles: [number, number][]) => {
-    const got = await Promise.all(tiles.map(([x, y]) => source.tile(x, y)));
+    const got = await Promise.all(tiles.map(([x, y]) => source.tile(x, y, skip)));
+    for (const t of got) {
+      const u = unreadOf(t);
+      if (!u) continue;
+      for (const n of u.rest) skip.add(n);
+      unreadError ??= u.error;
+    }
     tiles.forEach(([x, y], i) => {
       seen.add(`${x},${y}`);
       for (const f of got[i] ?? []) {
@@ -731,7 +763,7 @@ export async function searchParcel(
     const d = ([x, y]: [number, number]) => (x - focus[0]) ** 2 + (y - focus[1]) ** 2;
     next.sort((a, b) => d(a) - d(b));
     // 町の筆がまだ無ければ focus は代表点のまま。3タイル以内を読み終えたら打ち切る
-    if (!townSeen && d(next[0]) > 9) return { status: "no_map" };
+    if (!townSeen && d(next[0]) > 9) return skip.size ? unread() : { status: "no_map" };
     const before = closest;
     await visit(next.slice(0, Math.min(batch, maxTiles - seen.size)));
     if (townSeen && !hits.size) {
@@ -739,6 +771,7 @@ export async function searchParcel(
       if (stale >= 3) break;
     }
   }
+  if (!hits.size && skip.size) unread();
   if (!hits.size)
     return townSeen ? { status: "not_found", similar: [...similar].sort(compareChiban), ...(elsewhere.size ? { elsewhere: [...elsewhere] } : {}) } : { status: "no_map" };
 
@@ -796,14 +829,20 @@ const groupKuiki = (key: string) => key.split("\u0000")[0];
 /** 筆のデータの順（小さいほど先に使う）：法務省の地図データ、市町村の地番参考図、公図から推定した位置 */
 const sourceRank = (f: ParcelFeature) => (f.sanko ? 1 : f.estimated ? 2 : 0);
 
-/** 地点を含む筆（地図で選んだ地点の地番を出す）。地図データの無い地域や、筆の無い所なら null */
+/** 地点を含む筆（地図で選んだ地点の地番を出す）。地図データの無い地域や、筆の無い所なら null（データの一部を読めずに筆が無ければ失敗） */
 export async function parcelAt(lat: number, lng: number, source: ParcelSource): Promise<Parcel | null> {
   const [x, y] = tileOf(lat, lng);
   const p: LngLat = [lng, lat];
-  const hits = ((await source.tile(x, y)) ?? [])
+  const tile = await source.tile(x, y);
+  const hits = (tile ?? [])
     .map((f) => ({ f, polygons: f.polygons() }))
     .filter(({ polygons }) => polygons.some(([outer, ...holes]) => inRing(p, outer) && !holes.some((h) => inRing(p, h))));
-  if (!hits.length) return null;
+  // 筆が無くても、あとのデータ（参考図・推定の筆）を読めなかったタイルなら、「無い」ではなく読めなかった失敗にする
+  if (!hits.length) {
+    const u = unreadOf(tile);
+    if (u) throw u.error ?? new Error("地番の地図データの一部を読めませんでした");
+    return null;
+  }
   // 同じデータの中で地番のある筆と、地番の無い形（「無地番-2」「長狭物不明-18」「道-5」など）が重なっていれば、地番のある筆を出す
   // （法務省の地図データには、地番の無い形がふつうの筆にかぶさって入っている所がある。福生市武蔵野台・羽村市神明台など）
   let hit = hits.find(({ f }) => sourceRank(f) === sourceRank(hits[0].f) && isLotChiban(f.chiban)) ?? hits[0];

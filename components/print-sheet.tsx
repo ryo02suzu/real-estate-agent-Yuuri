@@ -48,6 +48,7 @@ import { senderShort, type Sender } from "@/lib/sender";
 import { pointOffLot, parcelLines, type ParcelInfo } from "./parcel-card";
 import type { ZoningState } from "./zoning-card";
 import { unreadLines } from "@/lib/app/load-words";
+import { lotUnread } from "@/lib/app/lot-reread";
 
 type Ok = Extract<LookupResult, { status: "ok" }>;
 
@@ -291,7 +292,7 @@ function Memo({
           {result.approximate && (
             <>
               <dt className="text-[#7a6a55]">注意</dt>
-              <dd className="text-[10.5px] text-[#8a4f3a]">番地が見つからず、町の中心の位置です。物件の場所を確かめてください。</dd>
+              <dd className="text-[10.5px] text-[#8a4f3a]">{lotUnread(result) ? "地番の地図データを読めず" : "番地が見つからず"}、町の中心の位置です。物件の場所を確かめてください。</dd>
             </>
           )}
         </dl>

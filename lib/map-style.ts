@@ -9,7 +9,7 @@ import { KOZU_DATA, hasKozu, kozuUrl } from "./roadmap/kozu-data";
 import { LAND_PRICE_ZOOM, LAND_USAGE_COLORS } from "./roadmap/land-price";
 import { LAND_PRICE_DATA, landPriceUrl } from "./roadmap/land-price-data";
 import { PARCEL_DATA } from "./roadmap/parcel-data";
-import { hasSanko, SANKO_ATTRIBUTION, SANKO_CITY_NAMES, SANKO_DATA, sankoUrl } from "./roadmap/sanko-data";
+import { hasSanko, SANKO_ATTRIBUTION_UNKNOWN, SANKO_CITY_NAMES, SANKO_DATA, sankoUrl } from "./roadmap/sanko-data";
 import type { SheetHit } from "./roadmap/sheets";
 import { YOUTO_COLORS, ZONING_ZOOM } from "./roadmap/zoning";
 import { ZONING_DATA, zoningUrl } from "./roadmap/zoning-data";
@@ -59,8 +59,11 @@ export const KOZU_COLORS = { high: "#7a4fb0", low: "#b9a2d8" };
 export const SANKO_COLOR = "#2f7a6e";
 // 市町村の地番参考図の筆（データの置き場所が決まるまでは無し）。法務省の地図データの筆と重ならない
 const sankoOn = hasSanko();
-// 市町村の地番参考図の出典（市町村ごとのライセンス：公共データ利用規約第1.0版か CC BY 4.0）
-const SANKO_MAP_ATTRIBUTION = SANKO_ATTRIBUTION;
+// 市町村の地番参考図の出典（市町村ごとのライセンス：公共データ利用規約第1.0版か CC BY 4.0。どちらも出典と加工した旨を書く）。
+// 地図は、筆のタイルを読んだ時に、読んだ筆の市町村の出典に書き直す（components/live-map.tsx。描いている市町村の分だけ。PC-08）。
+// 初めの文は、まだ参考図の筆を何も読んでいない（描いていない）間だけ出る、市町村の分からない参考図の一言（前は 40 の市町村を全部並べた
+// 約 640 字で、筆・地番を出してから描き終えるまでの約 1.7 秒、PC の出典の枠が 464px まで伸びていた。確かめ直し E2）
+const SANKO_MAP_ATTRIBUTION = SANKO_ATTRIBUTION_UNKNOWN;
 /** 筆のレイヤ（「筆・地番」で表示を切り替える）。参考図・推定の筆のデータがあれば、その筆も */
 export const PARCEL_LAYERS = [
   "fude-fill",

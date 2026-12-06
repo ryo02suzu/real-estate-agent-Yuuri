@@ -34,6 +34,7 @@ import { itemList, WAIT } from "@/lib/app/load-words";
 import { statusSummary } from "./status";
 import type { TabProps } from "./types";
 import { walkMinText } from "@/lib/roadmap/walk";
+import { lotUnread } from "@/lib/app/lot-reread";
 
 export function BasicTab({ result, data, go, open, expand, mapApps, statuses, record, triage, checklist, has3d, neighbors, setNeighbors, pick, motion }: TabProps) {
   const { zoning, parcels, building, stations, schools, landPrice } = data;
@@ -42,8 +43,9 @@ export function BasicTab({ result, data, go, open, expand, mapApps, statuses, re
   const z = zoning.status === "ok" ? zoning.zoning : undefined;
   const zst = zoning.status === "ok" ? zoning.st : undefined;
   const y = z?.youto[0];
-  // 番地まで見つからず町の中心を出しているときは、地点の筆・建物は物件と関係ないので出さない
-  const townCenter = parcels.status === "none" && parcels.approximate;
+  // 番地まで見つからず町の中心を出しているときは、地点の筆・建物は物件と関係ないので出さない（地番で探したが地番の地図データを
+  // 読めなかったときも町の中心。筆の行は「読み込めず」が先。lib/app/lot-reread.ts）
+  const townCenter = (parcels.status === "none" && parcels.approximate) || lotUnread(result);
   // 地点の筆（住所の地点・地図で選んだ地点）が、隣地のとても多い筆（地番の付いた公道など）なら、その面積は物件の土地のものではないので出さない
   const offLot = pointOffLot(parcels) === "large";
   const area = parcel && isLotChiban(parcel.chibanRaw) && !offLot ? parcelAreaM2(parcel) : undefined;

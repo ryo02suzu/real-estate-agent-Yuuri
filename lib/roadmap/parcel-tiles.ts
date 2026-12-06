@@ -7,7 +7,7 @@ import { PbfReader } from "pbf";
 import type { Source } from "pmtiles";
 import { openArchive, type Archive } from "./pmtiles-archive";
 import { KOZU_DATA, hasKozu, kozuUrl } from "./kozu-data";
-import { kuikiParts, PARCEL_ZOOM, type ParcelFeature, type ParcelSource, type Polygon } from "./parcel";
+import { kuikiParts, markUnread, PARCEL_ZOOM, type ParcelFeature, type ParcelSource, type Polygon } from "./parcel";
 import { PARCEL_DATA } from "./parcel-data";
 import { hasSanko, SANKO_DATA, sankoCovers, sankoUrl } from "./sanko-data";
 
@@ -62,13 +62,31 @@ export function parcelTileSource(src: () => string | Source, layer: string, kind
 
 /**
  * 筆のタイルを合わせる（どれも無ければ null＝地図データの無い地域）。最初のタイル（法務省の地図データ）が読めなければ失敗にし、
- * あとのタイル（参考図・推定の筆）は読めなくても、読めた分で続ける。同じタイルに同じ筆（地番区域と地番）があれば、前のタイルのものを使う
+ * あとのタイル（参考図・推定の筆）は読めなくても、読めた分で続ける。そのときは、読めなかったデータの番号とわけの印を付ける
+ * （lib/roadmap/parcel.ts の unreadOf。筆が見つからなかったとき「無い」と言わないため。どれも無くても null ではなく空の印付き）。
+ * skip のデータは読みに行かず、読めなかったものにする。同じタイルに同じ筆（地番区域と地番）があれば、前のタイルのものを使う
  */
 export function mergeParcelSources(first: ParcelSource, ...rest: ParcelSource[]): ParcelSource {
   return {
-    async tile(x, y) {
-      const tiles = await Promise.all([first.tile(x, y), ...rest.map((s) => s.tile(x, y).catch(() => null))]);
-      if (tiles.every((t) => !t)) return null;
+    async tile(x, y, skip) {
+      const failed: number[] = [];
+      let error: unknown;
+      const tiles = await Promise.all([
+        first.tile(x, y),
+        ...rest.map((s, i) => {
+          if (skip?.has(i)) {
+            failed.push(i);
+            return null;
+          }
+          return s.tile(x, y).catch((e: unknown) => {
+            failed.push(i);
+            error ??= e;
+            return null;
+          });
+        }),
+      ]);
+      const unread = failed.length ? { rest: failed.sort((a, b) => a - b), ...(error !== undefined ? { error } : {}) } : undefined;
+      if (tiles.every((t) => !t)) return unread ? markUnread([], unread) : null;
       const seen = new Set<string>();
       const out: ParcelFeature[] = [];
       for (const t of tiles) {
@@ -82,7 +100,7 @@ export function mergeParcelSources(first: ParcelSource, ...rest: ParcelSource[])
         // 1つのタイルの中では、同じ筆が切れ端で何度も出ることがある（タイルの境目）。次のタイルの分からだけ外す
         for (const k of here) seen.add(k);
       }
-      return out;
+      return unread ? markUnread(out, unread) : out;
     },
   };
 }

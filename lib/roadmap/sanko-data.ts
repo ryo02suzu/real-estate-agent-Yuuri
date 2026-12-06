@@ -67,12 +67,7 @@ export function sankoCredit(code: string): string {
   return `${sankoSource(code)}。${SANKO_NOTE}`;
 }
 
-/** 地図の出典（タイルに入っている市町村をまとめて。地図が描いた市町村が分かるまでの初めの文） */
-export const SANKO_ATTRIBUTION = `地番参考図：${Object.values(SANKO_CITIES)
-  .map((c) => c.credit)
-  .join("、")}（市町村のオープンデータ）を加工して作成`;
-
-/** 市区町村コードが一覧に無い筆の出典（市町村の名前が分からないとき） */
+/** 市区町村コードが一覧に無い筆の出典（市町村の名前が分からないとき。地図の初めの文にも使う。lib/map-style.ts） */
 export const SANKO_ATTRIBUTION_UNKNOWN = "市町村の地番参考図（オープンデータ）を加工して作成";
 
 /**

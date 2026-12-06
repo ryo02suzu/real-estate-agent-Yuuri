@@ -28,6 +28,7 @@ import { MORIDO_CREDIT, moridoCaution, moridoDetail, moridoValue, type Morido } 
 import { zoningRows, type Zoning, type ZoningStatus } from "./roadmap/zoning";
 import { ZONING_CREDIT } from "./roadmap/zoning-data";
 import type { ConfirmedItem } from "./app/confirmed";
+import { lotUnread } from "./app/lot-reread";
 
 /** 何のデータの欄か（出典の欄と、法令の区域・土砂災害の欄）。物件概要書の Excel（lib/overview-xlsx.ts）が、載せた欄の出典だけを残すのに使う */
 export type DraftSrc = "parcel" | "zoning" | "hazard" | "building" | "ksj" | "poi" | "notes" | "morido" | "hourei" | "tochi" | "road";
@@ -108,10 +109,13 @@ export function buildDraft(result: Extract<LookupResult, { status: "ok" }>, { zo
       // 住所の数字は半角にそろえる（国土地理院の住所は「１９番１１号」のように全角。地番は半角）
       // 「付近」とは書かない（町の中心・地図で選んだ地点のときは、下の注記にそう書く。地番が分からないことは「所在（地番）」の行に書く）
       value: result.matchedAddress.normalize("NFKC"),
+      // 地番で探したが地番の地図データを読めなかったときは、見つからなかったとは書かない（lib/app/lot-reread.ts）
       note: result.picked
         ? pickedWord(result)
         : result.approximate
-          ? "番地まで見つからず、町の中心の位置"
+          ? lotUnread(result)
+            ? "地番の地図データを読めず、町の中心の位置"
+            : "番地まで見つからず、町の中心の位置"
           : !found && placeSuffix(result) === "（町の中心）"
             ? "番地の無い住所なので、町の中心の位置"
             : undefined,

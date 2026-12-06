@@ -48,8 +48,8 @@ import {
 import { buildingAt, buildingSummary, USAGE_GROUPS } from "@/lib/roadmap/building";
 import { BUILDING_DATA, hasBuildings } from "@/lib/roadmap/building-data";
 import { LOADING } from "@/lib/app/load-state";
-import { hasKozu } from "@/lib/roadmap/kozu-data";
-import { hasSanko, sankoAttributionFor } from "@/lib/roadmap/sanko-data";
+import { hasKozu, KOZU_DATA } from "@/lib/roadmap/kozu-data";
+import { hasSanko, SANKO_DATA, sankoAttributionFor } from "@/lib/roadmap/sanko-data";
 import { pmtilesBuildingSource } from "@/lib/roadmap/building-tiles";
 import { pmtilesProtocol } from "@/lib/roadmap/pmtiles-archive";
 import { netFetch, SOURCE } from "@/lib/net";
@@ -477,19 +477,27 @@ export default function LiveMap({
     map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     map.addControl(new ScaleControl({ maxWidth: 110 }), "bottom-right");
     // 市町村の地番参考図・公図から推定した筆の出典は、いま描いている所の分だけにする（PC-08。前は参考図のある 40 の市町村を
-    // いつも並べ、出典の枠が 13 行になっていた）。描き終えるたびに描いている筆を数え、変わったときだけ出典の枠を書き直す。
-    // 見えていない層は MapLibre が出典に出さないので数えない。初めの文（全部の市町村）は lib/map-style.ts
-    map.on("idle", () => {
+    // いつも並べ、出典の枠が 13 行になっていた）。描き終えるたびに描いている筆を数え（rendered）、変わったときだけ出典の枠を書き直す。
+    // 筆のタイルを読んだとき・層を出したときも、読んであるタイルの筆のうち、出している層が描く筆で決める（タイルは描く前に読むので、
+    // 描いている筆の出典はいつも出ている。同じ描き直しの間に読んだタイルはまとめて 1 回）。前は描き終えるまで（筆・地番を出してから
+    // 約 1.7 秒）全部の市町村（約 640 字）を出していて、PC の出典の枠が 464px まで伸び、地図の道具や凡例にかぶっていた（確かめ直し E2）。
+    // 見つけた筆の強調（-hit。どのデータの筆でも 3 つとも出す）だけが出ているときも数える（前は数えず、見つけた筆の画面でずっと全部の
+    // 市町村を出していた）。見えていない層は MapLibre が出典に出さないので数えない。初めの文（市町村の分からない参考図の一言。
+    // 何も読んでいない間だけ）は lib/map-style.ts
+    const credits = (rendered: boolean) => {
       let changed = false;
-      for (const [id, layer] of [
-        ["sanko", "sanko-fill"],
-        ["kozu", "kozu-fill"],
+      for (const [id, sourceLayer] of [
+        ["sanko", SANKO_DATA.layer],
+        ["kozu", KOZU_DATA.layer],
       ] as const) {
         const src = map.getSource(id) as { attribution?: string } | undefined;
-        if (!src || !map.getLayer(layer) || map.getLayoutProperty(layer, "visibility") === "none") continue;
+        const layers = [`${id}-fill`, `${id}-hit`].filter((l) => map.getLayer(l) && map.getLayoutProperty(l, "visibility") !== "none");
+        if (!src || !layers.length) continue;
         let feats: { properties?: Record<string, unknown> | null }[];
         try {
-          feats = map.queryRenderedFeatures({ layers: [layer] });
+          feats = rendered
+            ? map.queryRenderedFeatures({ layers })
+            : layers.flatMap((l) => map.querySourceFeatures(id, { sourceLayer, filter: map.getFilter(l) ?? undefined }));
         } catch {
           continue;
         }
@@ -499,6 +507,19 @@ export default function LiveMap({
         changed = true;
       }
       if (changed) attrib._updateAttributions();
+    };
+    map.on("idle", () => credits(true));
+    // 層を出した・消したときはすぐ（出典の枠が初めの文を一瞬出さないように）。タイルを読んだときは、次の描き直しで 1 回（その描き直しで
+    // 描く筆と同じ画面に出る）
+    let creditFrame = 0;
+    map.on("sourcedata", (e) => {
+      if (e.sourceId !== "sanko" && e.sourceId !== "kozu") return;
+      if (e.sourceDataType === "visibility") credits(false);
+      else if (e.tile && !creditFrame)
+        creditFrame = requestAnimationFrame(() => {
+          creditFrame = 0;
+          if (mapRef.current === map) credits(false);
+        });
     });
     map.on("load", () => {
       // PC：ホームの背景（Blender の日本。今の時間帯の絵）と、検索の途中の写真・着いた所の輪（lib/app/desk-cinema.ts）、
